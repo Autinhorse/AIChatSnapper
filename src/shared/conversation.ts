@@ -1,0 +1,114 @@
+// ─────────────────────────────────────────────────────────────────────────
+// ConversationModel —— 本产品对外的【唯一统一数据格式】，是整个架构的根。
+//
+//   各平台 DOMAdapter ──→ Conversation ──→ 各格式 Serializer(JSON/MD/TXT/PDF/Word/…)
+//
+// 导出层与平台经此模型彻底解耦：新增平台只动 Adapter，新增格式只动 Serializer。
+// 演进靠 schemaVersion；ContentBlock 为判别联合，可向后追加块类型而不破坏已有消费者。
+//
+// 范围说明：本文件定义【完整契约】。M1 的 ChatGPT Adapter 先填充其中一个子集
+// （paragraph/heading/code/list/quote/table/image/math/html），M2 完善内联保真，
+// M9 填充 thinking（推理/Deep Research）。未识别结构降级为 html 块，绝不丢内容。
+// ─────────────────────────────────────────────────────────────────────────
+
+/** ConversationModel 结构版本。破坏性结构调整时 +1。 */
+export const SCHEMA_VERSION = 1
+
+export type Platform = 'chatgpt' | 'claude' | 'gemini'
+
+export type Role = 'user' | 'assistant' | 'system' | 'tool'
+
+// ── 内容块（判别联合）─────────────────────────────────────────
+export interface ParagraphBlock {
+  type: 'paragraph'
+  /** 内联 Markdown 文本（**粗体**、`代码`、[链接](url)、$公式$ 等就地保留）。 */
+  text: string
+}
+export interface HeadingBlock {
+  type: 'heading'
+  level: 1 | 2 | 3 | 4 | 5 | 6
+  text: string
+}
+export interface CodeBlock {
+  type: 'code'
+  /** 语言标识（如 'python'），未知为 null。 */
+  language: string | null
+  /** 原始代码文本，未做任何转义。 */
+  code: string
+}
+export interface ListItem {
+  /** 该项的内联 Markdown 文本（不含其子列表）。 */
+  text: string
+  /** 嵌套子列表项。 */
+  children?: ListItem[]
+}
+export interface ListBlock {
+  type: 'list'
+  ordered: boolean
+  items: ListItem[]
+}
+export interface QuoteBlock {
+  type: 'quote'
+  /** 引用可包含富内容，故递归承载块。 */
+  blocks: ContentBlock[]
+}
+export interface TableBlock {
+  type: 'table'
+  headers: string[]
+  rows: string[][]
+}
+export interface ImageBlock {
+  type: 'image'
+  /** 图片地址（原网页 src，可能是 http(s) 或 data:）。 */
+  src: string
+  alt: string
+}
+export interface MathBlock {
+  type: 'math'
+  /** 块级公式的原始 LaTeX。 */
+  latex: string
+}
+export interface ThinkingBlock {
+  type: 'thinking'
+  /** 推理步骤 / Deep Research 折叠块的内容（M9 填充）。 */
+  blocks: ContentBlock[]
+}
+export interface HtmlBlock {
+  type: 'html'
+  /** 兜底：未识别结构的原始 HTML，保证零内容丢失。 */
+  html: string
+}
+
+export type ContentBlock =
+  | ParagraphBlock
+  | HeadingBlock
+  | CodeBlock
+  | ListBlock
+  | QuoteBlock
+  | TableBlock
+  | ImageBlock
+  | MathBlock
+  | ThinkingBlock
+  | HtmlBlock
+
+// ── 顶层结构 ──────────────────────────────────────────────────
+export interface Message {
+  /** 平台原生消息 ID；缺失时由 Adapter 兜底生成。 */
+  id: string
+  role: Role
+  content: ContentBlock[]
+}
+
+export interface Conversation {
+  schemaVersion: number
+  platform: Platform
+  /** 对话标题（取自页面，未做文件名清洗）。 */
+  title: string
+  /** 来源 URL。 */
+  url: string
+  /** 抓取时刻（ISO 8601）。 */
+  capturedAt: string
+  /** 可识别到的模型名（如 'gpt-4o'），未知则省略。 */
+  model?: string
+  messages: Message[]
+}

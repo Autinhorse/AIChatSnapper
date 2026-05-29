@@ -141,7 +141,7 @@
 
 ## 六、 开发阶段路线图 (Milestone Roadmap)
 
-> **当前状态（2026-05-29）**：✅ **M0 脚手架完成（V0.1）**。Vite 6 + @crxjs 2.4 + Vue 3 + Tailwind v4 + TS 严格模式构建跑通，`npm run build` 产出 dist 无报错、`vue-tsc` 类型检查通过；三层骨架（content / SW / popup）+ 类型化消息通道（`src/shared/messages.ts`）就位，Popup 探测当前平台 + SW 版本应答。**下一步：M1（ConversationModel + ChatGPT Adapter + JSON 导出）**。
+> **当前状态（2026-05-29）**：✅ **M1 行走骨架完成（V0.2）**。`ConversationModel`（`src/shared/conversation.ts`，对外统一数据格式 + schemaVersion）定稿；通用 `dom-to-blocks` walker + ChatGPT Adapter（`[data-message-author-role]`/`.markdown` 抽取）打通；JSON Serializer + SW 导出下载（data URL）+ Popup「一键导出为 JSON」端到端接线。`npm run build` 通过。⚠️ ChatGPT 真实页面抽取正确性待浏览器冒烟测试 / M4 Playwright 验证。**下一步：M2（格式保真引擎 + Markdown + TXT）**。
 >
 > 下表为按依赖关系排定的 0.x 路线图。用户拍板「大 v1」——**所有 P0 + P1 功能压进首发 1.0**；P2（CSV/Excel）、跨平台合并导出、智能摘要留到 1.0 之后。每完成一个里程碑，按 §五 规则更新本节状态、补 `memory/`、迁坑到 §四。
 
@@ -170,9 +170,11 @@
 * *判据*：扩展可加载，Popup 可开，三层消息互通。
 * *实现*：`src/manifest.ts`（三平台 content_scripts，权限 activeTab/scripting/downloads/storage）、`src/shared/messages.ts`（`ContentRequest`/`BackgroundRequest` 判别联合 + `sendToTab`/`sendToBackground` 收敛错误）、`src/background/index.ts`、`src/content/index.ts`、`src/popup/{App.vue,main.ts,index.html,style.css}`。构建产出已验证；浏览器内「加载已解压扩展」的人工冒烟测试待用户执行。
 
-**M1 — ConversationModel + ChatGPT Adapter + JSON 导出（V0.2）** — 行走骨架
+**M1 — ConversationModel + ChatGPT Adapter + JSON 导出（V0.2）✅ 完成（待真实页面冒烟）** — 行走骨架
 * 定稿 `ConversationModel` TS 接口（block 级内容模型：role / 有序内容块）；ChatGPT DOMAdapter 抽取真实对话；JSON Serializer（直接序列化模型，对外统一数据格式）；Popup「一键导出全部」→ JSON 下载。
 * *判据*：ChatGPT 真实对话 → 正确 ConversationModel → JSON 落盘，端到端打通。
+* *实现*：`shared/conversation.ts`（完整 ContentBlock 判别联合，M1 填子集、未识别降级 html）、`content/dom-to-blocks.ts`（三平台共享的 DOM→blocks walker，内联转 Markdown、KaTeX 取 `annotation` 原始 LaTeX）、`content/adapters/{types,chatgpt,index}.ts`、`shared/serializers/{index,json}.ts`（可扩展注册表）、SW `doExport`（data URL 下载，`AIChatSnapper/` 子目录）。详见 memory `m1-conversation-model.md`。
+* *已知边界*：超长对话 JSON 走 data URL 可能撞 Chrome 下载体积上限（SW 无 `URL.createObjectURL`，留待后续 offscreen/分块）；ChatGPT code 语言仅从 `language-*` class 取，缺失则 null。
 
 **M2 — 格式保真引擎 + Markdown + TXT（V0.3）**
 * 内容块模型定稿：paragraph / heading / code(含语言) / list(嵌套) / table / blockquote / formula(行内+块, 原文 LaTeX) / image / link。highlight.js tokenize 层、KaTeX 接入（保留原文 LaTeX + 渲染管线雏形）、CJK 基线。MD Serializer（带语言代码围栏、表格、原文 LaTeX 供 Obsidian/Typora 复渲）+ TXT Serializer（去格式）。

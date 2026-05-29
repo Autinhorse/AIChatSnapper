@@ -1,0 +1,176 @@
+// 通用 DOM → ContentBlock[] 转换器。
+// 三大平台的助手消息大多是「Markdown 渲染成的 HTML」（p/pre>code/ul/ol/h*/table/blockquote/
+// img/katex），结构高度相似，故抽成共享 walker 供各 Adapter 复用，M3 接 Claude/Gemini 时
+// 大幅减少重复。未识别结构降级为 html 块，绝不丢内容（见 ConversationModel 契约）。
+//
+// 注：本模块随 content_scripts 静态打包注入，是正常 ES 模块，可自由 import——
+// 「注入函数自包含约束」只针对 executeScript/toString 注入的代码（本项目此处不涉及）。
+
+import type { ContentBlock, HeadingBlock, ListItem, TableBlock } from '@/shared/conversation'
+
+/** 把元素的内联内容转成内联 Markdown 文本（粗斜体/代码/链接/删除线/公式就地保留）。 */
+export function inlineToText(node: Node): string {
+  let out = ''
+  node.childNodes.forEach((child) => {
+    if (child.nodeType === Node.TEXT_NODE) {
+      out += child.nodeValue ?? ''
+      return
+    }
+    if (child.nodeType !== Node.ELEMENT_NODE) return
+    const el = child as HTMLElement
+
+    // KaTeX 内联公式 → $latex$（保留原始 LaTeX，供 MD/PDF/Word 特化输出）
+    if (el.classList.contains('katex')) {
+      const tex = annotationTex(el)
+      out += tex ? `$${tex}$` : (el.textContent ?? '')
+      return
+    }
+
+    switch (el.tagName.toLowerCase()) {
+      case 'br':
+        out += '\n'
+        break
+      case 'code':
+        out += '`' + (el.textContent ?? '') + '`'
+        break
+      case 'strong':
+      case 'b':
+        out += '**' + inlineToText(el) + '**'
+        break
+      case 'em':
+      case 'i':
+        out += '_' + inlineToText(el) + '_'
+        break
+      case 'del':
+      case 's':
+        out += '~~' + inlineToText(el) + '~~'
+        break
+      case 'a': {
+        const href = el.getAttribute('href') ?? ''
+        const text = inlineToText(el)
+        out += href ? `[${text}](${href})` : text
+        break
+      }
+      default:
+        out += inlineToText(el)
+    }
+  })
+  return out
+}
+
+/** 遍历容器的块级子元素，产出 ContentBlock 序列。 */
+export function domToBlocks(root: HTMLElement): ContentBlock[] {
+  const blocks: ContentBlock[] = []
+  for (const child of Array.from(root.children)) {
+    pushBlock(blocks, child as HTMLElement)
+  }
+  return blocks
+}
+
+function pushBlock(out: ContentBlock[], el: HTMLElement): void {
+  // 块级公式
+  if (el.classList.contains('katex-display') || el.querySelector(':scope > .katex-display')) {
+    const tex = annotationTex(el)
+    if (tex) {
+      out.push({ type: 'math', latex: tex })
+      return
+    }
+  }
+
+  const tag = el.tagName.toLowerCase()
+  switch (tag) {
+    case 'p': {
+      const text = inlineToText(el).trim()
+      if (text) out.push({ type: 'paragraph', text })
+      break
+    }
+    case 'h1':
+    case 'h2':
+    case 'h3':
+    case 'h4':
+    case 'h5':
+    case 'h6': {
+      const level = Number(tag[1]) as HeadingBlock['level']
+      out.push({ type: 'heading', level, text: inlineToText(el).trim() })
+      break
+    }
+    case 'pre': {
+      const code = el.querySelector('code')
+      const text = (code ?? el).textContent ?? ''
+      out.push({ type: 'code', language: codeLang(code), code: text.replace(/\n$/, '') })
+      break
+    }
+    case 'ul':
+    case 'ol':
+      out.push({ type: 'list', ordered: tag === 'ol', items: listItems(el) })
+      break
+    case 'blockquote':
+      out.push({ type: 'quote', blocks: domToBlocks(el) })
+      break
+    case 'table':
+      out.push(tableBlock(el))
+      break
+    case 'img':
+      out.push({ type: 'image', src: el.getAttribute('src') ?? '', alt: el.getAttribute('alt') ?? '' })
+      break
+    case 'hr':
+      break
+    default: {
+      // 容器（div/figure/section…）：先尝试递归其子元素
+      if (el.children.length > 0) {
+        const before = out.length
+        for (const child of Array.from(el.children)) pushBlock(out, child as HTMLElement)
+        if (out.length > before) break
+      }
+      // 叶子：有文本→段落，否则 html 兜底
+      const text = inlineToText(el).trim()
+      if (text) out.push({ type: 'paragraph', text })
+      else if (el.outerHTML.trim()) out.push({ type: 'html', html: el.outerHTML })
+    }
+  }
+}
+
+function listItems(listEl: HTMLElement): ListItem[] {
+  const items: ListItem[] = []
+  for (const li of Array.from(listEl.children)) {
+    if (li.tagName.toLowerCase() !== 'li') continue
+    const liEl = li as HTMLElement
+    const sub = Array.from(liEl.children).find((c) => /^(ul|ol)$/.test(c.tagName.toLowerCase())) as
+      | HTMLElement
+      | undefined
+    // 取文本时排除嵌套子列表
+    const clone = liEl.cloneNode(true) as HTMLElement
+    clone.querySelectorAll('ul,ol').forEach((n) => n.remove())
+    const item: ListItem = { text: inlineToText(clone).trim() }
+    if (sub) item.children = listItems(sub)
+    items.push(item)
+  }
+  return items
+}
+
+function tableBlock(table: HTMLElement): TableBlock {
+  const headers: string[] = []
+  table.querySelectorAll(':scope > thead th, :scope > thead td').forEach((th) => {
+    headers.push(inlineToText(th).trim())
+  })
+  const rows: string[][] = []
+  table.querySelectorAll(':scope > tbody > tr').forEach((tr) => {
+    const cells: string[] = []
+    tr.querySelectorAll(':scope > td, :scope > th').forEach((td) => cells.push(inlineToText(td).trim()))
+    rows.push(cells)
+  })
+  return { type: 'table', headers, rows }
+}
+
+function codeLang(code: Element | null): string | null {
+  if (!code) return null
+  const m = /language-([\w+-]+)/.exec(code.className)
+  return m ? m[1] : null
+}
+
+/** 从含 KaTeX 的元素里取原始 LaTeX（`<annotation encoding="application/x-tex">`）。 */
+function annotationTex(el: Element): string | null {
+  const a = el.querySelector('annotation[encoding="application/x-tex"]')
+  const tex = a?.textContent?.trim()
+  return tex ? tex : null
+}

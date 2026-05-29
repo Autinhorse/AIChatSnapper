@@ -2,38 +2,53 @@
 // 约定（CLAUDE.md §五）：所有 sendMessage / 存储操作包 try-catch；Promise 版 API 的
 // chrome.runtime.lastError 会以 reject 形式抛出，catch 即等价于检查 lastError。
 
-/** 已识别的 AI 平台。 */
-export type Platform = 'chatgpt' | 'claude' | 'gemini' | 'unknown'
+import type { Conversation, Platform } from './conversation'
+import type { ExportFormat } from './serializers'
+
+/** 探测结果：三个已支持平台 + 未识别。Conversation 自身的 platform 永不为 unknown。 */
+export type DetectedPlatform = Platform | 'unknown'
 
 // ── 请求：Popup → Content Script ──────────────────────────────
 export type ContentRequest =
   | { type: 'PING' }
   | { type: 'DETECT_PLATFORM' }
+  | { type: 'EXTRACT_CONVERSATION' }
 
 // ── 请求：Popup / Content → Service Worker ────────────────────
-export type BackgroundRequest = { type: 'GET_VERSION' }
+export type BackgroundRequest =
+  | { type: 'GET_VERSION' }
+  | { type: 'EXPORT'; conversation: Conversation; format: ExportFormat }
 
 // ── 响应 ──────────────────────────────────────────────────────
 export interface PongResponse {
   type: 'PONG'
-  platform: Platform
+  platform: DetectedPlatform
   url: string
   title: string
+}
+export interface ConversationResponse {
+  type: 'CONVERSATION'
+  conversation: Conversation
 }
 export interface VersionResponse {
   type: 'VERSION'
   version: string
+}
+export interface ExportedResponse {
+  type: 'EXPORTED'
+  filename: string
+  downloadId: number
 }
 export interface ErrorResponse {
   type: 'ERROR'
   message: string
 }
 
-export type ContentResponse = PongResponse | ErrorResponse
-export type BackgroundResponse = VersionResponse | ErrorResponse
+export type ContentResponse = PongResponse | ConversationResponse | ErrorResponse
+export type BackgroundResponse = VersionResponse | ExportedResponse | ErrorResponse
 
 /** 从 URL 主机名判定平台。Content Script 与 Popup 共用。 */
-export function detectPlatform(url: string): Platform {
+export function detectPlatform(url: string): DetectedPlatform {
   try {
     const host = new URL(url).hostname
     if (host === 'chatgpt.com' || host === 'chat.openai.com') return 'chatgpt'

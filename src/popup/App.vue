@@ -1,38 +1,80 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { sendToBackground, sendToTab } from '@/shared/messages'
-import type { Platform } from '@/shared/messages'
+import type { DetectedPlatform } from '@/shared/messages'
 
 const swVersion = ref('…')
-const platform = ref<Platform | ''>('')
+const platform = ref<DetectedPlatform | ''>('')
 const pageTitle = ref('')
 const status = ref('')
+const error = ref(false)
+const busy = ref(false)
 
-const PLATFORM_LABEL: Record<Platform, string> = {
+const PLATFORM_LABEL: Record<DetectedPlatform, string> = {
   chatgpt: 'ChatGPT',
   claude: 'Claude',
   gemini: 'Gemini',
   unknown: '未识别平台',
 }
 
+// M1：仅 ChatGPT 可抽取（Claude/Gemini 于 M3 接入），仅 JSON（MD/TXT 于 M2）。
+const canExport = computed(() => platform.value === 'chatgpt')
+
+async function activeTabId(): Promise<number | undefined> {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
+  return tab?.id
+}
+
 async function probe(): Promise<void> {
   status.value = ''
+  error.value = false
   const v = await sendToBackground({ type: 'GET_VERSION' })
   swVersion.value = v.type === 'VERSION' ? v.version : '—'
 
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
-  if (tab?.id === undefined) {
+  const tabId = await activeTabId()
+  if (tabId === undefined) {
+    platform.value = 'unknown'
     status.value = '无活动标签页'
     return
   }
-  const res = await sendToTab(tab.id, { type: 'PING' })
+  const res = await sendToTab(tabId, { type: 'PING' })
   if (res.type === 'PONG') {
     platform.value = res.platform
     pageTitle.value = res.title
     if (res.platform === 'unknown') status.value = '当前不是受支持的 AI 平台页面'
+    else if (res.platform !== 'chatgpt') status.value = `${PLATFORM_LABEL[res.platform]} 将于 M3 接入`
   } else {
     platform.value = 'unknown'
     status.value = '当前页面未注入（非 AI 平台，或扩展更新后需刷新页面）'
+  }
+}
+
+async function exportAll(): Promise<void> {
+  if (busy.value) return
+  busy.value = true
+  status.value = ''
+  error.value = false
+  try {
+    const tabId = await activeTabId()
+    if (tabId === undefined) throw new Error('无活动标签页')
+
+    const extracted = await sendToTab(tabId, { type: 'EXTRACT_CONVERSATION' })
+    if (extracted.type !== 'CONVERSATION') {
+      throw new Error(extracted.type === 'ERROR' ? extracted.message : '抽取失败')
+    }
+    const conv = extracted.conversation
+    if (conv.messages.length === 0) throw new Error('未找到对话消息')
+
+    const exported = await sendToBackground({ type: 'EXPORT', conversation: conv, format: 'json' })
+    if (exported.type !== 'EXPORTED') {
+      throw new Error(exported.type === 'ERROR' ? exported.message : '导出失败')
+    }
+    status.value = `已导出 ${conv.messages.length} 条消息 → ${exported.filename}`
+  } catch (e) {
+    error.value = true
+    status.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    busy.value = false
   }
 }
 
@@ -57,16 +99,20 @@ onMounted(probe)
       </div>
     </div>
 
-    <p v-if="status" class="mt-2 text-xs text-amber-400">{{ status }}</p>
+    <p v-if="status" class="mt-2 text-xs" :class="error ? 'text-red-400' : 'text-amber-400'">
+      {{ status }}
+    </p>
 
     <button
       class="mt-3 w-full rounded-lg bg-orange-600 hover:bg-orange-500 transition py-2 text-sm font-medium disabled:opacity-40 disabled:hover:bg-orange-600"
-      :disabled="!platform || platform === 'unknown'"
+      :disabled="!canExport || busy"
+      @click="exportAll"
     >
-      一键导出全部（M1 接入）
+      {{ busy ? '导出中…' : '一键导出为 JSON' }}
     </button>
     <button
-      class="mt-2 w-full text-xs text-neutral-400 hover:text-neutral-200 transition"
+      class="mt-2 w-full text-xs text-neutral-400 hover:text-neutral-200 transition disabled:opacity-40"
+      :disabled="busy"
       @click="probe"
     >
       重新检测
