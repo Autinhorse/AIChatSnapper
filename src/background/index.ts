@@ -24,28 +24,25 @@ async function doExportText(conv: Conversation, format: TextFormat): Promise<Bac
   return { type: 'EXPORTED', filename, downloadId }
 }
 
-let creatingOffscreen: Promise<void> | null = null
-
-/** 确保 offscreen 文档存在（PDF 渲染需要 DOM + Blob URL，SW 没有）。 */
-async function ensureOffscreen(): Promise<void> {
-  if (await chrome.offscreen.hasDocument()) return
-  if (!creatingOffscreen) {
-    creatingOffscreen = chrome.offscreen
-      .createDocument({
-        url: OFFSCREEN_URL,
-        reasons: [chrome.offscreen.Reason.BLOBS],
-        justification: '在本地生成可下载的 PDF（字体/排版渲染），不上传任何对话内容',
-      })
-      .finally(() => {
-        creatingOffscreen = null
-      })
+/** 重建 offscreen 文档（先关旧的）——确保始终用最新代码渲染，杜绝复用旧离屏文档。 */
+async function ensureFreshOffscreen(): Promise<void> {
+  if (await chrome.offscreen.hasDocument()) {
+    await chrome.offscreen.closeDocument()
   }
-  await creatingOffscreen
+  await chrome.offscreen.createDocument({
+    url: OFFSCREEN_URL,
+    reasons: [chrome.offscreen.Reason.BLOBS],
+    justification: '在本地生成可下载的 PDF（字体/排版渲染），不上传任何对话内容',
+  })
 }
 
 async function doExportPdf(conv: Conversation): Promise<BackgroundResponse> {
-  await ensureOffscreen()
-  const res = (await chrome.runtime.sendMessage({ type: 'RENDER_PDF', conversation: conv })) as OffscreenResponse
+  await ensureFreshOffscreen()
+  const res = (await chrome.runtime.sendMessage({
+    type: 'RENDER_PDF',
+    conversation: conv,
+    options: { version: chrome.runtime.getManifest().version },
+  })) as OffscreenResponse
   if (res.type !== 'PDF_RENDERED') {
     return { type: 'ERROR', message: res.type === 'ERROR' ? res.message : 'PDF 渲染失败' }
   }

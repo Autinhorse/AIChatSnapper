@@ -28,6 +28,8 @@ export interface PdfOptions {
   font?: string
   /** 公式渲染器。offscreen 注入 MathJax；省略则 math 块降级为 LaTeX 文本。 */
   renderMath?: MathRenderer
+  /** 扩展版本号，打进页脚便于确认渲染所用代码版本（诊断用）。 */
+  version?: string
 }
 
 // buildDocDefinition 同步执行，单线程；用模块级变量在块构建期传递 renderMath，避免逐层穿参。
@@ -200,7 +202,7 @@ export function buildDocDefinition(conv: Conversation, opts: PdfOptions = {}): T
     styles: STYLES,
     defaultStyle: { font: opts.font ?? 'Roboto', fontSize: 10, lineHeight: 1.3 },
     footer: (currentPage: number, pageCount: number): Content => ({
-      text: `${currentPage} / ${pageCount}`,
+      text: `${opts.version ? `AI Chat Snapper v${opts.version} · ` : ''}${currentPage} / ${pageCount}`,
       alignment: 'center',
       fontSize: 8,
       color: MUTED,
