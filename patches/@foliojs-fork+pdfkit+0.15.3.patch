@@ -1,0 +1,13 @@
+diff --git a/node_modules/@foliojs-fork/pdfkit/js/pdfkit.js b/node_modules/@foliojs-fork/pdfkit/js/pdfkit.js
+index 8d9dfe2..dcd9a13 100644
+--- a/node_modules/@foliojs-fork/pdfkit/js/pdfkit.js
++++ b/node_modules/@foliojs-fork/pdfkit/js/pdfkit.js
+@@ -2844,7 +2844,7 @@ begincmap
+ 1 begincodespacerange
+ <0000><ffff>
+ endcodespacerange
+-1 beginbfrange
++${ranges.length} beginbfrange
+ ${ranges.join('\n')}
+ endbfrange
+ endcmap
