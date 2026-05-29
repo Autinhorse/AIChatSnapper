@@ -17,8 +17,14 @@
 ## walker 抗噪（`dom-to-blocks.ts`）
 - 加 `SKIP_TAGS = {button,svg,script,style,noscript,template}` + `aria-hidden=true` + `role=button` 跳过——挡掉复制按钮、图标、无障碍镜像等污染（对三平台都有益，ChatGPT 代码块复制按钮本就在 pre 外/被 code-only 读取规避）。
 
-## 已知边界 / 待 M4 真实 DOM 校准
-- Claude/Gemini 类名混淆，选择器脆弱；若失效 `canExtract` 返 false、Popup 报错（不静默）。
-- 代码语言仅从 `code.className` 的 `language-*` 取；Claude/Gemini 常把语言放代码块 header → 取不到为 null。
-- Claude 助手 `.font-claude-message` 若把动作条裹在内，SKIP_TAGS 缓解但未必全净。
-- 真实页面抽取**尚未验证**（无法加载实站）→ 浏览器冒烟 + M4 Playwright fixtures 固化。
+## 真实 DOM 校准（2026-05-29，用户提供 Claude HTML，jsdom 验证）
+- **Claude 助手容器实际是 `.font-claude-response`**，不是臆测的 `.font-claude-message`（已失效=0 命中）。臆测直接导致「只抓到用户消息、AI 回复全丢」。已修。
+- 正文在内层 `.standard-markdown` 网格；用整个 `.font-claude-response` 当内容根、靠 walker 递归即可（暂含搜索/工具状态条文字如「Searched the web」，属 M9 reasoning 范畴，先留）。
+- 代码块语言在 `<code class="language-powershell">`（codeLang 命中），但 `<pre>` 前另有 `<div>powershell</div>` 语言标签 → walker 加「pre 包裹元素 outside 文本≤30 当代码块」规则丢弃（见 CLAUDE.md §四）。
+- 修了「空元素兜底成空 html 块」：叶子兜底改用 `textContent.trim()` 判断。
+- jsdom 验证法：剥 `<style>/<link>` 避 CSS `calc()` 报错 → 挂 `document/location/Node` 到 globalThis → `adapter.extract()`。**这是 M4 fixture 测试基础**。
+
+## 已知边界 / 待校准
+- **Gemini 选择器仍未用真实 HTML 验证**（`user-query`/`model-response`/`.markdown`），待用户提供 Gemini 页面或浏览器冒烟。
+- Claude 搜索/工具状态条文字会进正文（M9 reasoning 块正式处理）。
+- 样例 HTML 含真实对话，禁止提交（`.gitignore` 挡 `/*.html`）。

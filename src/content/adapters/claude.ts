@@ -1,15 +1,16 @@
 // Claude 适配器（claude.ai）。
-// DOM 锚点（best-effort，截至当前 claude.ai）：
+// DOM 锚点（基于 2026-05-29 真实页面 HTML 核对）：
 //   用户消息  `[data-testid="user-message"]`
-//   助手消息  `.font-claude-message`（助手回复正文容器，内为渲染后的 Markdown）
-// 二者按文档序交替出现。助手正文用共享 walker 递归抽取（穿过包装层、跳过复制按钮等）。
-// ⚠️ Claude 类名多为混淆/Tailwind，改版风险高 → M4 自动化监控 + 失败上报。
+//   助手消息  `.font-claude-response`（助手回复整体容器；正文在内层 `.standard-markdown` 网格）
+// 二者按文档序交替出现。助手正文用共享 walker 递归抽取（穿过 .standard-markdown 包装层、
+// 跳过复制按钮/图标，代码块语言标签由「pre 包裹」识别一并丢弃）。
+// ⚠️ Claude 类名多为混淆/Tailwind（旧的 .font-claude-message 已失效），改版风险高 → M4 监控。
 
 import type { DOMAdapter } from './types'
 import { extractByTurns } from './shared'
 
 const USER_SEL = '[data-testid="user-message"]'
-const ASSISTANT_SEL = '.font-claude-message'
+const ASSISTANT_SEL = '.font-claude-response'
 const MESSAGE_SEL = `${USER_SEL}, ${ASSISTANT_SEL}`
 
 export const claudeAdapter: DOMAdapter = {

@@ -4,3 +4,8 @@ dist/
 .DS_Store
 .vite/
 stats.html
+
+# 本地样例页面（含真实对话内容，禁止提交）与一次性验证脚本
+/*.html
+tmp/
+verify-*.mts

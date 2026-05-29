@@ -75,6 +75,23 @@ function pushBlock(out: ContentBlock[], el: HTMLElement): void {
   if (el.getAttribute('aria-hidden') === 'true') return
   if (el.getAttribute('role') === 'button') return
 
+  const tag = el.tagName.toLowerCase()
+
+  // 代码块包裹元素：ChatGPT/Claude 等把 <pre> 包在带「语言标签 + 复制按钮」的容器里。
+  // 若某元素（非 pre 本身）内含 <pre> 且 pre 之外的文本很短（只是语言标签/按钮），
+  // 整体当作一个代码块，丢掉标签/按钮污染。高层容器（含正文）outside 文本长，不会误命中。
+  if (tag !== 'pre') {
+    const pre = el.querySelector('pre')
+    if (pre) {
+      const codeText = (pre.querySelector('code') ?? pre).textContent ?? ''
+      const outside = (el.textContent ?? '').replace(codeText, '').trim()
+      if (outside.length <= 30) {
+        emitCode(out, pre)
+        return
+      }
+    }
+  }
+
   // 块级公式
   if (el.classList.contains('katex-display') || el.querySelector(':scope > .katex-display')) {
     const tex = annotationTex(el)
@@ -84,7 +101,6 @@ function pushBlock(out: ContentBlock[], el: HTMLElement): void {
     }
   }
 
-  const tag = el.tagName.toLowerCase()
   switch (tag) {
     case 'p': {
       const text = inlineToText(el).trim()
@@ -101,12 +117,9 @@ function pushBlock(out: ContentBlock[], el: HTMLElement): void {
       out.push({ type: 'heading', level, text: inlineToText(el).trim() })
       break
     }
-    case 'pre': {
-      const code = el.querySelector('code')
-      const text = (code ?? el).textContent ?? ''
-      out.push({ type: 'code', language: codeLang(code), code: text.replace(/\n$/, '') })
+    case 'pre':
+      emitCode(out, el)
       break
-    }
     case 'ul':
     case 'ol':
       out.push({ type: 'list', ordered: tag === 'ol', items: listItems(el) })
@@ -129,10 +142,10 @@ function pushBlock(out: ContentBlock[], el: HTMLElement): void {
         for (const child of Array.from(el.children)) pushBlock(out, child as HTMLElement)
         if (out.length > before) break
       }
-      // 叶子：有文本→段落，否则 html 兜底
+      // 叶子：有文本→段落；无文本但确有内容（如纯媒体）→ html 兜底；空元素→丢弃。
       const text = inlineToText(el).trim()
       if (text) out.push({ type: 'paragraph', text })
-      else if (el.outerHTML.trim()) out.push({ type: 'html', html: el.outerHTML })
+      else if ((el.textContent ?? '').trim()) out.push({ type: 'html', html: el.outerHTML })
     }
   }
 }
@@ -169,6 +182,12 @@ function tableBlock(table: HTMLElement): TableBlock {
     rows.push(cells)
   })
   return { type: 'table', headers, rows }
+}
+
+function emitCode(out: ContentBlock[], pre: Element): void {
+  const code = pre.querySelector('code')
+  const text = (code ?? pre).textContent ?? ''
+  out.push({ type: 'code', language: codeLang(code), code: text.replace(/\n$/, '') })
 }
 
 function codeLang(code: Element | null): string | null {

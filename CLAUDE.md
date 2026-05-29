@@ -111,6 +111,17 @@
 * **TS 响应类型用精确字段收窄**：`ResponseMessage` 联合类型判别要用不会误命中的精确字段（如 `'downloadId' in response`），别用多个变体都可能有的字段。
 
 
+## 本项目实战避坑（对话抽取 / DOM walker）
+
+* **❌ 代码块的「语言标签 div」会被抽成游离段落**：ChatGPT/Claude 把 `<pre>` 包在带语言标签（如 `<div>powershell</div>`）+ 复制按钮的容器里。若 walker 按容器逐子元素递归，语言标签会变成一个孤立段落「powershell」混进正文。正解（`dom-to-blocks.ts`）：**遇到「内含 `<pre>` 且 pre 之外文本很短(≤30 字)」的元素，整体当一个代码块**并 return，丢掉标签/按钮；高层容器因含正文 outside 文本长，不会误命中。语言仍从 `<code class="language-*">` 取。
+
+* **❌ 空元素别兜底成 html 块**：walker 叶子兜底若用 `el.outerHTML.trim()` 判断，像 `<div class="overflow-hidden"></div>` 这种空容器会产出一个空 `html` 块。**改用 `el.textContent.trim()` 判断**——无文本即丢弃，纯媒体（img 等）已由上游 case 处理。
+
+* **平台选择器随时会失效，必须验证而非假设**：Claude 助手容器类名从 `.font-claude-message`（我臆测）→ 实际是 `.font-claude-response`，臆测直接导致「只抓到用户消息、AI 回复全丢」。**新增/改平台适配器必须用真实页面 HTML 跑 jsdom 验证**（见下条），不能凭记忆写选择器。
+
+* **jsdom 跑真实页面 HTML 验证适配器**：适配器逻辑可脱离浏览器测——`new JSDOM(html)` 后把 `document/location/Node` 挂到 `globalThis`，直接 `adapter.extract()`。**坑**：jsdom 急切解析 CSS、对页面里的 `calc()` 等报错 → 先正则剥掉 `<style>`/`<link>` 再喂给 jsdom（抽取不需要 CSS）。这套是 M4 fixture 测试的基础。**样例 HTML 含真实对话内容，禁止提交**（`.gitignore` 已挡 `/*.html`）。
+
+
 ## 五、 代码风格与提效指令 (Workflow)
 
 * **错误处理**：所有的 `chrome.runtime.sendMessage` 或存储操作，必须包裹 `try-catch`，并且在 catch 中检查 `chrome.runtime.lastError`，防止插件崩溃。
@@ -141,7 +152,7 @@
 
 ## 六、 开发阶段路线图 (Milestone Roadmap)
 
-> **当前状态（2026-05-29）**：✅ **M3 三平台统一适配完成（V0.4）**。新增 Claude（`[data-testid=user-message]` / `.font-claude-message`）+ Gemini（`user-query` / `model-response` + `.markdown`）适配器，复用共享 `extractByTurns` + `dom-to-blocks` walker（walker 加了跳过 button/svg/aria-hidden 等非内容元素的抗噪）。**导出层（serializers/SW）零改动**——解耦红线验证通过。Popup 放开三平台。`npm run build` 通过。⚠️ Claude/Gemini 选择器为 best-effort，真实页面抽取正确性待浏览器冒烟 / M4 Playwright。**下一步：M4（Adapter 自动化监控 + 解析失败上报）**。
+> **当前状态（2026-05-29）**：✅ **M3 三平台统一适配完成（V0.4）**。新增 Claude（`[data-testid=user-message]` / `.font-claude-message`）+ Gemini（`user-query` / `model-response` + `.markdown`）适配器，复用共享 `extractByTurns` + `dom-to-blocks` walker（walker 加了跳过 button/svg/aria-hidden 等非内容元素的抗噪）。**导出层（serializers/SW）零改动**——解耦红线验证通过。Popup 放开三平台。`npm run build` 通过。**Claude 已用真实页面 HTML 经 jsdom 验证**（修正助手选择器 `.font-claude-message`→`.font-claude-response`、修代码块语言标签污染、修空元素兜底）。⚠️ **Gemini 选择器仍为 best-effort、未经真实页面验证**。**下一步：M4（Adapter 自动化监控 + 解析失败上报），将把 jsdom fixture 验证固化为单测**。
 >
 > **路线图微调（已与用户对齐）**：highlight.js 代码着色 tokenize 层、KaTeX→SVG/PNG 渲染管线**下沉到 M5(PDF)/M6(Word) 各自的真实消费点**——MD/TXT 只需原文 `$..$` LaTeX + ```lang 围栏，无需渲染（符合代码克制）。CJK 在 MD/TXT 靠 UTF-8 自动保真，字体内嵌是 PDF 专属问题（M5）。
 >
