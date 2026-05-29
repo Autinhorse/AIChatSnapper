@@ -45,8 +45,8 @@ const CONTENT_WIDTH = 515 // A4 - 默认页边距
 function inline(text: string): Content[] {
   return parseInline(text).map((r): Content => {
     if (r.link) return { text: r.text, link: r.link, color: LINK_COLOR, decoration: 'underline' }
-    // 行内公式：pdfmake 无法在文本流中嵌 SVG → LaTeX 转 Unicode 近似（ℏ/Ψ/Ĥ/²…）+ 斜体。
-    if (r.math) return { text: latexToUnicode(r.text), italics: true }
+    // 行内公式：pdfmake 无法在文本流中嵌 SVG → LaTeX 转 Unicode 近似（ℏ/Ψ/Ĥ/²…）+ 斜体（保留粗体）。
+    if (r.math) return { text: latexToUnicode(r.text), italics: true, bold: r.bold }
     return {
       text: r.text,
       bold: r.bold,

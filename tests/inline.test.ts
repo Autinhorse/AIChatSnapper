@@ -36,6 +36,19 @@ describe('parseInline', () => {
     ])
   })
 
+  it('nested: bold-wrapped inline math (Gemini **$E$**) → bold+math run', () => {
+    expect(parseInline('**$E$**：能量')).toEqual([
+      { text: 'E', bold: true, math: true },
+      { text: '：能量' },
+    ])
+  })
+
+  it('nested: bold math then plain inline math on one line', () => {
+    const runs = parseInline('**$c$**：光速约 $3 \\times 10^8$')
+    expect(runs[0]).toEqual({ text: 'c', bold: true, math: true })
+    expect(runs.some((r) => r.math && !r.bold && r.text.includes('times'))).toBe(true)
+  })
+
   it('picks earliest match across types', () => {
     const runs = parseInline('`x` and **y**')
     expect(runs[0]).toEqual({ text: 'x', code: true })

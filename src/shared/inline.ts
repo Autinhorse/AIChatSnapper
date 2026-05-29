@@ -28,7 +28,9 @@ const MATCHERS: { re: RegExp; make: (m: RegExpExecArray) => InlineRun }[] = [
   { re: /(?<![\w*])_([^_]+)_(?![\w*])/g, make: (m) => ({ text: m[1], italic: true }) },
 ]
 
-export function parseInline(text: string): InlineRun[] {
+// 递归解析：bold/italic/link 的内部再解析（处理嵌套，如 Gemini 的 **$E$**=粗体+公式），
+// 样式逐层合并；code/math 为叶子（内部按原样保留，不再解析）。
+export function parseInline(text: string, base: Partial<InlineRun> = {}): InlineRun[] {
   const runs: InlineRun[] = []
   let pos = 0
 
@@ -42,11 +44,23 @@ export function parseInline(text: string): InlineRun[] {
       }
     }
     if (best === null) {
-      runs.push({ text: text.slice(pos) })
+      runs.push({ ...base, text: text.slice(pos) })
       break
     }
-    if (best.index > pos) runs.push({ text: text.slice(pos, best.index) })
-    runs.push(best.run)
+    if (best.index > pos) runs.push({ ...base, text: text.slice(pos, best.index) })
+
+    const r = best.run
+    if (r.code || r.math) {
+      // 叶子：内部不再解析
+      runs.push({ ...base, ...r })
+    } else {
+      // bold/italic/link：递归解析内部，合并样式
+      const inner: Partial<InlineRun> = { ...base }
+      if (r.bold) inner.bold = true
+      if (r.italic) inner.italic = true
+      if (r.link) inner.link = r.link
+      runs.push(...parseInline(r.text, inner))
+    }
     pos = best.index + best.length
   }
 
