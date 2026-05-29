@@ -9,5 +9,9 @@ stats.html
 /*.html
 /*_files/
 /*.pdf
+/*.json
+!/package.json
+!/package-lock.json
+!/tsconfig.json
 tmp/
 verify-*.mts
