@@ -9,6 +9,8 @@ export interface InlineRun {
   code?: boolean
   /** 链接地址；存在则该 run 是超链接。 */
   link?: string
+  /** 行内公式（`$...$`）；text 为内部 LaTeX（不含 `$`）。消费方决定如何呈现（PDF 斜体近似、Word 可转图）。 */
+  math?: boolean
 }
 
 interface Matched {
@@ -20,6 +22,7 @@ interface Matched {
 // 各内联标记的匹配器（按出现位置取最近的一个）。
 const MATCHERS: { re: RegExp; make: (m: RegExpExecArray) => InlineRun }[] = [
   { re: /`([^`]+)`/g, make: (m) => ({ text: m[1], code: true }) },
+  { re: /\$([^$\n]+)\$/g, make: (m) => ({ text: m[1], math: true }) },
   { re: /\*\*([^*]+)\*\*/g, make: (m) => ({ text: m[1], bold: true }) },
   { re: /\[([^\]]+)\]\(([^)]+)\)/g, make: (m) => ({ text: m[1], link: m[2] }) },
   { re: /(?<![\w*])_([^_]+)_(?![\w*])/g, make: (m) => ({ text: m[1], italic: true }) },

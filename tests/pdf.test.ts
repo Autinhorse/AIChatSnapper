@@ -57,6 +57,12 @@ describe('math rendering', () => {
   it('falls back to LaTeX text when no renderer is provided', () => {
     expect(JSON.stringify(buildDocDefinition(mathConv))).toContain('E=mc^2')
   })
+  it('renders inline $..$ math as italic text, no visible dollar signs', () => {
+    const c: Conversation = { ...conv, messages: [{ id: 'm', role: 'assistant', content: [{ type: 'paragraph', text: '能量 $E$ 守恒' }] }] }
+    const json = JSON.stringify(buildDocDefinition(c))
+    expect(json).not.toContain('$E$')
+    expect(json).toContain('"italics":true')
+  })
   it('uses the injected renderer to emit an svg block', () => {
     const dd = buildDocDefinition(mathConv, { renderMath: () => ({ svg: '<svg id="x"/>', width: 42 }) })
     const json = JSON.stringify(dd)

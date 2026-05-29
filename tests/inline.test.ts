@@ -28,6 +28,14 @@ describe('parseInline', () => {
       { text: ' word' },
     ])
   })
+  it('inline math $...$ → math run with delimiters stripped', () => {
+    expect(parseInline('能量 $E$ 守恒')).toEqual([
+      { text: '能量 ' },
+      { text: 'E', math: true },
+      { text: ' 守恒' },
+    ])
+  })
+
   it('picks earliest match across types', () => {
     const runs = parseInline('`x` and **y**')
     expect(runs[0]).toEqual({ text: 'x', code: true })

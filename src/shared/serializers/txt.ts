@@ -82,6 +82,7 @@ function stripInline(s: string): string {
     .replace(/`([^`]*)`/g, '$1')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/~~([^~]+)~~/g, '$1')
+    .replace(/\$([^$\n]+)\$/g, '$1')
     .replace(/(^|[^*])\*([^*]+)\*/g, '$1$2')
     .replace(/(^|[^_])_([^_]+)_/g, '$1$2')
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)')
