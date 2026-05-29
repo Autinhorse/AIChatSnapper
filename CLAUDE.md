@@ -124,6 +124,25 @@
 * **❌ ChatGPT 虚拟滚动：一次性 querySelectorAll 只拿到可见窗口**：ChatGPT 卸载滚出视口的助手消息（实测整段对话的 DOM 里只剩 **1 条 assistant**，但 7 条 user 气泡全留——用户气泡轻、留着，助手长消息重、卸载）。**且页面 HTML 里没有内嵌完整对话 JSON**（无 `mapping`/`author`/`parts`，靠 API 加载）。故抽取必须【异步逐屏滚动挂载 + 边滚边采集去重】（`shared.ts` `extractConversation`），复用旧项目「逐屏同步采集」思想。**坑中坑**：用户气泡常驻挂载、助手随滚动才挂载 → 按「首次采集顺序」组装会变成「所有 user 在前、assistant 在后」，**必须按文档 Y 坐标（`rect.top + scrollTop`）排序**还原对话顺序。去重 key 优先 `data-message-id`，缺失退化为「角色+长度+文本前缀」内容指纹。**此滚动逻辑 jsdom/静态 HTML 测不了（无布局、scrollHeight=0，退化为一遍采集），只能真实页面验证。**
 
 
+## 本项目实战避坑（矢量 PDF / pdfmake / offscreen）
+
+* **PDF 渲染必须在 Offscreen Document，不能在 SW**：SW 无 DOM、且**无 `URL.createObjectURL`**（大 PDF 走 data URL 会撞下载体积上限）；公式渲染、Blob 下载都需要 offscreen。流程：Popup→SW(`ensureOffscreen`+`doExportPdf`)→offscreen(`RENDER_PDF`)→`getBlob`→blob URL→SW `chrome.downloads`。权限 `offscreen`。offscreen html 须在 `vite.config` 的 `rollupOptions.input` 显式登记（@crxjs 不自动发现）。
+
+* **pdfmake 锁 0.2.23 + 深路径要 alias**：0.3.x 无预构建浏览器包（要 bundle 源码 + node polyfill，痛）；0.2.x 有自包含 UMD `build/pdfmake.js`。但其 `browser` 字段是字符串，vite 解析 `pdfmake/build/pdfmake.js` 深路径会失败 → `resolve.alias` 锚到绝对路径绕过。
+
+* **❌ pdfmake getBlob 是回调式**：运行时 UMD 的 `getBlob(cb)` 与 `@types` 的 `Promise` 签名不符；用 Promise 形式报 `getBlob is an async method and needs a callback argument`。以运行时为准（回调 + 类型 cast）。
+
+* **❌❌ pdfkit ToUnicode 计数 bug → CJK PDF 复制/搜索全乱码（重大坑）**：`@foliojs-fork/pdfkit` 的 `toUnicodeCmap` 把字形按 256 分块成多段 `bfrange`，却**硬编码声明 `1 beginbfrange`**。宽容解析器（poppler）读全部，**严格查看器（Chrome/Adobe）拒绝整张 CMap → 全文（含英文）复制乱码、搜索失效**。现象：≤256 字形 PDF 正常、更大的全乱码；中文显示正常但复制乱码。**修复**：`1` → `${ranges.length}`，patch-package 打补丁到 `pdfmake/build/pdfmake.js`（offscreen 用的包）+ 源码 `@foliojs-fork/pdfkit`，`postinstall: patch-package` 在 CI 重打。**教训**：「显示正常」≠「文本层正常」；CJK PDF 必须验证复制/搜索，且 **poppler/pdftotext 太宽容、不能作为 Chrome/Adobe 兼容性的判据**（poppler 会用字体 cmap 兜底，掩盖坏 CMap）。
+
+* **按需 CJK 字体（方案 A）**：检测对话含 CJK 才下载 Noto Sans SC（offscreen `fetch`，jsDelivr/expo-google-fonts 真 TTF，带 CORS）→ CacheStorage 缓存 → 之后离线。纯拉丁对话永不下载。Noto Sans SC 含 Latin+CJK → 含 CJK 时整篇用它一套字体（pdfmake 不支持字体内回退）。MV3 CSP 禁远程 script，但 `fetch` 字体数据可以。
+
+* **MathJax 打包需 define `PACKAGE_VERSION`**：`mathjax-full/js/` 引用构建期常量 `PACKAGE_VERSION`，缺失会 require 不存在的文件 → vite `define: { PACKAGE_VERSION: '"3.x"' }`。用 `liteAdaptor`（无 DOM）`texToSvg`。SVG 用 `ex` 单位 + viewBox → 剥 `ex` 的 width/height/style、按 viewBox 宽算 pt 传给 pdfmake。**inline `$..$` 公式 pdfmake 无法行内嵌 SVG → 仍是文本**。
+
+* **doc-definition 保持纯函数**：MathJax（重、有状态）经 `opts.renderMath` 回调注入（offscreen 提供），不被 doc-definition 静态 import → vitest 不拉 MathJax。同理高亮/字体逻辑分层。
+
+* **性能**：520 条消息（含 260 代码块高亮 + CJK + 表格）buildDocDefinition 37ms + pdfmake 渲染 560ms ≈ 0.6s。pdfkit 渲染是瓶颈但 sub-second，达标。
+
+
 ## 五、 代码风格与提效指令 (Workflow)
 
 * **错误处理**：所有的 `chrome.runtime.sendMessage` 或存储操作，必须包裹 `try-catch`，并且在 catch 中检查 `chrome.runtime.lastError`，防止插件崩溃。
@@ -154,7 +173,9 @@
 
 ## 六、 开发阶段路线图 (Milestone Roadmap)
 
-> **当前状态（2026-05-29）**：✅ **M3 三平台统一适配完成（V0.4）**。新增 Claude（`[data-testid=user-message]` / `.font-claude-message`）+ Gemini（`user-query` / `model-response` + `.markdown`）适配器，复用共享 `extractByTurns` + `dom-to-blocks` walker（walker 加了跳过 button/svg/aria-hidden 等非内容元素的抗噪）。**导出层（serializers/SW）零改动**——解耦红线验证通过。Popup 放开三平台。`npm run build` 通过。**三平台均已用真实页面 HTML 经 jsdom 验证**：Claude（修选择器 `.font-claude-message`→`.font-claude-response`）、Gemini（修 sr-only「You said」、标题去「Google Gemini」后缀）、ChatGPT。✅ **M4 测试基础设施 + 解析失败上报完成（V0.5）**：vitest + jsdom 脱敏 fixture 测试（三平台适配器 + 序列化器，14 项全过）；解析失败时 Popup 报错 + 「复制诊断信息（已匿名）」按钮（`collectDiagnostics` 去文本/敏感属性、留结构，剪贴板/下载手动反馈，零后端）；GitHub Actions CI（push/PR 跑 build + test）。`npm run build` + `npm test` 通过。**下一步：M5（矢量 PDF 本地导出 🏆 + 离线/隐私地基）**。
+> **当前状态（2026-05-29）**：✅ **M3 三平台统一适配完成（V0.4）**。新增 Claude（`[data-testid=user-message]` / `.font-claude-message`）+ Gemini（`user-query` / `model-response` + `.markdown`）适配器，复用共享 `extractByTurns` + `dom-to-blocks` walker（walker 加了跳过 button/svg/aria-hidden 等非内容元素的抗噪）。**导出层（serializers/SW）零改动**——解耦红线验证通过。Popup 放开三平台。`npm run build` 通过。**三平台均已用真实页面 HTML 经 jsdom 验证**：Claude（修选择器 `.font-claude-message`→`.font-claude-response`）、Gemini（修 sr-only「You said」、标题去「Google Gemini」后缀）、ChatGPT。✅ **M5 矢量 PDF 本地导出完成（V0.6，🏆 杀手功能）**：Offscreen Document（`chrome.offscreen`）渲染 pdfmake 矢量 PDF（文字可选可搜）→ Blob URL → SW `chrome.downloads`。覆盖文字/标题/列表/表格/引用 + **代码语法高亮**（highlight.js→着色 run）+ **按需 CJK 字体**（检测中文才下载 Noto Sans SC、CacheStorage 缓存、之后离线）+ **块级公式 MathJax→SVG 矢量** + 分页/页脚。**修复 pdfkit ToUnicode 计数 bug**（CJK PDF 可复制可搜索，见 §四）。520 条消息压测 ~0.6s / 0.7MB。`npm run build` + `npm test`（41 项）通过。⚠️ offscreen 渲染（公式视觉、超大文件下载）需真实页面冒烟。**下一步：M6（高保真 Word .docx 导出）**。
+>
+> **离线承诺微调（已对齐）**：核心导出 + 拉丁文 100% 离线、对话数据零上传；**CJK/阿语字体首次按需下载并永久缓存**（仅下载公共字体文件、不含用户数据），而非全部打包。
 >
 > *M4 偏离说明*：原计划「Playwright 每日跑真实平台」因需登录态、CI 存凭证不现实而**未做**；改为 jsdom fixture 回归 + 真实用户失败上报作为线上监控机制。Playwright（加载扩展跑本地 fixture 页）可作为后续可选增强。
 >
@@ -211,10 +232,12 @@
 * *实现*：`vitest` + jsdom，`tests/fixtures.ts`（三平台脱敏合成 DOM）+ `tests/{adapters,serializers}.test.ts`（14 项）；`content/diagnostics.ts` 匿名化（文本→`·text(N)`、剥敏感属性、留结构，60KB 截断）；Popup 失败检测 + 「复制诊断信息」（剪贴板/降级下载）；`.github/workflows/ci.yml`（push/PR 跑 build+test）。
 * *偏离*：「Playwright 每日跑真实平台」需登录态、CI 存凭证不现实 → 改 jsdom fixture 回归 + 用户失败上报作监控；真实改版的发现靠用户上报匿名诊断。Playwright（本地 fixture 页 + 加载扩展）作后续可选增强。
 
-**M5 — 矢量 PDF 本地导出（🏆 杀手功能）+ 离线/隐私地基（V0.6）**
-* pdfmake，全部资源（PDF 库 / KaTeX / CJK 字体）打包进扩展；代码块 highlight.js token → 着色文本 run；公式 KaTeX→SVG→pdfmake；CJK 字体子集内嵌；核心导出 0 上传、纯本地沙盒。
-* **发布门槛：500+ 轮长对话性能压测必须通过**。
-* *判据*：三平台长对话导出矢量 PDF，文字可选可搜，代码/公式/CJK/表格保真，全程离线，压测达标。
+**M5 — 矢量 PDF 本地导出（🏆 杀手功能）+ 离线/隐私地基（V0.6）✅ 完成（待 offscreen 视觉冒烟）**
+* pdfmake；代码块 highlight.js token → 着色 run；块公式 MathJax→SVG→pdfmake；CJK 字体**按需下载+缓存**（非全打包，见离线承诺微调）；核心导出 0 上传、纯本地沙盒。
+* **发布门槛：500+ 轮长对话性能压测必须通过** → 520 条消息 buildDocDefinition 37ms + pdfmake 渲染 560ms ≈ 0.6s / 0.7MB，**达标**。
+* *判据*：三平台长对话导出矢量 PDF，文字可选可搜，代码/公式/CJK/表格保真，压测达标。
+* *实现*：`offscreen/`（renderPdf：CJK 检测→ensureCjkFont→buildDocDefinition→pdfmake getBlob→blob URL）、`shared/pdf/{doc-definition,math}.ts`、`shared/{inline,highlight,cjk}.ts`；`background` ensureOffscreen + doExportPdf；pdfmake 0.2.23 锁定 + vite alias + patch-package 修 ToUnicode。详见 §四 与 memory `m5-vector-pdf.md`。
+* *已知边界*：inline `$..$` 公式在 PDF 仍是文本（pdfmake 不支持行内 SVG）；代码暂无等宽字体（默认字体着色）；offscreen 实际渲染/超大文件下载待真实冒烟。
 
 **M6 — 高保真 Word (.docx) 导出（V0.7）**
 * docx.js；代码块复用 M5 的 highlight.js token → 着色 Run 序列；公式 KaTeX→SVG→PNG 嵌入；表格/列表/标题。一举支撑 Word 与后续 Google Docs 两个场景。
