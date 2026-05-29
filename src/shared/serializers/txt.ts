@@ -1,5 +1,6 @@
 import type { Conversation, ContentBlock, ListBlock, TableBlock } from '@/shared/conversation'
 import { platformName, roleLabel } from './common'
+import { latexToUnicode } from '@/shared/latex-unicode'
 
 // 纯文本导出：去除内联 Markdown 标记，输出可读的朴素文本。最基础的存档格式。
 
@@ -50,7 +51,7 @@ function blockToTxt(b: ContentBlock): string {
     case 'image':
       return b.alt ? `[图片: ${b.alt}] ${b.src}` : `[图片] ${b.src}`
     case 'math':
-      return b.latex
+      return latexToUnicode(b.latex)
     case 'thinking':
       return `[思考过程]\n${blocksToTxt(b.blocks)}`
     case 'html':
@@ -82,7 +83,7 @@ function stripInline(s: string): string {
     .replace(/`([^`]*)`/g, '$1')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/~~([^~]+)~~/g, '$1')
-    .replace(/\$([^$\n]+)\$/g, '$1')
+    .replace(/\$([^$\n]+)\$/g, (_m, x: string) => latexToUnicode(x))
     .replace(/(^|[^*])\*([^*]+)\*/g, '$1$2')
     .replace(/(^|[^_])_([^_]+)_/g, '$1$2')
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)')

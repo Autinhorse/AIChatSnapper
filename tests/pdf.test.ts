@@ -54,8 +54,8 @@ describe('math rendering', () => {
     ...conv,
     messages: [{ id: 'm', role: 'assistant', content: [{ type: 'math', latex: 'E=mc^2' }] }],
   }
-  it('falls back to LaTeX text when no renderer is provided', () => {
-    expect(JSON.stringify(buildDocDefinition(mathConv))).toContain('E=mc^2')
+  it('falls back to Unicode text when no renderer is provided', () => {
+    expect(JSON.stringify(buildDocDefinition(mathConv))).toContain('E=mc²')
   })
   it('renders inline $..$ math as italic text, no visible dollar signs', () => {
     const c: Conversation = { ...conv, messages: [{ id: 'm', role: 'assistant', content: [{ type: 'paragraph', text: '能量 $E$ 守恒' }] }] }
