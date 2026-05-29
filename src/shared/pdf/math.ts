@@ -27,7 +27,11 @@ export interface MathSvg {
 export function texToSvg(latex: string, display: boolean): MathSvg | null {
   try {
     const node = doc.convert(latex, { display })
-    let svg = adaptor.outerHTML(node)
+    // convert() 返回 <mjx-container>…<svg/>…</mjx-container>；pdfmake 要求字符串以 <svg> 开头，
+    // 故抽出内层 svg 元素（fontCache:'none' → 字形内联为 path，无 use/defs，svg-to-pdfkit 兼容）。
+    const sm = /<svg\b[\s\S]*<\/svg>/.exec(adaptor.outerHTML(node))
+    if (!sm) return null
+    let svg = sm[0]
     const vb = /viewBox="[\d.eE+-]+ [\d.eE+-]+ ([\d.eE+-]+) [\d.eE+-]+"/.exec(svg)
     const vbW = vb ? parseFloat(vb[1]) : 1000
     const width = Math.max(4, (vbW / 1000) * MATH_PT)
