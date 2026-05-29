@@ -154,7 +154,7 @@
 
 ## 六、 开发阶段路线图 (Milestone Roadmap)
 
-> **当前状态（2026-05-29）**：✅ **M3 三平台统一适配完成（V0.4）**。新增 Claude（`[data-testid=user-message]` / `.font-claude-message`）+ Gemini（`user-query` / `model-response` + `.markdown`）适配器，复用共享 `extractByTurns` + `dom-to-blocks` walker（walker 加了跳过 button/svg/aria-hidden 等非内容元素的抗噪）。**导出层（serializers/SW）零改动**——解耦红线验证通过。Popup 放开三平台。`npm run build` 通过。**三平台均已用真实页面 HTML 经 jsdom 验证**：Claude（修选择器 `.font-claude-message`→`.font-claude-response`）、Gemini（修 sr-only「You said」、标题去「Google Gemini」后缀）、ChatGPT。**抽取已改为异步逐屏滚动挂载**（`extractConversation`）以应对 ChatGPT 虚拟滚动（详见 §四），按文档 Y 排序还原顺序，去重靠 message key。⚠️ **ChatGPT 全量抽取的滚动逻辑只能在真实页面验证（jsdom/静态 HTML 退化为一遍采集）**。**下一步：M4（Adapter 自动化监控 + 解析失败上报），把 jsdom fixture 验证固化为单测**。
+> **当前状态（2026-05-29）**：✅ **M3 三平台统一适配完成（V0.4）**。新增 Claude（`[data-testid=user-message]` / `.font-claude-message`）+ Gemini（`user-query` / `model-response` + `.markdown`）适配器，复用共享 `extractByTurns` + `dom-to-blocks` walker（walker 加了跳过 button/svg/aria-hidden 等非内容元素的抗噪）。**导出层（serializers/SW）零改动**——解耦红线验证通过。Popup 放开三平台。`npm run build` 通过。**三平台均已用真实页面 HTML 经 jsdom 验证**：Claude（修选择器 `.font-claude-message`→`.font-claude-response`）、Gemini（修 sr-only「You said」、标题去「Google Gemini」后缀）、ChatGPT。**抽取已改为异步逐屏滚动挂载**（`extractConversation`）以应对 ChatGPT 虚拟滚动（详见 §四），按文档 Y 排序还原顺序，去重靠 message key。✅ **ChatGPT 全量抽取已在真实页面验证通过（用户实测：多轮对话全部按序导出）**。**M3 完整收官，三平台均真实验证。下一步：M4（Adapter 自动化监控 + 解析失败上报）**。
 >
 > **路线图微调（已与用户对齐）**：highlight.js 代码着色 tokenize 层、KaTeX→SVG/PNG 渲染管线**下沉到 M5(PDF)/M6(Word) 各自的真实消费点**——MD/TXT 只需原文 `$..$` LaTeX + ```lang 围栏，无需渲染（符合代码克制）。CJK 在 MD/TXT 靠 UTF-8 自动保真，字体内嵌是 PDF 专属问题（M5）。
 >
@@ -197,7 +197,7 @@
 * *实现*：`serializers/{markdown,txt,common}.ts`；块模型 `ListItem.sublist?: ListBlock`（保留嵌套列表有序性）；MD 反引号防撞围栏、CommonMark 按标记宽度对齐嵌套列表、GFM 表格转义 `|`/`\n`；Popup 三档格式选择器（M8 做记忆上次 + 设置页）。纯函数序列化器已 Node 验证。
 * *调整*：highlight.js / KaTeX 渲染层不在 M2，下沉至 M5(PDF)/M6(Word) 真实消费点。
 
-**M3 — 多平台 Adapter：Claude + Gemini（V0.4）✅ 完成（待真实页面冒烟）**
+**M3 — 多平台 Adapter：Claude + Gemini（V0.4）✅ 完成（三平台真实页面验证通过）**
 * Claude + Gemini DOMAdapter；固化 Adapter 抽象；各平台 fixtures。**导出层零改动**作为解耦验证。
 * *判据*：三平台真实对话都产出统一 model，MD/TXT/JSON 一致，导出层未动一行。
 * *实现*：`adapters/shared.ts`（`extractByTurns`：混合选择器+roleOf+contentRootOf 三件套同构抽取 + `cleanTitle`）；`adapters/{claude,gemini}.ts`（best-effort 选择器，容错 `canExtract`）；walker 加 `SKIP_TAGS`（button/svg/script/style/aria-hidden/role=button）抗噪。**serializers/SW 一行未动**，解耦验证通过。各平台 fixtures 留到 M4 与 Playwright 一起做。
