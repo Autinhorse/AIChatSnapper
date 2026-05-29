@@ -1,0 +1,58 @@
+// 脱敏合成 fixture：照三平台真实 DOM 结构手搓（2026-05-29 核对），内容为假。
+// 不含任何真实对话——真实页面 HTML 含隐私，禁止入库（.gitignore 挡 /*.html）。
+// 这些 fixture 是适配器选择器 / walker 行为的回归基线。
+
+// ChatGPT：[data-message-author-role] + .markdown；代码块前有语言标签 div（应被丢弃）。
+export const CHATGPT_HTML = `
+<div data-message-author-role="user" data-message-id="u1">
+  <div class="whitespace-pre-wrap">第一个问题</div>
+</div>
+<div data-message-author-role="assistant" data-message-id="a1" data-message-model-slug="gpt-5">
+  <div class="markdown">
+    <p>这是 <strong>加粗</strong> 和 <code>行内码</code>。</p>
+    <h2>小标题</h2>
+    <div class="code-wrap">
+      <div class="lang-label">python</div>
+      <div class="overflow"><pre><code class="language-python">print("hi")</code></pre></div>
+    </div>
+    <ol>
+      <li>第一步</li>
+      <li>第二步<ul><li>子项</li></ul></li>
+    </ol>
+  </div>
+</div>
+`
+
+// Claude：[data-testid=user-message] + .font-claude-response > .standard-markdown。
+export const CLAUDE_HTML = `
+<div data-testid="user-message"><p>用户的问题</p></div>
+<div class="font-claude-response">
+  <div><div class="standard-markdown">
+    <p class="font-claude-response-body">回答里有 <code>代码</code>。</p>
+    <div class="code-wrap">
+      <div class="text-text-500">powershell</div>
+      <div class="overflow-x-auto"><pre class="code-block__code"><code class="language-powershell">irm x | iex</code></pre></div>
+    </div>
+    <table><thead><tr><th>列A</th><th>列B</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table>
+  </div></div>
+  <div class="overflow-hidden min-w-0"></div>
+</div>
+`
+
+// Gemini：<user-query>（.query-text 内含 sr-only「You said」）+ <model-response>（.markdown）。
+export const GEMINI_HTML = `
+<user-query data-message-id="msg-user-1">
+  <span class="user-query-bubble-with-background">
+    <div role="heading" class="query-text">
+      <span class="cdk-visually-hidden screen-reader-user-query-label"> You said </span>
+      <p class="query-text-line">Gemini 的问题</p>
+    </div>
+  </span>
+</user-query>
+<model-response>
+  <message-content><div class="markdown">
+    <p>Gemini 的回答。</p>
+    <ol><li>一</li><li>二</li></ol>
+  </div></message-content>
+</model-response>
+`

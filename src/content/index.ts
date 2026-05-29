@@ -3,6 +3,7 @@
 import { detectPlatform } from '@/shared/messages'
 import type { ContentRequest, ContentResponse } from '@/shared/messages'
 import { getAdapter } from './adapters'
+import { collectDiagnostics } from './diagnostics'
 
 async function handle(msg: ContentRequest): Promise<ContentResponse> {
   switch (msg.type) {
@@ -19,6 +20,10 @@ async function handle(msg: ContentRequest): Promise<ContentResponse> {
       if (!adapter) return { type: 'ERROR', message: '当前平台暂不支持抽取' }
       if (!adapter.canExtract()) return { type: 'ERROR', message: '未在页面找到对话内容（请确认已打开对话页）' }
       return { type: 'CONVERSATION', conversation: await adapter.extract() }
+    }
+    case 'COLLECT_DIAGNOSTICS': {
+      const platform = detectPlatform(location.href)
+      return { type: 'DIAGNOSTICS', platform, snippet: collectDiagnostics(platform) }
     }
     default:
       return { type: 'ERROR', message: `unknown content message: ${String((msg as { type?: unknown }).type)}` }

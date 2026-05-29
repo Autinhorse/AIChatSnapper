@@ -154,7 +154,9 @@
 
 ## 六、 开发阶段路线图 (Milestone Roadmap)
 
-> **当前状态（2026-05-29）**：✅ **M3 三平台统一适配完成（V0.4）**。新增 Claude（`[data-testid=user-message]` / `.font-claude-message`）+ Gemini（`user-query` / `model-response` + `.markdown`）适配器，复用共享 `extractByTurns` + `dom-to-blocks` walker（walker 加了跳过 button/svg/aria-hidden 等非内容元素的抗噪）。**导出层（serializers/SW）零改动**——解耦红线验证通过。Popup 放开三平台。`npm run build` 通过。**三平台均已用真实页面 HTML 经 jsdom 验证**：Claude（修选择器 `.font-claude-message`→`.font-claude-response`）、Gemini（修 sr-only「You said」、标题去「Google Gemini」后缀）、ChatGPT。**抽取已改为异步逐屏滚动挂载**（`extractConversation`）以应对 ChatGPT 虚拟滚动（详见 §四），按文档 Y 排序还原顺序，去重靠 message key。✅ **ChatGPT 全量抽取已在真实页面验证通过（用户实测：多轮对话全部按序导出）**。**M3 完整收官，三平台均真实验证。下一步：M4（Adapter 自动化监控 + 解析失败上报）**。
+> **当前状态（2026-05-29）**：✅ **M3 三平台统一适配完成（V0.4）**。新增 Claude（`[data-testid=user-message]` / `.font-claude-message`）+ Gemini（`user-query` / `model-response` + `.markdown`）适配器，复用共享 `extractByTurns` + `dom-to-blocks` walker（walker 加了跳过 button/svg/aria-hidden 等非内容元素的抗噪）。**导出层（serializers/SW）零改动**——解耦红线验证通过。Popup 放开三平台。`npm run build` 通过。**三平台均已用真实页面 HTML 经 jsdom 验证**：Claude（修选择器 `.font-claude-message`→`.font-claude-response`）、Gemini（修 sr-only「You said」、标题去「Google Gemini」后缀）、ChatGPT。✅ **M4 测试基础设施 + 解析失败上报完成（V0.5）**：vitest + jsdom 脱敏 fixture 测试（三平台适配器 + 序列化器，14 项全过）；解析失败时 Popup 报错 + 「复制诊断信息（已匿名）」按钮（`collectDiagnostics` 去文本/敏感属性、留结构，剪贴板/下载手动反馈，零后端）；GitHub Actions CI（push/PR 跑 build + test）。`npm run build` + `npm test` 通过。**下一步：M5（矢量 PDF 本地导出 🏆 + 离线/隐私地基）**。
+>
+> *M4 偏离说明*：原计划「Playwright 每日跑真实平台」因需登录态、CI 存凭证不现实而**未做**；改为 jsdom fixture 回归 + 真实用户失败上报作为线上监控机制。Playwright（加载扩展跑本地 fixture 页）可作为后续可选增强。
 >
 > **路线图微调（已与用户对齐）**：highlight.js 代码着色 tokenize 层、KaTeX→SVG/PNG 渲染管线**下沉到 M5(PDF)/M6(Word) 各自的真实消费点**——MD/TXT 只需原文 `$..$` LaTeX + ```lang 围栏，无需渲染（符合代码克制）。CJK 在 MD/TXT 靠 UTF-8 自动保真，字体内嵌是 PDF 专属问题（M5）。
 >
@@ -203,9 +205,11 @@
 * *实现*：`adapters/shared.ts`（`extractByTurns`：混合选择器+roleOf+contentRootOf 三件套同构抽取 + `cleanTitle`）；`adapters/{claude,gemini}.ts`（best-effort 选择器，容错 `canExtract`）；walker 加 `SKIP_TAGS`（button/svg/script/style/aria-hidden/role=button）抗噪。**serializers/SW 一行未动**，解耦验证通过。各平台 fixtures 留到 M4 与 Playwright 一起做。
 * *已知边界*：Claude/Gemini 类名混淆、改版脆弱；Claude 助手容器可能含动作按钮（已靠 SKIP_TAGS 缓解）；代码语言仅从 `language-*` class 取，Claude/Gemini 用 header 标语言时取不到 → 留待 M4 后按真实 DOM 调。
 
-**M4 — Adapter 自动化监控 + 解析失败上报（V0.5）** — P0 基础设施
+**M4 — Adapter 自动化监控 + 解析失败上报（V0.5）✅ 完成**
 * Playwright E2E：每日 CI 跑三平台导出并告警；解析失败时 UI 明确报错 + 「帮助我们改进」按钮（知情同意上报匿名化 DOM 片段）；fixture 回归测试。
 * *判据*：CI 每日跑通三平台；模拟 DOM 改版能触发告警；失败 UI 报错 + 上报流程通。
+* *实现*：`vitest` + jsdom，`tests/fixtures.ts`（三平台脱敏合成 DOM）+ `tests/{adapters,serializers}.test.ts`（14 项）；`content/diagnostics.ts` 匿名化（文本→`·text(N)`、剥敏感属性、留结构，60KB 截断）；Popup 失败检测 + 「复制诊断信息」（剪贴板/降级下载）；`.github/workflows/ci.yml`（push/PR 跑 build+test）。
+* *偏离*：「Playwright 每日跑真实平台」需登录态、CI 存凭证不现实 → 改 jsdom fixture 回归 + 用户失败上报作监控；真实改版的发现靠用户上报匿名诊断。Playwright（本地 fixture 页 + 加载扩展）作后续可选增强。
 
 **M5 — 矢量 PDF 本地导出（🏆 杀手功能）+ 离线/隐私地基（V0.6）**
 * pdfmake，全部资源（PDF 库 / KaTeX / CJK 字体）打包进扩展；代码块 highlight.js token → 着色文本 run；公式 KaTeX→SVG→pdfmake；CJK 字体子集内嵌；核心导出 0 上传、纯本地沙盒。

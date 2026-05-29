@@ -10,6 +10,8 @@ const pageTitle = ref('')
 const status = ref('')
 const error = ref(false)
 const busy = ref(false)
+// 抽取失败时允许用户上报匿名诊断信息（帮助定位平台改版导致的选择器失效）。
+const canDiagnose = ref(false)
 
 const PLATFORM_LABEL: Record<DetectedPlatform, string> = {
   chatgpt: 'ChatGPT',
@@ -38,6 +40,7 @@ async function activeTabId(): Promise<number | undefined> {
 async function probe(): Promise<void> {
   status.value = ''
   error.value = false
+  canDiagnose.value = false
   const v = await sendToBackground({ type: 'GET_VERSION' })
   swVersion.value = v.type === 'VERSION' ? v.version : '—'
 
@@ -63,16 +66,21 @@ async function exportAll(): Promise<void> {
   busy.value = true
   status.value = ''
   error.value = false
+  canDiagnose.value = false
   try {
     const tabId = await activeTabId()
     if (tabId === undefined) throw new Error('无活动标签页')
 
     const extracted = await sendToTab(tabId, { type: 'EXTRACT_CONVERSATION' })
     if (extracted.type !== 'CONVERSATION') {
+      canDiagnose.value = true
       throw new Error(extracted.type === 'ERROR' ? extracted.message : '抽取失败')
     }
     const conv = extracted.conversation
-    if (conv.messages.length === 0) throw new Error('未找到对话消息')
+    if (conv.messages.length === 0) {
+      canDiagnose.value = true
+      throw new Error('未找到对话消息（可能是平台改版导致解析失效）')
+    }
 
     const exported = await sendToBackground({ type: 'EXPORT', conversation: conv, format: format.value })
     if (exported.type !== 'EXPORTED') {
@@ -84,6 +92,33 @@ async function exportAll(): Promise<void> {
     status.value = e instanceof Error ? e.message : String(e)
   } finally {
     busy.value = false
+  }
+}
+
+// 收集匿名诊断信息（无对话正文）→ 复制到剪贴板，失败则下载文件。供用户手动反馈。
+async function copyDiagnostics(): Promise<void> {
+  const tabId = await activeTabId()
+  if (tabId === undefined) return
+  const res = await sendToTab(tabId, { type: 'COLLECT_DIAGNOSTICS' })
+  if (res.type !== 'DIAGNOSTICS') {
+    error.value = true
+    status.value = '收集诊断信息失败'
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(res.snippet)
+    error.value = false
+    status.value = '诊断信息（已匿名、无对话正文）已复制，请粘贴反馈给我们'
+  } catch {
+    const blob = new Blob([res.snippet], { type: 'text/plain' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'aichatsnapper-diagnostics.txt'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    error.value = false
+    status.value = '已下载诊断文件（已匿名、无对话正文）'
   }
 }
 
@@ -111,6 +146,15 @@ onMounted(probe)
     <p v-if="status" class="mt-2 text-xs" :class="error ? 'text-red-400' : 'text-amber-400'">
       {{ status }}
     </p>
+
+    <button
+      v-if="canDiagnose"
+      class="mt-2 w-full rounded-md border border-neutral-700 py-1.5 text-xs text-neutral-300 hover:bg-neutral-800 transition"
+      title="生成匿名结构片段（不含任何对话正文），供你手动反馈帮助我们修复"
+      @click="copyDiagnostics"
+    >
+      复制诊断信息帮助改进（已匿名）
+    </button>
 
     <div class="mt-3 grid grid-cols-3 gap-1">
       <button

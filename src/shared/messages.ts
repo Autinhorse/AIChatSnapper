@@ -13,6 +13,7 @@ export type ContentRequest =
   | { type: 'PING' }
   | { type: 'DETECT_PLATFORM' }
   | { type: 'EXTRACT_CONVERSATION' }
+  | { type: 'COLLECT_DIAGNOSTICS' }
 
 // ── 请求：Popup / Content → Service Worker ────────────────────
 export type BackgroundRequest =
@@ -30,6 +31,12 @@ export interface ConversationResponse {
   type: 'CONVERSATION'
   conversation: Conversation
 }
+export interface DiagnosticsResponse {
+  type: 'DIAGNOSTICS'
+  platform: DetectedPlatform
+  /** 已匿名的 DOM 结构片段（无对话正文）。 */
+  snippet: string
+}
 export interface VersionResponse {
   type: 'VERSION'
   version: string
@@ -44,7 +51,7 @@ export interface ErrorResponse {
   message: string
 }
 
-export type ContentResponse = PongResponse | ConversationResponse | ErrorResponse
+export type ContentResponse = PongResponse | ConversationResponse | DiagnosticsResponse | ErrorResponse
 export type BackgroundResponse = VersionResponse | ExportedResponse | ErrorResponse
 
 /** 从 URL 主机名判定平台。Content Script 与 Popup 共用。 */
