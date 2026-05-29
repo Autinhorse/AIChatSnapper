@@ -22,11 +22,12 @@ const PLATFORM_LABEL: Record<DetectedPlatform, string> = {
 
 // M2：JSON / Markdown / TXT。M8 接入「记住上次格式」与设置页。
 const FORMATS: { value: ExportFormat; label: string }[] = [
-  { value: 'json', label: 'JSON' },
+  { value: 'pdf', label: 'PDF' },
   { value: 'markdown', label: 'Markdown' },
   { value: 'txt', label: 'TXT' },
+  { value: 'json', label: 'JSON' },
 ]
-const format = ref<ExportFormat>('markdown')
+const format = ref<ExportFormat>('pdf')
 
 // 三大平台统一适配。
 const SUPPORTED: DetectedPlatform[] = ['chatgpt', 'claude', 'gemini']
@@ -156,7 +157,7 @@ onMounted(probe)
       复制诊断信息帮助改进（已匿名）
     </button>
 
-    <div class="mt-3 grid grid-cols-3 gap-1">
+    <div class="mt-3 grid grid-cols-4 gap-1">
       <button
         v-for="f in FORMATS"
         :key="f.value"

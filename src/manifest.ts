@@ -28,6 +28,7 @@ export default defineManifest({
       run_at: 'document_idle',
     },
   ],
-  // activeTab + scripting：按需注入抽取；downloads：导出落盘；storage：设置/状态持久化。
-  permissions: ['activeTab', 'scripting', 'downloads', 'storage'],
+  // activeTab + scripting：按需注入抽取；downloads：导出落盘；storage：设置/状态持久化；
+  // offscreen：在有 DOM/Blob URL 的离屏文档里渲染 PDF（SW 两者都没有）。
+  permissions: ['activeTab', 'scripting', 'downloads', 'storage', 'offscreen'],
 })

@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest'
+import { parseInline } from '@/shared/inline'
+
+describe('parseInline', () => {
+  it('plain text → single run', () => {
+    expect(parseInline('hello world')).toEqual([{ text: 'hello world' }])
+  })
+  it('bold', () => {
+    expect(parseInline('a **b** c')).toEqual([{ text: 'a ' }, { text: 'b', bold: true }, { text: ' c' }])
+  })
+  it('inline code', () => {
+    expect(parseInline('run `npm test` now')).toEqual([
+      { text: 'run ' },
+      { text: 'npm test', code: true },
+      { text: ' now' },
+    ])
+  })
+  it('link', () => {
+    expect(parseInline('see [docs](https://x.io)')).toEqual([
+      { text: 'see ' },
+      { text: 'docs', link: 'https://x.io' },
+    ])
+  })
+  it('italic', () => {
+    expect(parseInline('an _emphasis_ word')).toEqual([
+      { text: 'an ' },
+      { text: 'emphasis', italic: true },
+      { text: ' word' },
+    ])
+  })
+  it('picks earliest match across types', () => {
+    const runs = parseInline('`x` and **y**')
+    expect(runs[0]).toEqual({ text: 'x', code: true })
+    expect(runs.some((r) => r.bold && r.text === 'y')).toBe(true)
+  })
+})

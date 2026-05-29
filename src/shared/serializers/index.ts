@@ -3,8 +3,10 @@ import { serializeJson } from './json'
 import { serializeMarkdown } from './markdown'
 import { serializeTxt } from './txt'
 
-// 文本导出格式注册表。M5/M6 的 PDF/Word 走另一条二进制管线，不在此。
-export type ExportFormat = 'json' | 'markdown' | 'txt'
+// 导出格式。文本格式走 serialize()；'pdf'（M5，二进制）走 offscreen+pdfmake 另一条管线。
+export type ExportFormat = 'json' | 'markdown' | 'txt' | 'pdf'
+/** 文本类格式（serialize() 处理的子集，不含 pdf）。 */
+export type TextFormat = Exclude<ExportFormat, 'pdf'>
 
 export interface SerializedFile {
   /** MIME 类型，用于 data URL。 */
@@ -15,7 +17,7 @@ export interface SerializedFile {
   content: string
 }
 
-export function serialize(conv: Conversation, format: ExportFormat): SerializedFile {
+export function serialize(conv: Conversation, format: TextFormat): SerializedFile {
   switch (format) {
     case 'json':
       return { mime: 'application/json', ext: 'json', content: serializeJson(conv) }
