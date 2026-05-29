@@ -141,7 +141,9 @@
 
 ## 六、 开发阶段路线图 (Milestone Roadmap)
 
-> **当前状态（2026-05-29）**：✅ **M1 行走骨架完成（V0.2）**。`ConversationModel`（`src/shared/conversation.ts`，对外统一数据格式 + schemaVersion）定稿；通用 `dom-to-blocks` walker + ChatGPT Adapter（`[data-message-author-role]`/`.markdown` 抽取）打通；JSON Serializer + SW 导出下载（data URL）+ Popup「一键导出为 JSON」端到端接线。`npm run build` 通过。⚠️ ChatGPT 真实页面抽取正确性待浏览器冒烟测试 / M4 Playwright 验证。**下一步：M2（格式保真引擎 + Markdown + TXT）**。
+> **当前状态（2026-05-29）**：✅ **M2 格式保真 + Markdown/TXT 完成（V0.3）**。`ConversationModel` 块模型定稿（嵌套列表用 `sublist?: ListBlock` 保留有序性）；Markdown 序列化器（GFM 表格、围栏代码含语言 + 反引号防撞、CommonMark 对齐嵌套列表、块公式 `$$`、引用递归、`<details>` thinking、html 透传）+ TXT 序列化器（去内联标记纯文本）；Popup 加 JSON/Markdown/TXT 格式选择器。序列化器为纯函数，已用覆盖全块类型的样例对话在 Node 验证输出正确。`npm run build` 通过。⚠️ ChatGPT 真实页面抽取正确性仍待浏览器冒烟 / M4 Playwright。**下一步：M3（Claude + Gemini Adapter）**。
+>
+> **路线图微调（已与用户对齐）**：highlight.js 代码着色 tokenize 层、KaTeX→SVG/PNG 渲染管线**下沉到 M5(PDF)/M6(Word) 各自的真实消费点**——MD/TXT 只需原文 `$..$` LaTeX + ```lang 围栏，无需渲染（符合代码克制）。CJK 在 MD/TXT 靠 UTF-8 自动保真，字体内嵌是 PDF 专属问题（M5）。
 >
 > 下表为按依赖关系排定的 0.x 路线图。用户拍板「大 v1」——**所有 P0 + P1 功能压进首发 1.0**；P2（CSV/Excel）、跨平台合并导出、智能摘要留到 1.0 之后。每完成一个里程碑，按 §五 规则更新本节状态、补 `memory/`、迁坑到 §四。
 
@@ -176,9 +178,11 @@
 * *实现*：`shared/conversation.ts`（完整 ContentBlock 判别联合，M1 填子集、未识别降级 html）、`content/dom-to-blocks.ts`（三平台共享的 DOM→blocks walker，内联转 Markdown、KaTeX 取 `annotation` 原始 LaTeX）、`content/adapters/{types,chatgpt,index}.ts`、`shared/serializers/{index,json}.ts`（可扩展注册表）、SW `doExport`（data URL 下载，`AIChatSnapper/` 子目录）。详见 memory `m1-conversation-model.md`。
 * *已知边界*：超长对话 JSON 走 data URL 可能撞 Chrome 下载体积上限（SW 无 `URL.createObjectURL`，留待后续 offscreen/分块）；ChatGPT code 语言仅从 `language-*` class 取，缺失则 null。
 
-**M2 — 格式保真引擎 + Markdown + TXT（V0.3）**
-* 内容块模型定稿：paragraph / heading / code(含语言) / list(嵌套) / table / blockquote / formula(行内+块, 原文 LaTeX) / image / link。highlight.js tokenize 层、KaTeX 接入（保留原文 LaTeX + 渲染管线雏形）、CJK 基线。MD Serializer（带语言代码围栏、表格、原文 LaTeX 供 Obsidian/Typora 复渲）+ TXT Serializer（去格式）。
+**M2 — 格式保真引擎 + Markdown + TXT（V0.3）✅ 完成（待真实页面冒烟）**
+* 内容块模型定稿：paragraph / heading / code(含语言) / list(嵌套) / table / blockquote / formula(行内+块, 原文 LaTeX) / image / link。MD Serializer（带语言代码围栏、表格、原文 LaTeX 供 Obsidian/Typora 复渲）+ TXT Serializer（去格式）。
 * *判据*：代码块/表格/列表/公式/CJK 在 MD/TXT 中保真；MD 在 Obsidian/Typora 复渲正确。
+* *实现*：`serializers/{markdown,txt,common}.ts`；块模型 `ListItem.sublist?: ListBlock`（保留嵌套列表有序性）；MD 反引号防撞围栏、CommonMark 按标记宽度对齐嵌套列表、GFM 表格转义 `|`/`\n`；Popup 三档格式选择器（M8 做记忆上次 + 设置页）。纯函数序列化器已 Node 验证。
+* *调整*：highlight.js / KaTeX 渲染层不在 M2，下沉至 M5(PDF)/M6(Word) 真实消费点。
 
 **M3 — 多平台 Adapter：Claude + Gemini（V0.4）**
 * Claude + Gemini DOMAdapter；固化 Adapter 抽象；各平台 fixtures。**导出层零改动**作为解耦验证。

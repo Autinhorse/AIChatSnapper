@@ -142,7 +142,9 @@ function listItems(listEl: HTMLElement): ListItem[] {
     const clone = liEl.cloneNode(true) as HTMLElement
     clone.querySelectorAll('ul,ol').forEach((n) => n.remove())
     const item: ListItem = { text: inlineToText(clone).trim() }
-    if (sub) item.children = listItems(sub)
+    if (sub) {
+      item.sublist = { type: 'list', ordered: sub.tagName.toLowerCase() === 'ol', items: listItems(sub) }
+    }
     items.push(item)
   }
   return items

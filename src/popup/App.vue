@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { sendToBackground, sendToTab } from '@/shared/messages'
 import type { DetectedPlatform } from '@/shared/messages'
+import type { ExportFormat } from '@/shared/serializers'
 
 const swVersion = ref('…')
 const platform = ref<DetectedPlatform | ''>('')
@@ -17,7 +18,15 @@ const PLATFORM_LABEL: Record<DetectedPlatform, string> = {
   unknown: '未识别平台',
 }
 
-// M1：仅 ChatGPT 可抽取（Claude/Gemini 于 M3 接入），仅 JSON（MD/TXT 于 M2）。
+// M2：JSON / Markdown / TXT。M8 接入「记住上次格式」与设置页。
+const FORMATS: { value: ExportFormat; label: string }[] = [
+  { value: 'json', label: 'JSON' },
+  { value: 'markdown', label: 'Markdown' },
+  { value: 'txt', label: 'TXT' },
+]
+const format = ref<ExportFormat>('markdown')
+
+// 仅 ChatGPT 可抽取（Claude/Gemini 于 M3 接入）。
 const canExport = computed(() => platform.value === 'chatgpt')
 
 async function activeTabId(): Promise<number | undefined> {
@@ -65,7 +74,7 @@ async function exportAll(): Promise<void> {
     const conv = extracted.conversation
     if (conv.messages.length === 0) throw new Error('未找到对话消息')
 
-    const exported = await sendToBackground({ type: 'EXPORT', conversation: conv, format: 'json' })
+    const exported = await sendToBackground({ type: 'EXPORT', conversation: conv, format: format.value })
     if (exported.type !== 'EXPORTED') {
       throw new Error(exported.type === 'ERROR' ? exported.message : '导出失败')
     }
@@ -103,12 +112,25 @@ onMounted(probe)
       {{ status }}
     </p>
 
+    <div class="mt-3 grid grid-cols-3 gap-1">
+      <button
+        v-for="f in FORMATS"
+        :key="f.value"
+        class="rounded-md py-1.5 text-xs font-medium transition"
+        :class="format === f.value ? 'bg-orange-600 text-white' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'"
+        :disabled="busy"
+        @click="format = f.value"
+      >
+        {{ f.label }}
+      </button>
+    </div>
+
     <button
-      class="mt-3 w-full rounded-lg bg-orange-600 hover:bg-orange-500 transition py-2 text-sm font-medium disabled:opacity-40 disabled:hover:bg-orange-600"
+      class="mt-2 w-full rounded-lg bg-orange-600 hover:bg-orange-500 transition py-2 text-sm font-medium disabled:opacity-40 disabled:hover:bg-orange-600"
       :disabled="!canExport || busy"
       @click="exportAll"
     >
-      {{ busy ? '导出中…' : '一键导出为 JSON' }}
+      {{ busy ? '导出中…' : '一键导出全部对话' }}
     </button>
     <button
       class="mt-2 w-full text-xs text-neutral-400 hover:text-neutral-200 transition disabled:opacity-40"

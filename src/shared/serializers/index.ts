@@ -1,8 +1,10 @@
 import type { Conversation } from '@/shared/conversation'
 import { serializeJson } from './json'
+import { serializeMarkdown } from './markdown'
+import { serializeTxt } from './txt'
 
-// 导出格式注册表。M2 追加 'markdown' | 'txt'，M5/M6 PDF/Word 走另一条二进制管线。
-export type ExportFormat = 'json'
+// 文本导出格式注册表。M5/M6 的 PDF/Word 走另一条二进制管线，不在此。
+export type ExportFormat = 'json' | 'markdown' | 'txt'
 
 export interface SerializedFile {
   /** MIME 类型，用于 data URL。 */
@@ -14,8 +16,12 @@ export interface SerializedFile {
 }
 
 export function serialize(conv: Conversation, format: ExportFormat): SerializedFile {
-  if (format === 'json') {
-    return { mime: 'application/json', ext: 'json', content: serializeJson(conv) }
+  switch (format) {
+    case 'json':
+      return { mime: 'application/json', ext: 'json', content: serializeJson(conv) }
+    case 'markdown':
+      return { mime: 'text/markdown', ext: 'md', content: serializeMarkdown(conv) }
+    case 'txt':
+      return { mime: 'text/plain', ext: 'txt', content: serializeTxt(conv) }
   }
-  throw new Error(`unsupported export format: ${String(format)}`)
 }

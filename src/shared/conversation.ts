@@ -39,8 +39,8 @@ export interface CodeBlock {
 export interface ListItem {
   /** 该项的内联 Markdown 文本（不含其子列表）。 */
   text: string
-  /** 嵌套子列表项。 */
-  children?: ListItem[]
+  /** 嵌套子列表（完整 ListBlock，保留其有序/无序信息）。 */
+  sublist?: ListBlock
 }
 export interface ListBlock {
   type: 'list'
