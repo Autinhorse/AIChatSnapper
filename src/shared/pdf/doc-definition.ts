@@ -15,6 +15,7 @@ import type {
 } from '@/shared/conversation'
 import { platformName, roleLabel } from '@/shared/serializers/common'
 import { parseInline } from '@/shared/inline'
+import { highlightToRuns } from '@/shared/highlight'
 
 export interface PdfOptions {
   /** 页面大小，默认 A4。M10 接入更多自定义。 */
@@ -80,7 +81,13 @@ function tableToContent(t: TableBlock): Content {
 function codeToContent(b: CodeBlock): Content {
   const stack: Content[] = []
   if (b.language) stack.push({ text: b.language, color: MUTED, fontSize: 8, margin: [0, 0, 0, 2] })
-  stack.push({ text: b.code, preserveLeadingSpaces: true, fontSize: 9, lineHeight: 1.2 })
+  // 语法高亮 → 着色 run（S3）。未知语言降级为无色单 run。
+  const runs: Content[] = highlightToRuns(b.code, b.language).map((r) => ({
+    text: r.text,
+    color: r.color ?? '#24292e',
+    preserveLeadingSpaces: true,
+  }))
+  stack.push({ text: runs, fontSize: 9, lineHeight: 1.2 })
   return {
     table: { widths: ['*'], body: [[{ stack, margin: [6, 6, 6, 6] }]] },
     layout: {

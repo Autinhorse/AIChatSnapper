@@ -39,8 +39,9 @@ describe('buildDocDefinition', () => {
   it('parses inline bold into a run', () => {
     expect(json).toContain('"bold":true')
   })
-  it('renders code as a table block and list as ol', () => {
-    expect(json).toContain('const a = 1')
+  it('renders code (syntax-highlighted runs) and list as ol', () => {
+    // 代码经 highlight.js 拆成着色 run，故按 token 断言而非整串
+    expect(json).toContain('const')
     expect(json).toContain('"ol"')
   })
   it('honors pageSize option', () => {
