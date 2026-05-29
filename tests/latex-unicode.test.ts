@@ -17,8 +17,10 @@ describe('latexToUnicode', () => {
     expect(latexToUnicode('x_0')).toBe('x₀')
     expect(latexToUnicode('a^{10}')).toBe('a¹⁰')
   })
-  it('accents (combining)', () => {
-    expect(latexToUnicode('\\hat{H}')).toBe('Ĥ')
+  it('accents use precomposed chars (no floating combining marks)', () => {
+    expect(latexToUnicode('\\hat{H}')).toBe('Ĥ') // precomposed Ĥ (U+0124)
+    expect(latexToUnicode('\\bar{x}')).toBe('x') // no precomposed circumflex-x → bare letter
+    expect(latexToUnicode('\\vec{v}')).toBe('v')
   })
   it('keeps surrounding non-math chars', () => {
     expect(latexToUnicode('\\Psi(x,t)')).toBe('Ψ(x,t)')

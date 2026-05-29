@@ -38,10 +38,23 @@ const SUB: Record<string, string> = {
   '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉',
   '+': '₊', '-': '₋', '=': '₌', '(': '₍', ')': '₎', a: 'ₐ', e: 'ₑ', o: 'ₒ', x: 'ₓ', t: 'ₜ', n: 'ₙ',
 }
-// 组合重音（加在基字符之后）。
-const ACCENT: Record<string, string> = {
-  hat: '̂', widehat: '̂', bar: '̄', overline: '̄', vec: '⃗',
-  tilde: '̃', widetilde: '̃', dot: '̇', ddot: '̈', check: '̌', acute: '́', grave: '̀',
+// 重音：用【预组合字符】（如 \hat{H}→Ĥ U+0124），渲染可靠；无预组合的退化为裸字符
+// （而非游离组合符——Roboto/Noto 常无法把组合符叠到字母上，会显示成多余符号/方框）。
+const HAT: Record<string, string> = {
+  a: 'â', e: 'ê', i: 'î', o: 'ô', u: 'û', y: 'ŷ', A: 'Â', E: 'Ê', I: 'Î', O: 'Ô', U: 'Û', Y: 'Ŷ',
+  c: 'ĉ', g: 'ĝ', h: 'ĥ', j: 'ĵ', s: 'ŝ', w: 'ŵ', C: 'Ĉ', G: 'Ĝ', H: 'Ĥ', J: 'Ĵ', S: 'Ŝ', W: 'Ŵ',
+}
+const MACRON: Record<string, string> = {
+  a: 'ā', e: 'ē', i: 'ī', o: 'ō', u: 'ū', y: 'ȳ', A: 'Ā', E: 'Ē', I: 'Ī', O: 'Ō', U: 'Ū', Y: 'Ȳ',
+}
+const TILDE: Record<string, string> = { a: 'ã', n: 'ñ', o: 'õ', i: 'ĩ', u: 'ũ', A: 'Ã', N: 'Ñ', O: 'Õ', I: 'Ĩ', U: 'Ũ' }
+const DIAERESIS: Record<string, string> = { a: 'ä', e: 'ë', i: 'ï', o: 'ö', u: 'ü', y: 'ÿ', A: 'Ä', E: 'Ë', I: 'Ï', O: 'Ö', U: 'Ü', Y: 'Ÿ' }
+const ACUTE: Record<string, string> = { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú', y: 'ý', A: 'Á', E: 'É', I: 'Í', O: 'Ó', U: 'Ú', Y: 'Ý', c: 'ć', n: 'ń', s: 'ś', z: 'ź' }
+const GRAVE: Record<string, string> = { a: 'à', e: 'è', i: 'ì', o: 'ò', u: 'ù', A: 'À', E: 'È', I: 'Ì', O: 'Ò', U: 'Ù' }
+// 每个重音命令 → 预组合表（dot/vec/check 无常用预组合 → 空表 → 退化为裸字符）。
+const ACCENTS: Record<string, Record<string, string>> = {
+  hat: HAT, widehat: HAT, bar: MACRON, overline: MACRON, tilde: TILDE, widetilde: TILDE,
+  ddot: DIAERESIS, acute: ACUTE, grave: GRAVE, dot: {}, vec: {}, check: {},
 }
 
 function mapEach(body: string, table: Record<string, string>): string | null {
@@ -63,11 +76,13 @@ export function latexToUnicode(tex: string): string {
   s = s.replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '($1)/($2)')
   // \sqrt{x} → √(x)
   s = s.replace(/\\sqrt\s*\{([^{}]*)\}/g, '√($1)')
-  // 重音：\hat{X} / \hat X → X + 组合记号
-  s = s.replace(/\\([a-zA-Z]+)\s*\{([^{}]*)\}/g, (whole, name: string, body: string) =>
-    ACCENT[name] ? body + ACCENT[name] : whole,
-  )
-  s = s.replace(/\\(hat|bar|vec|tilde|dot|ddot|check|acute|grave)\s+(\S)/g, (_w, name: string, ch: string) => ch + ACCENT[name])
+  // 重音：\hat{X} / \hat X → 预组合字符（无则退化为裸字符 X）
+  s = s.replace(/\\([a-zA-Z]+)\s*\{([^{}]*)\}/g, (whole, name: string, body: string) => {
+    const map = ACCENTS[name]
+    if (!map) return whole // 非重音命令（text/mathrm/… 后续处理）
+    return (body.length === 1 && map[body]) || body
+  })
+  s = s.replace(/\\(hat|bar|vec|tilde|dot|ddot|check|acute|grave|widehat|widetilde|overline)\s+(\S)/g, (_w, name: string, ch: string) => ACCENTS[name]?.[ch] ?? ch)
   // 字体/文本命令取内部
   s = s.replace(/\\(text|mathrm|mathbf|mathit|mathsf|mathtt|operatorname|mathcal|mathbb|mathfrak|boldsymbol)\s*\{([^{}]*)\}/g, '$2')
   // 希腊字母 + 符号；未知命令保留名字（去反斜杠）
