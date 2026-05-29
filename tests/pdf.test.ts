@@ -48,3 +48,19 @@ describe('buildDocDefinition', () => {
     expect(buildDocDefinition(conv, { pageSize: 'LETTER' }).pageSize).toBe('LETTER')
   })
 })
+
+describe('math rendering', () => {
+  const mathConv: Conversation = {
+    ...conv,
+    messages: [{ id: 'm', role: 'assistant', content: [{ type: 'math', latex: 'E=mc^2' }] }],
+  }
+  it('falls back to LaTeX text when no renderer is provided', () => {
+    expect(JSON.stringify(buildDocDefinition(mathConv))).toContain('E=mc^2')
+  })
+  it('uses the injected renderer to emit an svg block', () => {
+    const dd = buildDocDefinition(mathConv, { renderMath: () => ({ svg: '<svg id="x"/>', width: 42 }) })
+    const json = JSON.stringify(dd)
+    expect(json).toContain('<svg id=\\"x\\"/>')
+    expect(json).toContain('"width":42')
+  })
+})

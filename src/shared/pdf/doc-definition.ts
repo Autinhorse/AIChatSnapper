@@ -17,12 +17,20 @@ import { platformName, roleLabel } from '@/shared/serializers/common'
 import { parseInline } from '@/shared/inline'
 import { highlightToRuns } from '@/shared/highlight'
 
+/** LaTeX → SVG 渲染器（由 offscreen 注入 MathJax 实现；不传则公式降级为文本）。 */
+export type MathRenderer = (latex: string, display: boolean) => { svg: string; width: number } | null
+
 export interface PdfOptions {
   /** 页面大小，默认 A4。M10 接入更多自定义。 */
   pageSize?: 'A4' | 'LETTER'
   /** 默认字体名（pdfmake fonts 中已注册的）。含 CJK 时 offscreen 传 'NotoSansSC'，否则 'Roboto'。 */
   font?: string
+  /** 公式渲染器。offscreen 注入 MathJax；省略则 math 块降级为 LaTeX 文本。 */
+  renderMath?: MathRenderer
 }
+
+// buildDocDefinition 同步执行，单线程；用模块级变量在块构建期传递 renderMath，避免逐层穿参。
+let currentMath: MathRenderer | undefined
 
 const LINK_COLOR = '#2563eb'
 const CODE_COLOR = '#b91c1c'
@@ -129,9 +137,12 @@ function blockToContent(b: ContentBlock): Content {
     case 'image':
       // S1：占位链接（真实内嵌需 offscreen 取字节，后续切片）。
       return { text: `🖼 ${b.alt || '图片'}`, link: b.src, color: LINK_COLOR, style: 'paragraph' }
-    case 'math':
-      // S1：原文 LaTeX；S4 换成 MathJax→SVG 矢量。
+    case 'math': {
+      // S4：MathJax→SVG 矢量；无渲染器时降级为 LaTeX 文本。
+      const r = currentMath?.(b.latex, true)
+      if (r) return { svg: r.svg, width: r.width, margin: [0, 6, 0, 8] }
       return { text: b.latex, italics: true, color: MUTED, style: 'paragraph' }
+    }
     case 'thinking':
       return {
         stack: [{ text: '思考过程', color: MUTED, italics: true, margin: [0, 0, 0, 2] }, ...blocksToContent(b.blocks)],
@@ -169,6 +180,7 @@ const STYLES: StyleDictionary = {
 }
 
 export function buildDocDefinition(conv: Conversation, opts: PdfOptions = {}): TDocumentDefinitions {
+  currentMath = opts.renderMath
   const header: Content[] = [
     { text: conv.title, style: 'title' },
     { text: `${platformName(conv.platform)} · ${conv.url}`, style: 'meta' },

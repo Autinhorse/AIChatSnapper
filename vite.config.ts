@@ -6,6 +6,9 @@ import { crx } from '@crxjs/vite-plugin'
 import manifest from './src/manifest'
 
 export default defineConfig({
+  // mathjax-full 的 js/ 文件引用构建期常量 PACKAGE_VERSION（缺失会去 require 不存在的文件）；
+  // 在打包期注入即可让其走正常分支。仅 mathjax 使用此名。
+  define: { PACKAGE_VERSION: '"3.2.2"' },
   plugins: [vue(), tailwindcss(), crx({ manifest })],
   resolve: {
     alias: {
