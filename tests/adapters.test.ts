@@ -74,4 +74,16 @@ describe('Gemini adapter', () => {
     expect(userText).toContain('Gemini 的问题')
     expect(userText).not.toContain('You said')
   })
+
+  it('extracts LaTeX from Gemini data-math (block + inline), not flattened text', async () => {
+    const conv = await geminiAdapter.extract()
+    const blocks = conv.messages[1].content
+    // 块公式 → math 块，原始 LaTeX 来自 data-math
+    expect(blocks.some((b) => b.type === 'math' && b.latex === 'E = mc^2')).toBe(true)
+    // 行内公式 → 段落里的 $E$（不是被拍扁的 katex-html 文本）
+    const paras = blocks.filter((b) => b.type === 'paragraph').map((b) => (b as { text: string }).text)
+    expect(paras.some((t) => t.includes('$E$'))).toBe(true)
+    // 不应混入拍扁的视觉文本 E=mc2
+    expect(JSON.stringify(blocks)).not.toContain('E=mc2')
+  })
 })

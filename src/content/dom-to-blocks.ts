@@ -19,9 +19,10 @@ export function inlineToText(node: Node): string {
     if (child.nodeType !== Node.ELEMENT_NODE) return
     const el = child as HTMLElement
 
-    // KaTeX 内联公式 → $latex$（保留原始 LaTeX，供 MD/PDF/Word 特化输出）
-    if (el.classList.contains('katex')) {
-      const tex = annotationTex(el)
+    // 行内公式 → $latex$（保留原始 LaTeX）。KaTeX(.katex，ChatGPT/Claude) 取 x-tex annotation；
+    // Gemini(.math-inline) 取 data-math 属性。
+    if (el.classList.contains('katex') || el.classList.contains('math-inline') || el.hasAttribute('data-math')) {
+      const tex = mathLatexOf(el)
       out += tex ? `$${tex}$` : (el.textContent ?? '')
       return
     }
@@ -100,9 +101,14 @@ function pushBlock(out: ContentBlock[], el: HTMLElement): void {
     }
   }
 
-  // 块级公式
-  if (el.classList.contains('katex-display') || el.querySelector(':scope > .katex-display')) {
-    const tex = annotationTex(el)
+  // 块级公式：KaTeX 的 .katex-display（ChatGPT/Claude）或 Gemini 的 .math-block[data-math]。
+  if (
+    el.classList.contains('math-block') ||
+    el.classList.contains('katex-display') ||
+    el.querySelector(':scope > .katex-display') ||
+    el.querySelector(':scope > .math-block')
+  ) {
+    const tex = mathLatexOf(el)
     if (tex) {
       out.push({ type: 'math', latex: tex })
       return
@@ -209,4 +215,13 @@ function annotationTex(el: Element): string | null {
   const a = el.querySelector('annotation[encoding="application/x-tex"]')
   const tex = a?.textContent?.trim()
   return tex ? tex : null
+}
+
+/** 取元素的原始 LaTeX：优先 data-math 属性（Gemini），否则 x-tex annotation（KaTeX）。 */
+function mathLatexOf(el: Element): string | null {
+  const dm = el.getAttribute('data-math')
+  if (dm && dm.trim()) return dm.trim()
+  const inner = el.querySelector('[data-math]')?.getAttribute('data-math')
+  if (inner && inner.trim()) return inner.trim()
+  return annotationTex(el)
 }

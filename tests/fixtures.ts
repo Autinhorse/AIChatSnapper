@@ -51,7 +51,8 @@ export const GEMINI_HTML = `
 </user-query>
 <model-response>
   <message-content><div class="markdown">
-    <p>Gemini 的回答。</p>
+    <p>Gemini 的回答，行内 <span class="math-inline" data-math="E"><span class="katex"><span class="katex-html">E</span></span></span> 在此。</p>
+    <div class="math-block" data-math="E = mc^2"><span class="katex-display"><span class="katex"><span class="katex-html">E=mc2</span></span></span></div>
     <ol><li>一</li><li>二</li></ol>
   </div></message-content>
 </model-response>
