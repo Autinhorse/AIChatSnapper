@@ -69,11 +69,19 @@ export function domToBlocks(root: HTMLElement): ContentBlock[] {
 
 // 非内容元素：复制按钮、图标、脚本、隐藏的无障碍镜像等。跳过以免污染抽取结果。
 const SKIP_TAGS = new Set(['button', 'svg', 'script', 'style', 'noscript', 'template'])
+// 仅供屏幕阅读器的隐藏标签（如 Gemini 给每条用户消息加的「You said」）。
+const SR_ONLY_CLASS = ['sr-only', 'cdk-visually-hidden', 'visually-hidden', 'screen-reader']
+
+function isScreenReaderOnly(el: HTMLElement): boolean {
+  const cls = el.className?.toString?.() ?? ''
+  return SR_ONLY_CLASS.some((c) => cls.includes(c))
+}
 
 function pushBlock(out: ContentBlock[], el: HTMLElement): void {
   if (SKIP_TAGS.has(el.tagName.toLowerCase())) return
   if (el.getAttribute('aria-hidden') === 'true') return
   if (el.getAttribute('role') === 'button') return
+  if (isScreenReaderOnly(el)) return
 
   const tag = el.tagName.toLowerCase()
 
