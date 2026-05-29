@@ -8,6 +8,6 @@ export interface DOMAdapter {
   readonly platform: Platform
   /** 当前页面是否是一个可抽取的对话页（best-effort）。 */
   canExtract(): boolean
-  /** 抽取整段对话。 */
-  extract(): Conversation
+  /** 抽取整段对话。异步：可能需要逐屏滚动以挂载虚拟滚动卸载掉的消息。 */
+  extract(): Promise<Conversation>
 }

@@ -1,27 +1,78 @@
-// 适配器共享层。三平台的助手消息都是「Markdown 渲染的 HTML」，抽取流程同构：
-// 「一个混合选择器选出所有消息节点（按文档序）→ 逐个判角色 + 取内容根 → domToBlocks」。
-// 各平台 Adapter 只需提供选择器 / 角色判定 / 内容根定位三件事。
+// 适配器共享层。三平台抽取同构：「混合选择器选出消息节点 → 逐个判角色 + 抽内容」。
+// 各 Adapter 只提供 selector / roleOf / contentOf（+ 可选 scrollContainer）。
+//
+// 关键：ChatGPT 等用虚拟滚动，离屏消息会被卸载，一次性 querySelectorAll 只能拿到可见窗口。
+// 故抽取是【异步】的：逐屏滚动对话容器、边滚边按 message key 去重收集，最后按文档 Y 排序组装。
+// 静态页面 / jsdom（无布局、scrollHeight=0）下退化为「一遍采集」，对完整挂载的页面同样正确。
 
-import type { Conversation, Message, Platform, Role } from '@/shared/conversation'
+import type { Conversation, ContentBlock, Message, Platform, Role } from '@/shared/conversation'
 import { SCHEMA_VERSION } from '@/shared/conversation'
-import { domToBlocks } from '../dom-to-blocks'
 
-export interface TurnSpec {
-  /** 选中所有消息节点（user/assistant 混合，依赖 querySelectorAll 的文档序）。 */
+export interface ExtractSpec {
+  /** 选中所有消息节点（user/assistant 混合）。 */
   selector: string
   /** 判定某消息节点的角色。 */
   roleOf: (el: HTMLElement) => Role
-  /** 取承载内容的根元素（默认节点本身；walker 会递归穿过包装层）。 */
-  contentRootOf?: (el: HTMLElement) => HTMLElement
+  /** 抽取单条消息的内容块。 */
+  contentOf: (el: HTMLElement, role: Role) => ContentBlock[]
+  /** 指定滚动容器；默认自动探测消息的可滚动祖先。 */
+  scrollContainer?: () => HTMLElement | null
 }
 
-export function extractByTurns(platform: Platform, spec: TurnSpec): Conversation {
-  const nodes = Array.from(document.querySelectorAll<HTMLElement>(spec.selector))
-  const messages: Message[] = nodes.map((node, i) => ({
-    id: node.id || `msg-${i}`,
-    role: spec.roleOf(node),
-    content: domToBlocks(spec.contentRootOf?.(node) ?? node),
-  }))
+const SCROLL_DELAY_MS = 150
+const MAX_SCROLL_STEPS = 400
+
+const tick = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+
+export async function extractConversation(platform: Platform, spec: ExtractSpec): Promise<Conversation> {
+  const container =
+    spec.scrollContainer?.() ??
+    findScrollParent(document.querySelector(spec.selector)) ??
+    document.scrollingElement ??
+    document.documentElement
+
+  // key → { 消息, 文档 Y(首次采集时记录，用于排序) }
+  const collected = new Map<string, { msg: Message; y: number }>()
+  let fallbackId = 0
+
+  const collect = (): void => {
+    document.querySelectorAll<HTMLElement>(spec.selector).forEach((node) => {
+      const role = spec.roleOf(node)
+      const key = messageKey(node, role)
+      if (collected.has(key)) return
+      const rect = node.getBoundingClientRect()
+      const y = rect.top + (container?.scrollTop ?? 0)
+      collected.set(key, {
+        y,
+        msg: {
+          id: node.getAttribute('data-message-id') || node.id || `msg-${fallbackId++}`,
+          role,
+          content: spec.contentOf(node, role),
+        },
+      })
+    })
+  }
+
+  if (container) {
+    container.scrollTop = 0
+    await tick(SCROLL_DELAY_MS)
+    let last = -1
+    for (let step = 0; step < MAX_SCROLL_STEPS; step++) {
+      collect()
+      const atBottom = container.scrollTop + container.clientHeight >= container.scrollHeight - 4
+      if (atBottom) break
+      container.scrollTop = Math.min(container.scrollTop + Math.max(1, container.clientHeight) * 0.8, container.scrollHeight)
+      if (container.scrollTop <= last) break // 没有滚动进展（到底或不可滚）
+      last = container.scrollTop
+      await tick(SCROLL_DELAY_MS)
+    }
+  }
+  collect() // 末尾再扫一遍
+
+  const messages: Message[] = Array.from(collected.values())
+    .sort((a, b) => a.y - b.y)
+    .map((c) => c.msg)
+
   return {
     schemaVersion: SCHEMA_VERSION,
     platform,
@@ -32,10 +83,36 @@ export function extractByTurns(platform: Platform, spec: TurnSpec): Conversation
   }
 }
 
+/** 去重 key：优先稳定 ID；缺失时用「角色+长度+文本前缀」内容指纹（够稳，极少误合并）。 */
+function messageKey(el: HTMLElement, role: Role): string {
+  const id = el.getAttribute('data-message-id') || el.id
+  if (id) return id
+  const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim()
+  return `${role}:${text.length}:${text.slice(0, 60)}`
+}
+
+/** 向上找可滚动祖先（overflow-y auto/scroll 且内容溢出）。jsdom 无布局时返回 null。 */
+function findScrollParent(el: Element | null): HTMLElement | null {
+  let node = el?.parentElement ?? null
+  while (node) {
+    let overflowY = ''
+    try {
+      overflowY = getComputedStyle(node).overflowY
+    } catch {
+      /* jsdom 等无 getComputedStyle 时忽略 */
+    }
+    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 4) {
+      return node
+    }
+    node = node.parentElement
+  }
+  return null
+}
+
 const TITLE_SUFFIX: Record<Platform, RegExp> = {
   chatgpt: /\s*[-–|]\s*ChatGPT\s*$/i,
   claude: /\s*[-–|]\s*Claude(\.ai)?\s*$/i,
-  gemini: /\s*[-–|]\s*Gemini\s*$/i,
+  gemini: /\s*[-–|]\s*(Google\s*)?Gemini\s*$/i,
 }
 
 /** 去掉页面标题里的站点后缀，得到对话标题。 */

@@ -24,7 +24,17 @@
 - 修了「空元素兜底成空 html 块」：叶子兜底改用 `textContent.trim()` 判断。
 - jsdom 验证法：剥 `<style>/<link>` 避 CSS `calc()` 报错 → 挂 `document/location/Node` 到 globalThis → `adapter.extract()`。**这是 M4 fixture 测试基础**。
 
-## 已知边界 / 待校准
-- **Gemini 选择器仍未用真实 HTML 验证**（`user-query`/`model-response`/`.markdown`），待用户提供 Gemini 页面或浏览器冒烟。
-- Claude 搜索/工具状态条文字会进正文（M9 reasoning 块正式处理）。
-- 样例 HTML 含真实对话，禁止提交（`.gitignore` 挡 `/*.html`）。
+## Gemini 真实 HTML 验证（2026-05-29）
+- 6+6 轮全部抽到，块类型丰富（heading/list/table/code/quote）。
+- 修「You said」：是 `cdk-visually-hidden screen-reader-user-query-label` sr-only 标签 → walker 加 `SR_ONLY_CLASS`(sr-only/cdk-visually-hidden/visually-hidden/screen-reader) 跳过。
+- 标题去后缀正则补 `Google Gemini`。
+- 观察：个别 user-query 文本重复（#0=#2 等），但 DOM 里确是 6 个独立 user-query（用户重发/重生成分支），属忠实抽取、非 bug。
+
+## ChatGPT 虚拟滚动 → 异步滚动挂载抽取（2026-05-29，关键架构）
+- 实测：浏览器直存 / 旧工具导出的 HTML 都只有 **1 条 assistant + 7 条 user** 挂载。ChatGPT 卸载离屏助手消息，用户气泡常驻。页面**无内嵌对话 JSON**（mapping/author/parts 均 0，靠 API）。用户选「滚动挂载(DOM)」方案。
+- `shared.ts` 改为 **`extractConversation(platform, spec)` 异步引擎**：逐屏滚 `scrollTop`、每屏 `collect()` 按 message key 去重收集、`tick(150ms)` 等挂载、到底/无进展停（上限 400 步）。
+- spec = `{selector, roleOf, contentOf, scrollContainer?}`；三适配器都改用它，`DOMAdapter.extract(): Promise<Conversation>`，`content/index.ts` 改异步应答（`return true`）。
+- **排序坑**：用户气泡常驻、助手随滚动才挂载 → 按采集顺序会「user 全在前」。**必须按文档 Y（`rect.top+scrollTop`）排序**。
+- 去重 key：`data-message-id` || `el.id` || `角色:长度:文本前缀`(指纹)。
+- `findScrollParent` 找 overflow-y auto/scroll 的可滚祖先；jsdom 无布局→null→退化 `scrollingElement`，scrollHeight=0 即「一遍采集」。
+- **验证边界**：滚动挂载 jsdom 测不了，三平台静态 HTML 都退化为一遍采集（Claude/Gemini 本就全挂载 → 14/12 正确；ChatGPT 静态仍只 1 assistant）。**ChatGPT 全量须真实页面 + 加载扩展验证**。

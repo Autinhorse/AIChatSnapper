@@ -119,7 +119,9 @@
 
 * **平台选择器随时会失效，必须验证而非假设**：Claude 助手容器类名从 `.font-claude-message`（我臆测）→ 实际是 `.font-claude-response`，臆测直接导致「只抓到用户消息、AI 回复全丢」。**新增/改平台适配器必须用真实页面 HTML 跑 jsdom 验证**（见下条），不能凭记忆写选择器。
 
-* **jsdom 跑真实页面 HTML 验证适配器**：适配器逻辑可脱离浏览器测——`new JSDOM(html)` 后把 `document/location/Node` 挂到 `globalThis`，直接 `adapter.extract()`。**坑**：jsdom 急切解析 CSS、对页面里的 `calc()` 等报错 → 先正则剥掉 `<style>`/`<link>` 再喂给 jsdom（抽取不需要 CSS）。这套是 M4 fixture 测试的基础。**样例 HTML 含真实对话内容，禁止提交**（`.gitignore` 已挡 `/*.html`）。
+* **jsdom 跑真实页面 HTML 验证适配器**：适配器逻辑可脱离浏览器测——`new JSDOM(html)` 后把 `document/location/Node` 挂到 `globalThis`，直接 `await adapter.extract()`。**坑**：jsdom 急切解析 CSS、对页面里的 `calc()` 等报错 → 先正则剥掉 `<style>`/`<link>` 再喂给 jsdom（抽取不需要 CSS）。这套是 M4 fixture 测试的基础。**样例 HTML 含真实对话内容，禁止提交**（`.gitignore` 已挡 `/*.html`）。
+
+* **❌ ChatGPT 虚拟滚动：一次性 querySelectorAll 只拿到可见窗口**：ChatGPT 卸载滚出视口的助手消息（实测整段对话的 DOM 里只剩 **1 条 assistant**，但 7 条 user 气泡全留——用户气泡轻、留着，助手长消息重、卸载）。**且页面 HTML 里没有内嵌完整对话 JSON**（无 `mapping`/`author`/`parts`，靠 API 加载）。故抽取必须【异步逐屏滚动挂载 + 边滚边采集去重】（`shared.ts` `extractConversation`），复用旧项目「逐屏同步采集」思想。**坑中坑**：用户气泡常驻挂载、助手随滚动才挂载 → 按「首次采集顺序」组装会变成「所有 user 在前、assistant 在后」，**必须按文档 Y 坐标（`rect.top + scrollTop`）排序**还原对话顺序。去重 key 优先 `data-message-id`，缺失退化为「角色+长度+文本前缀」内容指纹。**此滚动逻辑 jsdom/静态 HTML 测不了（无布局、scrollHeight=0，退化为一遍采集），只能真实页面验证。**
 
 
 ## 五、 代码风格与提效指令 (Workflow)
@@ -152,7 +154,7 @@
 
 ## 六、 开发阶段路线图 (Milestone Roadmap)
 
-> **当前状态（2026-05-29）**：✅ **M3 三平台统一适配完成（V0.4）**。新增 Claude（`[data-testid=user-message]` / `.font-claude-message`）+ Gemini（`user-query` / `model-response` + `.markdown`）适配器，复用共享 `extractByTurns` + `dom-to-blocks` walker（walker 加了跳过 button/svg/aria-hidden 等非内容元素的抗噪）。**导出层（serializers/SW）零改动**——解耦红线验证通过。Popup 放开三平台。`npm run build` 通过。**Claude 已用真实页面 HTML 经 jsdom 验证**（修正助手选择器 `.font-claude-message`→`.font-claude-response`、修代码块语言标签污染、修空元素兜底）。⚠️ **Gemini 选择器仍为 best-effort、未经真实页面验证**。**下一步：M4（Adapter 自动化监控 + 解析失败上报），将把 jsdom fixture 验证固化为单测**。
+> **当前状态（2026-05-29）**：✅ **M3 三平台统一适配完成（V0.4）**。新增 Claude（`[data-testid=user-message]` / `.font-claude-message`）+ Gemini（`user-query` / `model-response` + `.markdown`）适配器，复用共享 `extractByTurns` + `dom-to-blocks` walker（walker 加了跳过 button/svg/aria-hidden 等非内容元素的抗噪）。**导出层（serializers/SW）零改动**——解耦红线验证通过。Popup 放开三平台。`npm run build` 通过。**三平台均已用真实页面 HTML 经 jsdom 验证**：Claude（修选择器 `.font-claude-message`→`.font-claude-response`）、Gemini（修 sr-only「You said」、标题去「Google Gemini」后缀）、ChatGPT。**抽取已改为异步逐屏滚动挂载**（`extractConversation`）以应对 ChatGPT 虚拟滚动（详见 §四），按文档 Y 排序还原顺序，去重靠 message key。⚠️ **ChatGPT 全量抽取的滚动逻辑只能在真实页面验证（jsdom/静态 HTML 退化为一遍采集）**。**下一步：M4（Adapter 自动化监控 + 解析失败上报），把 jsdom fixture 验证固化为单测**。
 >
 > **路线图微调（已与用户对齐）**：highlight.js 代码着色 tokenize 层、KaTeX→SVG/PNG 渲染管线**下沉到 M5(PDF)/M6(Word) 各自的真实消费点**——MD/TXT 只需原文 `$..$` LaTeX + ```lang 围栏，无需渲染（符合代码克制）。CJK 在 MD/TXT 靠 UTF-8 自动保真，字体内嵌是 PDF 专属问题（M5）。
 >

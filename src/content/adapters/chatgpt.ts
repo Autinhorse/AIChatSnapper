@@ -2,12 +2,13 @@
 // DOM 锚点（截至当前 chatgpt.com）：每条消息是带 `data-message-author-role`
 // （user/assistant/system/tool）与 `data-message-id` 的元素；助手内容在后代 `.markdown`
 // 容器中（已渲染的 Markdown HTML），用户内容多为 `.whitespace-pre-wrap` 纯文本。
-// 上游改版导致锚点失效是本类长期最大风险 → M4 接入自动化监控与失败上报。
+// ⚠️ ChatGPT 用虚拟滚动：助手长消息滚出视口即被卸载（实测整段对话只有 1 条 assistant 挂载，
+// 用户气泡全留）。故抽取靠共享引擎逐屏滚动挂载 + 按文档 Y 排序（见 shared.ts）。
+// 上游改版是本类长期最大风险 → M4 自动化监控 + 失败上报。
 
-import type { Conversation, ContentBlock, Message, Role } from '@/shared/conversation'
-import { SCHEMA_VERSION } from '@/shared/conversation'
+import type { ContentBlock, Role } from '@/shared/conversation'
 import { domToBlocks } from '../dom-to-blocks'
-import { cleanTitle } from './shared'
+import { extractConversation } from './shared'
 import type { DOMAdapter } from './types'
 
 const MESSAGE_SELECTOR = '[data-message-author-role]'
@@ -25,7 +26,7 @@ function toRole(attr: string | null): Role {
   }
 }
 
-function extractMessageContent(node: HTMLElement): ContentBlock[] {
+function contentOf(node: HTMLElement): ContentBlock[] {
   // 助手：渲染后的 Markdown 容器
   const markdown = node.querySelector<HTMLElement>('.markdown')
   if (markdown) return domToBlocks(markdown)
@@ -48,21 +49,11 @@ export const chatgptAdapter: DOMAdapter = {
     return document.querySelector(MESSAGE_SELECTOR) !== null
   },
 
-  extract(): Conversation {
-    const nodes = Array.from(document.querySelectorAll<HTMLElement>(MESSAGE_SELECTOR))
-    const messages: Message[] = nodes.map((node, i) => ({
-      id: node.getAttribute('data-message-id') ?? `msg-${i}`,
-      role: toRole(node.getAttribute('data-message-author-role')),
-      content: extractMessageContent(node),
-    }))
-
-    return {
-      schemaVersion: SCHEMA_VERSION,
-      platform: 'chatgpt',
-      title: cleanTitle(document.title, 'chatgpt'),
-      url: location.href,
-      capturedAt: new Date().toISOString(),
-      messages,
-    }
+  extract() {
+    return extractConversation('chatgpt', {
+      selector: MESSAGE_SELECTOR,
+      roleOf: (el) => toRole(el.getAttribute('data-message-author-role')),
+      contentOf,
+    })
   },
 }

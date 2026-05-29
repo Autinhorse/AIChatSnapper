@@ -6,8 +6,9 @@
 // 跳过复制按钮/图标，代码块语言标签由「pre 包裹」识别一并丢弃）。
 // ⚠️ Claude 类名多为混淆/Tailwind（旧的 .font-claude-message 已失效），改版风险高 → M4 监控。
 
+import { domToBlocks } from '../dom-to-blocks'
+import { extractConversation } from './shared'
 import type { DOMAdapter } from './types'
-import { extractByTurns } from './shared'
 
 const USER_SEL = '[data-testid="user-message"]'
 const ASSISTANT_SEL = '.font-claude-response'
@@ -21,9 +22,10 @@ export const claudeAdapter: DOMAdapter = {
   },
 
   extract() {
-    return extractByTurns('claude', {
+    return extractConversation('claude', {
       selector: MESSAGE_SEL,
       roleOf: (el) => (el.matches(USER_SEL) ? 'user' : 'assistant'),
+      contentOf: (el) => domToBlocks(el),
     })
   },
 }

@@ -5,8 +5,9 @@
 // 助手内容根优先取 `.markdown`，取不到退回节点本身让 walker 递归。
 // ⚠️ Angular 结构改版风险高 → M4 自动化监控 + 失败上报。
 
+import { domToBlocks } from '../dom-to-blocks'
+import { extractConversation } from './shared'
 import type { DOMAdapter } from './types'
-import { extractByTurns } from './shared'
 
 const USER_SEL = 'user-query'
 const MODEL_SEL = 'model-response'
@@ -20,14 +21,15 @@ export const geminiAdapter: DOMAdapter = {
   },
 
   extract() {
-    return extractByTurns('gemini', {
+    return extractConversation('gemini', {
       selector: MESSAGE_SEL,
       roleOf: (el) => (el.tagName.toLowerCase() === USER_SEL ? 'user' : 'assistant'),
-      contentRootOf: (el) => {
-        if (el.tagName.toLowerCase() === USER_SEL) {
-          return el.querySelector<HTMLElement>('.query-text, .user-query-bubble-with-background') ?? el
-        }
-        return el.querySelector<HTMLElement>('.markdown') ?? el
+      contentOf: (el, role) => {
+        const root =
+          role === 'user'
+            ? (el.querySelector<HTMLElement>('.query-text, .user-query-bubble-with-background') ?? el)
+            : (el.querySelector<HTMLElement>('.markdown') ?? el)
+        return domToBlocks(root)
       },
     })
   },
