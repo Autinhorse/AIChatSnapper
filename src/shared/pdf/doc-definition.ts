@@ -19,6 +19,8 @@ import { parseInline } from '@/shared/inline'
 export interface PdfOptions {
   /** 页面大小，默认 A4。M10 接入更多自定义。 */
   pageSize?: 'A4' | 'LETTER'
+  /** 默认字体名（pdfmake fonts 中已注册的）。含 CJK 时 offscreen 传 'NotoSansSC'，否则 'Roboto'。 */
+  font?: string
 }
 
 const LINK_COLOR = '#2563eb'
@@ -174,7 +176,7 @@ export function buildDocDefinition(conv: Conversation, opts: PdfOptions = {}): T
     info: { title: conv.title, creator: 'AI Chat Snapper' },
     content: [...header, ...body],
     styles: STYLES,
-    defaultStyle: { font: 'Roboto', fontSize: 10, lineHeight: 1.3 },
+    defaultStyle: { font: opts.font ?? 'Roboto', fontSize: 10, lineHeight: 1.3 },
     footer: (currentPage: number, pageCount: number): Content => ({
       text: `${currentPage} / ${pageCount}`,
       alignment: 'center',
