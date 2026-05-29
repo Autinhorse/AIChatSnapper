@@ -141,7 +141,7 @@
 
 ## 六、 开发阶段路线图 (Milestone Roadmap)
 
-> **当前状态（2026-05-29）**：✅ **M2 格式保真 + Markdown/TXT 完成（V0.3）**。`ConversationModel` 块模型定稿（嵌套列表用 `sublist?: ListBlock` 保留有序性）；Markdown 序列化器（GFM 表格、围栏代码含语言 + 反引号防撞、CommonMark 对齐嵌套列表、块公式 `$$`、引用递归、`<details>` thinking、html 透传）+ TXT 序列化器（去内联标记纯文本）；Popup 加 JSON/Markdown/TXT 格式选择器。序列化器为纯函数，已用覆盖全块类型的样例对话在 Node 验证输出正确。`npm run build` 通过。⚠️ ChatGPT 真实页面抽取正确性仍待浏览器冒烟 / M4 Playwright。**下一步：M3（Claude + Gemini Adapter）**。
+> **当前状态（2026-05-29）**：✅ **M3 三平台统一适配完成（V0.4）**。新增 Claude（`[data-testid=user-message]` / `.font-claude-message`）+ Gemini（`user-query` / `model-response` + `.markdown`）适配器，复用共享 `extractByTurns` + `dom-to-blocks` walker（walker 加了跳过 button/svg/aria-hidden 等非内容元素的抗噪）。**导出层（serializers/SW）零改动**——解耦红线验证通过。Popup 放开三平台。`npm run build` 通过。⚠️ Claude/Gemini 选择器为 best-effort，真实页面抽取正确性待浏览器冒烟 / M4 Playwright。**下一步：M4（Adapter 自动化监控 + 解析失败上报）**。
 >
 > **路线图微调（已与用户对齐）**：highlight.js 代码着色 tokenize 层、KaTeX→SVG/PNG 渲染管线**下沉到 M5(PDF)/M6(Word) 各自的真实消费点**——MD/TXT 只需原文 `$..$` LaTeX + ```lang 围栏，无需渲染（符合代码克制）。CJK 在 MD/TXT 靠 UTF-8 自动保真，字体内嵌是 PDF 专属问题（M5）。
 >
@@ -184,9 +184,11 @@
 * *实现*：`serializers/{markdown,txt,common}.ts`；块模型 `ListItem.sublist?: ListBlock`（保留嵌套列表有序性）；MD 反引号防撞围栏、CommonMark 按标记宽度对齐嵌套列表、GFM 表格转义 `|`/`\n`；Popup 三档格式选择器（M8 做记忆上次 + 设置页）。纯函数序列化器已 Node 验证。
 * *调整*：highlight.js / KaTeX 渲染层不在 M2，下沉至 M5(PDF)/M6(Word) 真实消费点。
 
-**M3 — 多平台 Adapter：Claude + Gemini（V0.4）**
+**M3 — 多平台 Adapter：Claude + Gemini（V0.4）✅ 完成（待真实页面冒烟）**
 * Claude + Gemini DOMAdapter；固化 Adapter 抽象；各平台 fixtures。**导出层零改动**作为解耦验证。
 * *判据*：三平台真实对话都产出统一 model，MD/TXT/JSON 一致，导出层未动一行。
+* *实现*：`adapters/shared.ts`（`extractByTurns`：混合选择器+roleOf+contentRootOf 三件套同构抽取 + `cleanTitle`）；`adapters/{claude,gemini}.ts`（best-effort 选择器，容错 `canExtract`）；walker 加 `SKIP_TAGS`（button/svg/script/style/aria-hidden/role=button）抗噪。**serializers/SW 一行未动**，解耦验证通过。各平台 fixtures 留到 M4 与 Playwright 一起做。
+* *已知边界*：Claude/Gemini 类名混淆、改版脆弱；Claude 助手容器可能含动作按钮（已靠 SKIP_TAGS 缓解）；代码语言仅从 `language-*` class 取，Claude/Gemini 用 header 标语言时取不到 → 留待 M4 后按真实 DOM 调。
 
 **M4 — Adapter 自动化监控 + 解析失败上报（V0.5）** — P0 基础设施
 * Playwright E2E：每日 CI 跑三平台导出并告警；解析失败时 UI 明确报错 + 「帮助我们改进」按钮（知情同意上报匿名化 DOM 片段）；fixture 回归测试。

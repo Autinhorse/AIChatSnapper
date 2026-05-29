@@ -5,3 +5,4 @@
 - [M0 脚手架](m0-scaffold.md) — Vite6+@crxjs2.4+Vue3+Tailwind v4+TS 严格的 MV3 骨架与构建配置
 - [M1 ConversationModel + ChatGPT Adapter](m1-conversation-model.md) — 统一数据模型、DOM→blocks walker、JSON 导出端到端
 - [M2 Markdown + TXT](m2-markdown-txt.md) — MD/TXT 序列化器、块模型定稿、highlight.js/KaTeX 下沉 M5/M6 的决策
+- [M3 Claude + Gemini 适配器](m3-claude-gemini-adapters.md) — 共享 extractByTurns、三平台选择器、walker 抗噪、解耦验证

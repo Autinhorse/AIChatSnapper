@@ -26,8 +26,9 @@ const FORMATS: { value: ExportFormat; label: string }[] = [
 ]
 const format = ref<ExportFormat>('markdown')
 
-// 仅 ChatGPT 可抽取（Claude/Gemini 于 M3 接入）。
-const canExport = computed(() => platform.value === 'chatgpt')
+// 三大平台统一适配。
+const SUPPORTED: DetectedPlatform[] = ['chatgpt', 'claude', 'gemini']
+const canExport = computed(() => SUPPORTED.includes(platform.value as DetectedPlatform))
 
 async function activeTabId(): Promise<number | undefined> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
@@ -51,7 +52,6 @@ async function probe(): Promise<void> {
     platform.value = res.platform
     pageTitle.value = res.title
     if (res.platform === 'unknown') status.value = '当前不是受支持的 AI 平台页面'
-    else if (res.platform !== 'chatgpt') status.value = `${PLATFORM_LABEL[res.platform]} 将于 M3 接入`
   } else {
     platform.value = 'unknown'
     status.value = '当前页面未注入（非 AI 平台，或扩展更新后需刷新页面）'

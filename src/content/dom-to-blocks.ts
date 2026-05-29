@@ -67,7 +67,14 @@ export function domToBlocks(root: HTMLElement): ContentBlock[] {
   return blocks
 }
 
+// 非内容元素：复制按钮、图标、脚本、隐藏的无障碍镜像等。跳过以免污染抽取结果。
+const SKIP_TAGS = new Set(['button', 'svg', 'script', 'style', 'noscript', 'template'])
+
 function pushBlock(out: ContentBlock[], el: HTMLElement): void {
+  if (SKIP_TAGS.has(el.tagName.toLowerCase())) return
+  if (el.getAttribute('aria-hidden') === 'true') return
+  if (el.getAttribute('role') === 'button') return
+
   // 块级公式
   if (el.classList.contains('katex-display') || el.querySelector(':scope > .katex-display')) {
     const tex = annotationTex(el)

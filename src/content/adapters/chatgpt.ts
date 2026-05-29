@@ -7,6 +7,7 @@
 import type { Conversation, ContentBlock, Message, Role } from '@/shared/conversation'
 import { SCHEMA_VERSION } from '@/shared/conversation'
 import { domToBlocks } from '../dom-to-blocks'
+import { cleanTitle } from './shared'
 import type { DOMAdapter } from './types'
 
 const MESSAGE_SELECTOR = '[data-message-author-role]'
@@ -40,11 +41,6 @@ function extractMessageContent(node: HTMLElement): ContentBlock[] {
     .map((t): ContentBlock => ({ type: 'paragraph', text: t }))
 }
 
-function cleanTitle(raw: string): string {
-  // document.title 在 chatgpt 上通常就是对话标题；去掉可能的站点后缀。
-  return raw.replace(/\s*[-–|]\s*ChatGPT\s*$/i, '').trim() || raw.trim() || 'ChatGPT 对话'
-}
-
 export const chatgptAdapter: DOMAdapter = {
   platform: 'chatgpt',
 
@@ -63,7 +59,7 @@ export const chatgptAdapter: DOMAdapter = {
     return {
       schemaVersion: SCHEMA_VERSION,
       platform: 'chatgpt',
-      title: cleanTitle(document.title),
+      title: cleanTitle(document.title, 'chatgpt'),
       url: location.href,
       capturedAt: new Date().toISOString(),
       messages,

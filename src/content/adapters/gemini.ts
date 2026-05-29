@@ -1,0 +1,34 @@
+// Gemini 适配器（gemini.google.com）。
+// DOM 锚点（best-effort，截至当前 Gemini，Angular 自定义元素）：
+//   用户消息  `<user-query>`（正文在 `.query-text` / `.user-query-bubble*`）
+//   模型回复  `<model-response>`（正文在 `.markdown` 容器，渲染后的 Markdown）
+// 助手内容根优先取 `.markdown`，取不到退回节点本身让 walker 递归。
+// ⚠️ Angular 结构改版风险高 → M4 自动化监控 + 失败上报。
+
+import type { DOMAdapter } from './types'
+import { extractByTurns } from './shared'
+
+const USER_SEL = 'user-query'
+const MODEL_SEL = 'model-response'
+const MESSAGE_SEL = `${USER_SEL}, ${MODEL_SEL}`
+
+export const geminiAdapter: DOMAdapter = {
+  platform: 'gemini',
+
+  canExtract(): boolean {
+    return document.querySelector(MESSAGE_SEL) !== null
+  },
+
+  extract() {
+    return extractByTurns('gemini', {
+      selector: MESSAGE_SEL,
+      roleOf: (el) => (el.tagName.toLowerCase() === USER_SEL ? 'user' : 'assistant'),
+      contentRootOf: (el) => {
+        if (el.tagName.toLowerCase() === USER_SEL) {
+          return el.querySelector<HTMLElement>('.query-text, .user-query-bubble-with-background') ?? el
+        }
+        return el.querySelector<HTMLElement>('.markdown') ?? el
+      },
+    })
+  },
+}
