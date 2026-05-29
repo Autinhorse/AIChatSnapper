@@ -1,0 +1,68 @@
+// 类型化消息协议 —— Popup / Content Script / Service Worker 三层通信的唯一契约。
+// 约定（CLAUDE.md §五）：所有 sendMessage / 存储操作包 try-catch；Promise 版 API 的
+// chrome.runtime.lastError 会以 reject 形式抛出，catch 即等价于检查 lastError。
+
+/** 已识别的 AI 平台。 */
+export type Platform = 'chatgpt' | 'claude' | 'gemini' | 'unknown'
+
+// ── 请求：Popup → Content Script ──────────────────────────────
+export type ContentRequest =
+  | { type: 'PING' }
+  | { type: 'DETECT_PLATFORM' }
+
+// ── 请求：Popup / Content → Service Worker ────────────────────
+export type BackgroundRequest = { type: 'GET_VERSION' }
+
+// ── 响应 ──────────────────────────────────────────────────────
+export interface PongResponse {
+  type: 'PONG'
+  platform: Platform
+  url: string
+  title: string
+}
+export interface VersionResponse {
+  type: 'VERSION'
+  version: string
+}
+export interface ErrorResponse {
+  type: 'ERROR'
+  message: string
+}
+
+export type ContentResponse = PongResponse | ErrorResponse
+export type BackgroundResponse = VersionResponse | ErrorResponse
+
+/** 从 URL 主机名判定平台。Content Script 与 Popup 共用。 */
+export function detectPlatform(url: string): Platform {
+  try {
+    const host = new URL(url).hostname
+    if (host === 'chatgpt.com' || host === 'chat.openai.com') return 'chatgpt'
+    if (host === 'claude.ai') return 'claude'
+    if (host === 'gemini.google.com') return 'gemini'
+  } catch {
+    /* 非法 URL → unknown */
+  }
+  return 'unknown'
+}
+
+function errText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e)
+}
+
+/** 向 Service Worker 发消息，失败统一收敛为 ErrorResponse。 */
+export async function sendToBackground(msg: BackgroundRequest): Promise<BackgroundResponse> {
+  try {
+    return (await chrome.runtime.sendMessage(msg)) as BackgroundResponse
+  } catch (e) {
+    return { type: 'ERROR', message: errText(e) }
+  }
+}
+
+/** 向指定标签页的 Content Script 发消息，失败统一收敛为 ErrorResponse。 */
+export async function sendToTab(tabId: number, msg: ContentRequest): Promise<ContentResponse> {
+  try {
+    return (await chrome.tabs.sendMessage(tabId, msg)) as ContentResponse
+  } catch (e) {
+    return { type: 'ERROR', message: errText(e) }
+  }
+}

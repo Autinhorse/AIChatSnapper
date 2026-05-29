@@ -1,0 +1,247 @@
+# AI Chat Snapper - 专属 AI 编码行为准则 (CLAUDE.md)
+
+你现在是 AI Chat Snapper 浏览器插件项目的资深首席架构师。在编写、重构或调试代码时，必须无条件遵循本文件列出的所有技术栈规范、工程架构和插件开发特有的避坑指南。
+
+> 产品名 **AI Chat Snapper**（官网 browserextensions.co，软件页 browserextensions.co/aichatsnapper）。
+> 内部标识（npm 包名 `AIChat-snapper`、隔离世界全局 `__AIChatsnapper__`、元素 ID `__pc_*`、项目目录）
+> 保留旧名以免无谓改动，**不影响用户**。
+
+---
+
+## 一、 项目定位与设计哲学
+
+* **定位**：一个覆盖 ChatGPT/Claude/Gemini 三大平台、所有功能完全免费、严格离线优先的隐私友好型 AI 对话导出扩展，以「矢量 PDF 本地生成 + 多平台统一适配 + 格式高保真」为核心差异化
+* **设计哲学**：
+  * **极速无感**：尽量使用异步非阻塞操作，避免阻塞网页主线程。
+  * **隐私至上**：所有核心的打包、截图、脱敏（马赛克）均在本地沙盒完成，除非用户使用 AI 功能和主动选择上传，否则不上传任何网页内容。
+  * **代码克制**：AI 生成的代码必须逻辑严密、无废话、不提供废弃的 API。
+
+---
+
+## 二、 技术栈与语言规范 (Tech Stack)
+
+所有新模块和代码生成必须严格限定在以下技术栈内：
+
+* **核心标准**：**Chrome Extension Manifest V3 (MV3)**。严禁引入任何 MV2 的废弃语法（如 `chrome.extension` 或持久化 Background Pages）。
+* **开发语言**：**TypeScript (TS)**。必须编写完善的 Interface 和 Type 定义，严禁泛滥使用 `any`。
+* **构建工具**：**Vite** 配合 `@crxjs/vite-plugin`。
+* **界面框架**：**Vue 3 (SFC)** 或 **React**（根据您本地初始化选的，可删减留一）+ **Tailwind CSS**。
+* **网络与存储**：使用原生 `fetch` 与 `chrome.storage.local`（或 `chrome.storage.session`）。
+
+---
+
+## 三、 浏览器插件核心架构分工
+
+在修改或增加功能时，必须认清以下三层的边界，严禁跨界乱调 API：
+
+1. **Content Script (注入脚本)**：
+   * *职责*：直接在用户网页上下文中运行。负责 DOM 手术刀剪裁、高亮划线、马赛克模糊、图片/多媒体资产的就地嗅探。
+   * *限制*：无法直接调用底层下载 API、无法跨域 fetch。需要调用高级权限时，必须通过 `chrome.runtime.sendMessage` 发送给 Service Worker。
+2. **Background / Service Worker (后台脚本)**：
+   * *职责*：长寿命的后台事件监听器。负责处理大文件打包、PDF 超链接注入渲染、连续翻页爬虫控制、与外部 AI 接口通信。
+   * *限制*：**MV3 下它是非持久化的（随时会被系统杀死）**。状态必须持久化到 `chrome.storage` 中。不能直接访问网页 DOM，不能使用 `window` 或 `document` 对象。
+3. **Popup / SidePanel (插件界面)**：
+   * *职责*：提供现代化的用户交互面板（如嗅探结果列表、保存设置、历史记录管理）。
+   * *限制*：只有在面板打开时才运行，关闭即销毁。
+
+---
+
+## 四、 核心特色功能开发特别注意事项 (核心避坑指南)
+
+## 杀手功能
+
+| 优先级 | 功能 | 针对痛点 | 备注 |
+|---|---|---|---|
+| P0 | 矢量 PDF 本地导出（零数据上传） | ChatGPT Exporter 等竞品 PDF 上传服务器+付费墙的隐私和体验痛点 | 采用 pdfmake 纯矢量方案，文字可选中可搜索；全部资源打包进扩展实现 100% 离线生成。需在 v1 发布前完成 500+ 轮长对话的性能压测。作为核心差异化卖点重点宣传。 |
+| P1 | 跨平台对话合并导出 | 用户同时使用多个 AI 平台，需要合并对比/综述，目前无竞品真正实现 | 基于已有 Adapter + ConversationModel 增量实现：在各平台页面提供「加入合并队列」按钮，状态存 chrome.storage.local；Popup 中调整顺序、设置分隔样式后统一导出。建议 v1.5 上线，需投入专门 UX 资源打磨跨页面操作的引导流程。 |
+| P2 | 导出内容智能摘要与结构化提炼 | 所有竞品只做原样导出，无智能加工；从「存档工具」升级为「知识提炼工具」 | 按人工决策，v1 不上，留作 v2 的核心杀手功能。届时采用「BYOK 为主 + Chrome 内置 AI 降级」策略。本期不投入开发资源。 |
+
+## 特色功能
+
+| 优先级 | 功能 | 针对痛点 | 备注 |
+|---|---|---|---|
+| P0 | 高保真 Word (.docx) 导出 | 职场用户提交报告/二次编辑需求，且作为 Google Docs 间接集成的基础 | 使用 docx.js，代码块通过解析 token 生成带颜色的 Run 序列模拟语法高亮，公式用 KaTeX→SVG→PNG 嵌入。一举支撑 Word 与 Google Docs 两个场景。 |
+| P0 | 三大平台统一适配（ChatGPT / Claude / Gemini） | 竞品多数只支持 ChatGPT，用户被迫安装多个扩展 | 各平台独立 DOMAdapter + 统一 ConversationModel，导出层与平台解耦。是整个产品的技术地基，也为合并导出铺路。 |
+| P1 | 选择性导出（Checkbox 多选 + Shift 范围选择） | 长对话场景下用户只想导出部分内容；体现「导出范围精细化」定位 | Content Script 注入 Shadow DOM 隔离的 Checkbox，支持 Shift+点击范围选择；MutationObserver 处理动态加载消息的重新注入。 |
+| P1 | 导出 Deep Research / Reasoning Steps 内容 | 推理模型普及后用户对完整思考过程的存档需求 | 在各平台 Adapter 中识别折叠的推理块/Research 块并提取，作为可选导出段落。 |
+| P1 | 自定义文件名（含时间戳、对话标题模板变量） | 竞品支持但实现深度不一，提升用户掌控感 | 支持 {title} {date} {platform} 等模板变量，默认从对话标题自动填充。 |
+| P1 | PDF 高度自定义（字体、边距、页面大小、深浅色、目录、时间戳） | ChatGPT Exporter 在此方向做得最深，专业用户（律师、研究员、教师）强需求 | 基于 pdfmake docDefinition 配置层，提供常用预设 + 高级自定义面板。 |
+| P1 | 界面多语言 + 阿拉伯语 RTL 完整支持 | 竞品集体忽视 RTL 市场，覆盖中东/北非的差异化机会 | CSS logical properties + 动态 html[dir]；PDF 嵌入 Amiri/Noto Naskh Arabic 字体并设置 RTL 方向；Word 段落 bidi 属性。按拍板决策，字体直接打包进扩展。 |
+| P1 | 轻量导出预览 + 关键字段编辑 | 用户对导出质量的掌控感、降低「导完发现错」的挫败感 | v1 先做只读预览 + 文件名/标题/前言/时间戳等元数据编辑；v2 再升级为 CodeMirror 全文编辑面板。 |
+| P1 | 导出为图片/长图分享卡片 | 社交分享场景，AI Exporter 已支持 | 基于 html2canvas 渲染为长图，提供基础样式模板。 |
+| P1 | Notion 原生块集成（用户自带 Integration Token） | 竞品 Notion 集成多为纯文本粘贴，原生块映射是真正差异化 | 采纳分级处理推荐：v1 投入做高质量原生块映射（paragraph/code/heading/table/equation），用户配置 Internal Integration Token，扩展端直接调用 Notion API；必须配套高质量图文配置向导以降低门槛。请求队列处理速率限制。 |
+| P1 | Google Docs 间接集成（.docx 下载 + 上传引导） | Google Workspace 用户协作需求，但 OAuth 配置门槛过高 | 采纳分级处理推荐：v1 复用高保真 .docx 导出，导出后 UI 引导用户上传 Drive 自动转 Google Docs；功能描述上诚实表述，避免承诺一键集成。 |
+| P2 | 导出为 CSV/Excel | 数据分析用户场景 | 将消息列表按角色/时间/内容列结构化输出，可放到 v1.x 迭代。 |
+
+## 基础功能
+
+| 优先级 | 功能 | 针对痛点 | 备注 |
+|---|---|---|---|
+| P0 | 导出为 Markdown 格式 | 用户分享/二次编辑的基础需求，竞品全员支持，缺失即差评 | 基于统一 ConversationModel 直接序列化为 Markdown，保留原始 LaTeX 字符串以便在 Obsidian/Typora 二次渲染。 |
+| P0 | 导出为纯文本 TXT 格式 | 最基础文本存档需求 | 从 ConversationModel 去除格式标记输出。 |
+| P0 | 导出为 JSON 格式 | 面向开发者用户的结构化数据需求 | 直接序列化 ConversationModel，作为我们对外的统一数据格式。 |
+| P0 | 格式保真度核心引擎（代码块、表格、列表、公式、CJK 字体） | 竞品普遍格式丢失/错乱的痛点，是本品类存在的核心理由 | 贯穿所有导出格式的底层能力。代码块用 highlight.js 着色；公式用 KaTeX 渲染并按格式特化输出（MD 保留原文、PDF 嵌入 SVG、Word 嵌入 PNG、Notion 用 equation 块）；嵌入 CJK 字体保证中文 PDF 渲染。 |
+| P0 | Adapter 自动化监控与解析失败上报机制 | 上游平台频繁改版导致 Adapter 失效、用户遭遇静默错误 | 采纳推荐：搭建 Playwright E2E 测试每日 CI 跑各平台导出并告警；解析失败时在 UI 明确报错并提供「帮助我们改进」按钮，用户知情同意后上报匿名化 DOM 片段。是长期可维护性的关键基础设施。 |
+| P0 | 一键全部导出 | 竞品的基础操作预期 | Popup 顶部主按钮，默认导出全部对话为用户上次选择的格式。 |
+| P0 | 严格离线优先 + 隐私零上传承诺 | 竞品 PDF 走服务器、数据上传隐私焦虑 | 按拍板决策：PDF 库 / KaTeX / 阿拉伯语字体 / CJK 字体等约 3-5MB 资源全部打包进扩展，核心导出 100% 离线；仅 Notion API 等本就联网的功能联网。隐私承诺写入产品官网与商店描述，作为核心品牌资产。 |
+
+
+## 从旧项目迁移的可复用避坑（本项目同样适用）
+
+> 以下条目从前一个浏览器插件项目（`dev-ref.md`）提炼，**已验证、与本项目功能直接相关**。完整原始记录见 `dev-ref.md`，本节只保留本项目会踩到的部分并按本项目场景重述。后续本项目自己踩的坑按 §五 规则追加到此节。
+
+* **页内 UI 必须挂 Shadow DOM（选择性导出 Checkbox / 预览 / 任何注入面板）**：宿主网站（含 ChatGPT/Claude/Gemini 自身）的全局 CSS 会污染插件 UI；UI 一律挂在 Shadow DOM 内隔离。注入工具条须 `mousedown` 时 `e.preventDefault()`，否则点击会清空页面文字选区。
+
+* **动态加载消息要靠 MutationObserver 重注入**：三大平台都是虚拟滚动 / 流式增量渲染，消息节点动态进出 DOM。选择性导出的 Checkbox、推理块识别等注入逻辑必须用 MutationObserver 监听并对新增消息重新注入，不能页顶一次性扫描。
+
+* **注入函数自包含约束**：凡经 `chrome.scripting.executeScript` 或 `Function.prototype.toString()` 注入页面的函数（Adapter 抽取器、Checkbox 注入器等），**所有辅助函数必须定义在函数体内**，严禁引用模块外变量 / import，否则注入后报 `ReferenceError`。
+
+* **跨域图片取字节必须绕缓存 CORS fetch**：导出图片 / Word 嵌 PNG / Notion 上传图时，对跨域 `<img>` 直接设 `crossOrigin='anonymous'` 再 canvas 读会命中无 CORS 头的缓存 → `SecurityError`。必须 `fetch(url, {mode:'cors', cache:'no-store'}) → .blob() → URL.createObjectURL`。且 **fetch 须在页面上下文跑**（SW 仅 activeTab，无任意跨域权限）；无 CORS 取不到则退回原 URL。
+
+* **剪贴板写入的手势窗口**：「复制为 Markdown」等用 `navigator.clipboard.writeText` 需 transient activation；若在异步抽取 / 渲染之后写入，手势可能已过期 → `NotAllowedError`。对策：先试 async API，失败降级 `execCommand('copy')`，再失败由 SW 降级下载文件。
+
+* **同一次导出多文件须共用文件名主干**：一次导出可能产出多文件（如 file 模式 MD + 各独立图片、PDF + 附件）。`new Date()` 每次调用时间戳会漂移导致不同名。抽 `buildNameBase()` 一次生成 `{subdir, base}`，所有产物共用同一 `base`，相对引用才对得上。
+
+* **SW 非持久化 + 大任务分块状态**：长对话渲染 PDF / 打包大文件时 SW 随时被杀；超长任务的进度 / 分块状态须落 `chrome.storage`。**html2canvas / DOM 渲染不能在 SW 跑**（无 `window`/`document`）——图片导出、KaTeX 渲染等须在页面或 Popup 上下文完成。`OffscreenCanvas` 的 2D `fillText/drawImage` 在 SW 可用（系统字体可用），用于品牌页脚等纯绘制。
+
+* **独立全屏页须在 vite 显式登记入口**：若做独立的「导出预览」/「历史」等全屏页（不在 manifest 的 popup/options 中），`@crxjs` 不会自动发现 → 必须在 `vite.config.ts` 的 `build.rollupOptions.input` 显式加，否则 dist 无此页。
+
+* **改注入脚本后必须 F5 刷页面再测**：注入的脚本与幂等锁（`window.__AIChatsnapper__` 等）随页面 JS 上下文存活，扩展重载**不清**。残留旧版 + 幂等锁挡住重注入 → 行为仍用旧代码。调试 Adapter / 注入器时改完代码必须刷新页面（正常用户首次使用即新代码，不受影响）。
+
+* **TS 响应类型用精确字段收窄**：`ResponseMessage` 联合类型判别要用不会误命中的精确字段（如 `'downloadId' in response`），别用多个变体都可能有的字段。
+
+
+## 五、 代码风格与提效指令 (Workflow)
+
+* **错误处理**：所有的 `chrome.runtime.sendMessage` 或存储操作，必须包裹 `try-catch`，并且在 catch 中检查 `chrome.runtime.lastError`，防止插件崩溃。
+* **安全审计红线**：**严禁生成任何带有 `eval()` 或 `new Function()` 的动态执行代码**。MV3 的 CSP（内容安全策略）极为严格，商店会自动扫描此类安全漏洞并直接拒绝上架。
+* **AI 响应缩减指令**：
+  * 修改代码时，不要把整个几百行的文件全量打印出来。请仅提供修改的部分（使用 `// ... 保持原有代码不变` 注释替代）。
+  * 优先提供可运行的 TypeScript 核心逻辑代码，解释尽量精简。
+
+### 版本号约定
+
+* 发布前统一使用 `0.x` 系列：`0.10`、`0.11`、`0.12`……以此类推。
+* **严禁在正式发布前使用 `1.0`**，`1.0` 保留给首次上架 Chrome Web Store 的正式版本。
+* `package.json` 的 `version` 字段与 commit 标题的版本标签保持一致。
+
+### Commit 前的技术文档更新（强制）
+
+**每次 commit 之前，必须先完成以下文档检查，确保踩过的坑不会在后续开发中重复：**
+
+1. **本次开发遇到过「试了不行」的方案？** → 必须在本文件 §四 对应功能区追加一条 `❌ 禁用：…` 条目，写明：失败现象、根本原因、正确替代方案。不得只写「不要用 X」，必须写清楚**为什么不行**。
+
+2. **本次完成了一个里程碑或较大功能？** → 在 `memory/` 目录下新建或更新对应的 `.md` 记录文件，并同步更新 `memory/MEMORY.md` 索引。记录内容包括：实现方案要点、遇到的坑与解法、已知边界。
+
+3. **本次修改了权限、架构分工、技术栈选型？** → 同步更新本文件 §二/§三/§六 中受影响的描述，保证文件始终反映**代码库现状**，而不是历史状态。
+
+> 技术文档与代码同等重要。一个没有记录根因的「禁用」条目，下次遇到相同场景时仍会重试；一个过时的里程碑描述，会导致后续 AI 会话做出基于错误前提的决策。
+
+---
+
+## 六、 开发阶段路线图 (Milestone Roadmap)
+
+> **当前状态（2026-05-29）**：✅ **M0 脚手架完成（V0.1）**。Vite 6 + @crxjs 2.4 + Vue 3 + Tailwind v4 + TS 严格模式构建跑通，`npm run build` 产出 dist 无报错、`vue-tsc` 类型检查通过；三层骨架（content / SW / popup）+ 类型化消息通道（`src/shared/messages.ts`）就位，Popup 探测当前平台 + SW 版本应答。**下一步：M1（ConversationModel + ChatGPT Adapter + JSON 导出）**。
+>
+> 下表为按依赖关系排定的 0.x 路线图。用户拍板「大 v1」——**所有 P0 + P1 功能压进首发 1.0**；P2（CSV/Excel）、跨平台合并导出、智能摘要留到 1.0 之后。每完成一个里程碑，按 §五 规则更新本节状态、补 `memory/`、迁坑到 §四。
+
+### 框架与技术定档
+
+* **界面框架**：**Vue 3 (SFC)**（已拍板，删去 React）。
+* **构建**：Vite 6 + `@crxjs/vite-plugin` + Tailwind + TypeScript 严格模式 + MV3。
+* **PDF**：`pdfmake` 纯矢量（文字可选可搜），全部字体 / 库打包进扩展，100% 离线。
+* **Word**：`docx.js`。**公式**：KaTeX（MD 保留原文 LaTeX / PDF 用 SVG / Word 用 PNG / Notion 用 equation 块）。**代码着色**：highlight.js（tokenize 一次，PDF/Word 共享）。**图片**：html2canvas（页面/Popup 上下文）。
+
+### 架构主线（贯穿全程，是整个产品的技术地基）
+
+```
+各平台 DOMAdapter            统一 ConversationModel              各格式 Serializer
+(页面注入、DOM 抽取)   ──→   (block 级内容模型，对外唯一数据格式)  ──→   MD / TXT / JSON / PDF / Word / Notion / 图片 …
+```
+
+* **导出层与平台完全解耦**：新增平台只动 Adapter，新增格式只动 Serializer，两者经 ConversationModel 中转，互不感知。
+* **格式保真引擎**（代码块 / 表格 / 列表 / 公式 / CJK）是被所有 Serializer 共享的底层能力，不是某个格式的私有逻辑。
+* **关键依赖链**：`ConversationModel` 是一切的根 → 必须最先定稿；`格式保真引擎` 在基础文本格式（M2）成型，PDF/Word（M5/M6）复用；`Adapter 监控`（M4）在三平台齐全后立即建，护住长期可维护性。
+
+### 里程碑（V0.1 → V0.16 → 1.0；版本号为递增 minor，`0.10` 紧接 `0.9`）
+
+**M0 — 脚手架与三层骨架（V0.1）✅ 完成**
+* Vite + @crxjs + Vue 3 + Tailwind + TS 严格模式跑通；MV3 manifest 骨架；content / SW / popup 三层 + 类型化消息通道 + 统一 `try-catch`/`lastError` 错误约定。
+* *判据*：扩展可加载，Popup 可开，三层消息互通。
+* *实现*：`src/manifest.ts`（三平台 content_scripts，权限 activeTab/scripting/downloads/storage）、`src/shared/messages.ts`（`ContentRequest`/`BackgroundRequest` 判别联合 + `sendToTab`/`sendToBackground` 收敛错误）、`src/background/index.ts`、`src/content/index.ts`、`src/popup/{App.vue,main.ts,index.html,style.css}`。构建产出已验证；浏览器内「加载已解压扩展」的人工冒烟测试待用户执行。
+
+**M1 — ConversationModel + ChatGPT Adapter + JSON 导出（V0.2）** — 行走骨架
+* 定稿 `ConversationModel` TS 接口（block 级内容模型：role / 有序内容块）；ChatGPT DOMAdapter 抽取真实对话；JSON Serializer（直接序列化模型，对外统一数据格式）；Popup「一键导出全部」→ JSON 下载。
+* *判据*：ChatGPT 真实对话 → 正确 ConversationModel → JSON 落盘，端到端打通。
+
+**M2 — 格式保真引擎 + Markdown + TXT（V0.3）**
+* 内容块模型定稿：paragraph / heading / code(含语言) / list(嵌套) / table / blockquote / formula(行内+块, 原文 LaTeX) / image / link。highlight.js tokenize 层、KaTeX 接入（保留原文 LaTeX + 渲染管线雏形）、CJK 基线。MD Serializer（带语言代码围栏、表格、原文 LaTeX 供 Obsidian/Typora 复渲）+ TXT Serializer（去格式）。
+* *判据*：代码块/表格/列表/公式/CJK 在 MD/TXT 中保真；MD 在 Obsidian/Typora 复渲正确。
+
+**M3 — 多平台 Adapter：Claude + Gemini（V0.4）**
+* Claude + Gemini DOMAdapter；固化 Adapter 抽象；各平台 fixtures。**导出层零改动**作为解耦验证。
+* *判据*：三平台真实对话都产出统一 model，MD/TXT/JSON 一致，导出层未动一行。
+
+**M4 — Adapter 自动化监控 + 解析失败上报（V0.5）** — P0 基础设施
+* Playwright E2E：每日 CI 跑三平台导出并告警；解析失败时 UI 明确报错 + 「帮助我们改进」按钮（知情同意上报匿名化 DOM 片段）；fixture 回归测试。
+* *判据*：CI 每日跑通三平台；模拟 DOM 改版能触发告警；失败 UI 报错 + 上报流程通。
+
+**M5 — 矢量 PDF 本地导出（🏆 杀手功能）+ 离线/隐私地基（V0.6）**
+* pdfmake，全部资源（PDF 库 / KaTeX / CJK 字体）打包进扩展；代码块 highlight.js token → 着色文本 run；公式 KaTeX→SVG→pdfmake；CJK 字体子集内嵌；核心导出 0 上传、纯本地沙盒。
+* **发布门槛：500+ 轮长对话性能压测必须通过**。
+* *判据*：三平台长对话导出矢量 PDF，文字可选可搜，代码/公式/CJK/表格保真，全程离线，压测达标。
+
+**M6 — 高保真 Word (.docx) 导出（V0.7）**
+* docx.js；代码块复用 M5 的 highlight.js token → 着色 Run 序列；公式 KaTeX→SVG→PNG 嵌入；表格/列表/标题。一举支撑 Word 与后续 Google Docs 两个场景。
+* *判据*：三平台导出 .docx，Word 打开格式保真，代码着色、公式图、表格正确。
+
+**M7 — 选择性导出（Checkbox 多选 + Shift 范围）（V0.8）**
+* Content Script 注入 Shadow DOM Checkbox；Shift+点击范围选择；MutationObserver 处理动态加载消息重注入；导出管线按选择过滤 ConversationModel。
+* *判据*：长对话可勾选部分消息、Shift 选范围，动态消息正确重注入，导出仅含选中。
+
+**M8 — 自定义文件名 + 设置页 + Popup 完善（V0.9）**
+* Options 页（Vue，open_in_tab）+ settings 落 `chrome.storage.local`；文件名模板 `{title}{date}{platform}`，默认取对话标题；Popup 格式选择器 + 记住上次格式 + 一键导出全部打磨；多文件共用 `buildNameBase`。
+* *判据*：设置持久化；文件名模板生效；Popup 按上次格式一键导出。
+
+**M9 — 导出 Deep Research / Reasoning Steps（V0.10）**
+* 各 Adapter 识别折叠的推理块 / Research 块并抽取；作为可选导出段落（设置/预览中开关）。
+* *判据*：三平台（含推理块的模型）能识别并可选导出完整思考过程。
+
+**M10 — PDF 高度自定义（V0.11）**
+* 字体 / 边距 / 页面大小 / 深浅色 / 目录(TOC) / 时间戳；基于 pdfmake docDefinition 配置层，常用预设 + 高级面板。
+* *判据*：PDF 配置面板生效，预设 + 高级项齐全，目录可跳转。
+
+**M11 — 轻量导出预览 + 关键字段编辑（V0.12）**
+* 只读预览渲染 + 编辑文件名/标题/前言/时间戳等元数据（v1 范围；CodeMirror 全文编辑留 v2）。
+* *判据*：导出前可预览，可改文件名/标题/前言/时间戳。
+
+**M12 — 界面多语言 + 阿拉伯语 RTL（V0.13）**
+* i18n（vue-i18n）；CSS logical properties + 动态 `html[dir]`；PDF 内嵌 Amiri/Noto Naskh Arabic + RTL 方向；Word 段落 bidi。字体打包进扩展。
+* *判据*：多语言切换；阿语 RTL 在 UI / PDF / Word 三处都正确。
+
+**M13 — 导出为图片 / 长图分享卡片（V0.14）**
+* html2canvas（页面/Popup 上下文）渲长图 + 基础分享卡片模板；免费版带品牌署名。
+* *判据*：对话渲染为长图，基础模板可选。
+
+**M14 — Notion 原生块集成（V0.15）**
+* 用户配置 Internal Integration Token（BYOK）；原生块映射 paragraph/code/heading/table/equation；请求队列处理速率限制；高质量图文配置向导降低门槛。
+* *判据*：配置 token 后对话以原生块写入 Notion，限速队列稳定，向导可引导完成配置。
+
+**M15 — Google Docs 间接集成（V0.16）**
+* 复用 .docx 导出，导出后 UI 引导用户上传 Drive 自动转 Google Docs；文案诚实表述（不承诺一键集成）。
+* *判据*：导出 .docx 后有清晰的上传引导流程。
+
+**→ 1.0 首次上架 Chrome Web Store**
+* 全功能回归 + 500+ 轮压测复测 + 隐私零上传承诺写入官网/商店描述 + 商店素材；`package.json` version 升 1.0。
+
+### 1.0 之后（本期不投入开发资源）
+
+* **1.x**：导出为 CSV/Excel（P2）。
+* **1.5**：跨平台对话合并导出（P1 杀手功能，需专门 UX 资源打磨跨页面操作引导）——基于已有 Adapter + ConversationModel 增量实现。
+* **2.0**：导出内容智能摘要与结构化提炼（P2 杀手功能，BYOK 为主 + Chrome 内置 AI 降级）。
+
+### 本阶段（迈向 1.0）严禁编写的代码
+
+* 禁止跨平台合并队列逻辑（留 1.5）、AI 摘要/提炼逻辑（留 2.0）。
+* 禁止任何把对话内容上传到自有服务器的代码——核心导出 100% 本地；仅 Notion API / Google Drive 等用户主动发起、本就联网的功能可联网。
+* 严禁 `eval()` / `new Function()`（MV3 CSP 红线，见 §五）。
