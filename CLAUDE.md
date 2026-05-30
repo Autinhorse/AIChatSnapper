@@ -108,6 +108,8 @@
 
 * **改注入脚本后必须 F5 刷页面再测**：注入的脚本与幂等锁（`window.__AIChatsnapper__` 等）随页面 JS 上下文存活，扩展重载**不清**。残留旧版 + 幂等锁挡住重注入 → 行为仍用旧代码。调试 Adapter / 注入器时改完代码必须刷新页面（正常用户首次使用即新代码，不受影响）。
 
+* **❌ 平台识别别绑 content script PING（扩展更新后会误判「未识别」）**：Popup 原先靠给 content script 发 `PING` 拿平台。但扩展更新后旧页面里的 content script **context 已失效（消息不通）** → PING 失败 → 回退「未识别 + 需刷新页面」，即便用户就在 chatgpt.com。**正解**：平台判定**纯读 `tab.url` 走 `detectPlatform()`**（Popup 有 `activeTab` 即可读 url，根本不需要 content script）；content script **只有「抽取对话」才需要**。**抽取前按需注入免刷新**：先 PING，不通则 `chrome.scripting.executeScript({target:{tabId}, files: chrome.runtime.getManifest().content_scripts[0].js})` 重新注入（@crxjs 哈希文件名从 dist manifest 动态取，别硬编码）——`activeTab`+`scripting` 权限足够，注入失败（chrome:// 等受限页）不抛、返回未就绪让上层提示刷新。**❌❌ 注入后别立即发消息——@crxjs loader 是异步的**：loader 内是 `(async()=>{ await import(getURL(realModule)) })()`，`executeScript` 一返回时真正模块还没 import 完、`onMessage` 监听器**尚未注册** → 立刻 EXTRACT 必撞 `Could not establish connection. Receiving end does not exist.`（用户实测：平台已识别但导出报此错）。**必须注入后轮询 PING 直到 PONG（≤2.5s，25×100ms）再抽取**。**教训**：①「能力可用性」分层——能从 URL/tab 元数据直接得到的（平台、标题）别绕 content script，只有真正要读页面 DOM 的才依赖注入；②`executeScript` resolve ≠ 注入脚本就绪，凡注入的是异步 loader（@crxjs/动态 import）都要轮询握手而非假定同步可用。
+
 * **TS 响应类型用精确字段收窄**：`ResponseMessage` 联合类型判别要用不会误命中的精确字段（如 `'downloadId' in response`），别用多个变体都可能有的字段。
 
 
@@ -150,7 +152,17 @@
 * **性能**：520 条消息（含 260 代码块高亮 + CJK + 表格）buildDocDefinition 37ms + pdfmake 渲染 560ms ≈ 0.6s。pdfkit 渲染是瓶颈但 sub-second，达标。
 
 
-## 五、 代码风格与提效指令 (Workflow)
+## 本项目实战避坑（高保真 Word / docx / M6）
+
+* **✅ docx 的 CJK 不需要内嵌/下载字体（与 PDF 路径相反）**：pdfmake 自己排版、不做字体内回退，所以 CJK 必须按需下载 Noto Sans SC 内嵌（M5）。但 **docx 只在 XML 里记字体名，真正字形由打开它的 Word 用本机字体回退渲染** → 中文「自动就有」，无需下载/内嵌。因此 docx 路径**不调 `degradeScripts`、用全量 `latexToUnicode(tex)`（不传 font）**——那套「按字体真实字形过滤上下标」是 pdfmake 缺字形方框专属的坑，docx 套用反而会把 Word 能渲染的漂亮 Unicode 也降级成 `^x`。**教训**：「字体字形降级」是渲染器是否自带字体回退决定的，pdfmake 要、docx/Word 不要，别跨格式照搬。已知边界：Mac/Linux 版 Word 的 East Asian 主题字体与 Windows 不同，未内嵌 → 字形可能略有差异（可接受；要像素一致须 docx 嵌字体，成本高，留后续）。
+
+* **块公式 PNG 必须在 offscreen 预光栅化后再喂纯函数 builder**：`buildDocx` 要保持纯函数（无 DOM/canvas，vitest 可测），但 docx `ImageRun` 需要在构建时**同步**拿到 PNG 字节，而 SVG→PNG 光栅化（`Image.onload`+canvas）是**异步**的。解法同 PDF 的 `renderMath` 套路但更进一步：offscreen 先 `collectBlockMath` 收集全部块公式 LaTeX、**异步逐个光栅化成 PNG 存进 `Map<latex,png>`**，再把「同步查表函数 `tex=>map.get(tex)`」作为 `renderMath` 注入 builder。**别**想在 builder 内 `await`——那会污染纯函数层、也吃不进 ImageRun。`math-png.ts` 动态 import 隔离 MathJax（与 `pdf/math` 同样懒加载，vitest/MD 路径不拉）。
+
+* **MathJax SVG 光栅化前要补回显式像素尺寸 + 黑色 currentColor**：`texToSvg` 为 pdfmake 把 SVG 的 `width/height/style` 都剥了、只留 viewBox（pdfmake 按 viewBox 缩放）。但 `Image`+canvas 光栅化需要 SVG 有**显式像素尺寸**否则渲染成默认 300×150 或 0。故 `math-png` 里按 viewBox 宽高比 + 显示 pt×(96/72)×SCALE 重新写回 `width/height`，并加 `style="color:#000"`（MathJax path 用 `currentColor` 填充，standalone 光栅化时若不指定可能不可见）。白底 fillRect 避免 Word 深色模式下黑字公式看不见。SCALE=3 超采样防发虚。
+
+* **docx ImageRun v9 必须带 `type:'png'`**：`new ImageRun({ type:'png', data: Uint8Array, transformation:{width,height} })`——v9 的 `IImageOptions` 把 `type` 设为必填判别字段，漏了 TS 直接报错。`transformation` 宽高是**显示像素**（docx 按 96dpi 换 EMU），传超采样后的尺寸会让图变大，所以存「显示 px」而非「SCALE 后 px」。
+
+* **有序列表「编号实例随用随建」才能每个列表从 1 重数**：docx 的编号靠 `Document.numbering.config[]` 里的 `reference` + 段落 `numbering:{reference,level}`。**多个有序列表若共用一个 reference 会连续计数**（第二个列表从上一个的末位 +1 继续）。解法：walker 每遇到一个有序 `ListBlock` 就 `ol-${counter++}` 生成**独立 reference**（各含一个 level0 DECIMAL 配置），该列表所有项用它 → 天然每列表重 1。嵌套有序子列表也各自新 reference + 段落左缩进体现层级（不用 docx 多级编号，省去跨 reference 的 level 协调）。无序列表用内置 `bullet:{level}`（原生支持层级缩进，无需 numbering）。
 
 * **错误处理**：所有的 `chrome.runtime.sendMessage` 或存储操作，必须包裹 `try-catch`，并且在 catch 中检查 `chrome.runtime.lastError`，防止插件崩溃。
 * **安全审计红线**：**严禁生成任何带有 `eval()` 或 `new Function()` 的动态执行代码**。MV3 的 CSP（内容安全策略）极为严格，商店会自动扫描此类安全漏洞并直接拒绝上架。
@@ -181,7 +193,7 @@
 
 ## 六、 开发阶段路线图 (Milestone Roadmap)
 
-> **当前状态（2026-05-29）**：✅ **M3 三平台统一适配完成（V0.4）**。新增 Claude（`[data-testid=user-message]` / `.font-claude-message`）+ Gemini（`user-query` / `model-response` + `.markdown`）适配器，复用共享 `extractByTurns` + `dom-to-blocks` walker（walker 加了跳过 button/svg/aria-hidden 等非内容元素的抗噪）。**导出层（serializers/SW）零改动**——解耦红线验证通过。Popup 放开三平台。`npm run build` 通过。**三平台均已用真实页面 HTML 经 jsdom 验证**：Claude（修选择器 `.font-claude-message`→`.font-claude-response`）、Gemini（修 sr-only「You said」、标题去「Google Gemini」后缀）、ChatGPT。✅ **M5 矢量 PDF 本地导出完成（V0.6，🏆 杀手功能）**：Offscreen Document（`chrome.offscreen`）渲染 pdfmake 矢量 PDF（文字可选可搜）→ Blob URL → SW `chrome.downloads`。覆盖文字/标题/列表/表格/引用 + **代码语法高亮**（highlight.js→着色 run）+ **按需 CJK 字体**（检测中文才下载 Noto Sans SC、CacheStorage 缓存、之后离线）+ **块级公式 MathJax→SVG 矢量** + 分页/页脚。**修复 pdfkit ToUnicode 计数 bug**（CJK PDF 可复制可搜索，见 §四）。520 条消息压测 ~0.6s / 0.7MB。`npm run build` + `npm test`（41 项）通过。⚠️ offscreen 渲染（公式视觉、超大文件下载）需真实页面冒烟。**下一步：M6（高保真 Word .docx 导出）**。
+> **当前状态（2026-05-29）**：✅ **M3 三平台统一适配完成（V0.4）**。新增 Claude（`[data-testid=user-message]` / `.font-claude-message`）+ Gemini（`user-query` / `model-response` + `.markdown`）适配器，复用共享 `extractByTurns` + `dom-to-blocks` walker（walker 加了跳过 button/svg/aria-hidden 等非内容元素的抗噪）。**导出层（serializers/SW）零改动**——解耦红线验证通过。Popup 放开三平台。`npm run build` 通过。**三平台均已用真实页面 HTML 经 jsdom 验证**：Claude（修选择器 `.font-claude-message`→`.font-claude-response`）、Gemini（修 sr-only「You said」、标题去「Google Gemini」后缀）、ChatGPT。✅ **M5 矢量 PDF 本地导出完成（V0.6，🏆 杀手功能）**：Offscreen Document（`chrome.offscreen`）渲染 pdfmake 矢量 PDF（文字可选可搜）→ Blob URL → SW `chrome.downloads`。覆盖文字/标题/列表/表格/引用 + **代码语法高亮**（highlight.js→着色 run）+ **按需 CJK 字体**（检测中文才下载 Noto Sans SC、CacheStorage 缓存、之后离线）+ **块级公式 MathJax→SVG 矢量** + 分页/页脚。**修复 pdfkit ToUnicode 计数 bug**（CJK PDF 可复制可搜索，见 §四）。520 条消息压测 ~0.6s / 0.7MB。`npm run build` + `npm test` 通过。⚠️ offscreen 渲染（公式视觉、超大文件下载）需真实页面冒烟。✅ **M6 高保真 Word (.docx) 导出完成（V0.7）**：`docx`(9.x) 在 offscreen `Packer.toBlob`→Blob URL→SW `chrome.downloads`。纯函数 `buildDocx`（`shared/docx/doc-builder.ts`，镜像 `doc-definition.ts`，可 vitest 测）覆盖文字/标题/列表(有序编号实例随用随建+无序 bullet+嵌套)/表格/引用/**代码着色**（复用 highlight.js→着色 `TextRun`+等宽+灰底）/行内公式(Unicode)/**块级公式 MathJax→SVG→PNG 内嵌**（offscreen `math-png.ts` 预光栅化，纯函数同步查表注入）。**CJK 不下载/不内嵌字体**——docx 只记字体名、由 Word 本机回退（与 PDF 的内嵌路径相反，故不做 `degradeScripts`）。`npm run build` + `npm test`（73 项）通过。⚠️ offscreen 实际 .docx 渲染（公式 PNG 视觉、Word 打开保真）需真实页面冒烟。**下一步：M7（选择性导出 Checkbox+Shift）**。
 >
 > **离线承诺微调（已对齐）**：核心导出 + 拉丁文 100% 离线、对话数据零上传；**CJK/阿语字体首次按需下载并永久缓存**（仅下载公共字体文件、不含用户数据），而非全部打包。
 >
@@ -247,9 +259,11 @@
 * *实现*：`offscreen/`（renderPdf：CJK 检测→ensureCjkFont→buildDocDefinition→pdfmake getBlob→blob URL）、`shared/pdf/{doc-definition,math}.ts`、`shared/{inline,highlight,cjk}.ts`；`background` ensureOffscreen + doExportPdf；pdfmake 0.2.23 锁定 + vite alias + patch-package 修 ToUnicode。详见 §四 与 memory `m5-vector-pdf.md`。
 * *已知边界*：inline `$..$` 公式在 PDF 仍是文本（pdfmake 不支持行内 SVG）；代码暂无等宽字体（默认字体着色）；offscreen 实际渲染/超大文件下载待真实冒烟。
 
-**M6 — 高保真 Word (.docx) 导出（V0.7）**
-* docx.js；代码块复用 M5 的 highlight.js token → 着色 Run 序列；公式 KaTeX→SVG→PNG 嵌入；表格/列表/标题。一举支撑 Word 与后续 Google Docs 两个场景。
+**M6 — 高保真 Word (.docx) 导出（V0.7）✅ 完成（待 offscreen 视觉冒烟）**
+* `docx`(9.x)；代码块复用 M5 的 highlight.js token → 着色 `TextRun` 序列（等宽 Consolas + 灰底）；块级公式 MathJax→SVG→PNG 内嵌（行内公式转 Unicode，按拍板决策不做行内图片）；表格/列表(有序编号实例随用随建+无序 bullet+嵌套)/标题/引用。一举支撑 Word 与后续 Google Docs 两个场景。
 * *判据*：三平台导出 .docx，Word 打开格式保真，代码着色、公式图、表格正确。
+* *实现*：纯函数 `shared/docx/doc-builder.ts`（镜像 `doc-definition.ts`，无 DOM/canvas，可 vitest 测）+ offscreen-only `shared/docx/math-png.ts`（SVG→canvas 光栅化，动态 import 隔离 MathJax）；offscreen `renderDocx`（收集块公式→预光栅化 Map→`buildDocx` 同步查表→`Packer.toBlob`→blob URL）；`background.doExportDocx` + `OffscreenRequest` 加 `RENDER_DOCX`；Popup 加 Word 档。详见 §四 与 memory `m6-docx.md`。
+* *已知边界*：CJK 靠 Word 本机字体回退（未内嵌字体，Mac/Linux 端 East Asian 主题字体可能不同）；图片块暂以链接占位（真实内嵌待后续切片）；公式行内仍是文本；offscreen 实际 .docx 渲染待真实冒烟。
 
 **M7 — 选择性导出（Checkbox 多选 + Shift 范围）（V0.8）**
 * Content Script 注入 Shadow DOM Checkbox；Shift+点击范围选择；MutationObserver 处理动态加载消息重注入；导出管线按选择过滤 ConversationModel。

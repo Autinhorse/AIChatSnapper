@@ -32,7 +32,7 @@ async function ensureFreshOffscreen(): Promise<void> {
   await chrome.offscreen.createDocument({
     url: OFFSCREEN_URL,
     reasons: [chrome.offscreen.Reason.BLOBS],
-    justification: '在本地生成可下载的 PDF（字体/排版渲染），不上传任何对话内容',
+    justification: '在本地生成可下载的 PDF / Word（字体/排版/公式渲染），不上传任何对话内容',
   })
 }
 
@@ -51,12 +51,29 @@ async function doExportPdf(conv: Conversation): Promise<BackgroundResponse> {
   return { type: 'EXPORTED', filename, downloadId }
 }
 
+async function doExportDocx(conv: Conversation): Promise<BackgroundResponse> {
+  await ensureFreshOffscreen()
+  const res = (await chrome.runtime.sendMessage({
+    type: 'RENDER_DOCX',
+    conversation: conv,
+    options: { version: chrome.runtime.getManifest().version },
+  })) as OffscreenResponse
+  if (res.type !== 'DOCX_RENDERED') {
+    return { type: 'ERROR', message: res.type === 'ERROR' ? res.message : 'Word 渲染失败' }
+  }
+  const filename = `AIChatSnapper/${sanitizeBase(conv.title)}.docx`
+  const downloadId = await chrome.downloads.download({ url: res.url, filename, saveAs: false })
+  return { type: 'EXPORTED', filename, downloadId }
+}
+
 async function handle(msg: BackgroundRequest): Promise<BackgroundResponse> {
   switch (msg.type) {
     case 'GET_VERSION':
       return { type: 'VERSION', version: chrome.runtime.getManifest().version }
     case 'EXPORT':
-      return msg.format === 'pdf' ? doExportPdf(msg.conversation) : doExportText(msg.conversation, msg.format)
+      if (msg.format === 'pdf') return doExportPdf(msg.conversation)
+      if (msg.format === 'docx') return doExportDocx(msg.conversation)
+      return doExportText(msg.conversation, msg.format)
     default:
       return { type: 'ERROR', message: `unknown background message: ${String((msg as { type?: unknown }).type)}` }
   }

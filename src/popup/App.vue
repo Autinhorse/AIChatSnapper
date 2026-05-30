@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { sendToBackground, sendToTab } from '@/shared/messages'
+import { sendToBackground, sendToTab, detectPlatform } from '@/shared/messages'
 import type { DetectedPlatform } from '@/shared/messages'
 import type { ExportFormat } from '@/shared/serializers'
 
@@ -20,10 +20,11 @@ const PLATFORM_LABEL: Record<DetectedPlatform, string> = {
   unknown: '未识别平台',
 }
 
-// M2：JSON / Markdown / TXT。M8 接入「记住上次格式」与设置页。
+// PDF(M5) / Word(M6) / Markdown / TXT / JSON。M8 接入「记住上次格式」与设置页。
 const FORMATS: { value: ExportFormat; label: string }[] = [
   { value: 'pdf', label: 'PDF' },
-  { value: 'markdown', label: 'Markdown' },
+  { value: 'docx', label: 'Word' },
+  { value: 'markdown', label: 'MD' },
   { value: 'txt', label: 'TXT' },
   { value: 'json', label: 'JSON' },
 ]
@@ -33,9 +34,34 @@ const format = ref<ExportFormat>('pdf')
 const SUPPORTED: DetectedPlatform[] = ['chatgpt', 'claude', 'gemini']
 const canExport = computed(() => SUPPORTED.includes(platform.value as DetectedPlatform))
 
-async function activeTabId(): Promise<number | undefined> {
+async function activeTab(): Promise<chrome.tabs.Tab | undefined> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
-  return tab?.id
+  return tab
+}
+
+/**
+ * 确保目标标签页的 content script 在线（返回是否就绪）。
+ * 扩展更新后旧页面里的 content script 会失联（context invalidated，消息不通）→ 按需注入，免手动刷新。
+ * ⚠️ @crxjs 注入的是 loader，内部 `await import()` 异步加载真正模块，`executeScript` 返回时
+ *    `onMessage` 监听器**尚未注册** → 必须轮询 PING 等就绪，否则立即抽取会撞「Receiving end does not exist」。
+ */
+async function ensureContentScript(tabId: number): Promise<boolean> {
+  if ((await sendToTab(tabId, { type: 'PING' })).type === 'PONG') return true
+  const files = chrome.runtime.getManifest().content_scripts?.[0]?.js ?? []
+  if (!files.length) return false
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, files })
+  } catch (e) {
+    // 注入失败（chrome:// 等受限页，或无 host 权限）→ 不就绪，让上层提示刷新。
+    console.warn('[AIChatSnapper] 自动注入 content script 失败：', e)
+    return false
+  }
+  // 轮询等待 loader 的 dynamic import 完成、监听器注册（约 ≤2.5s）。
+  for (let i = 0; i < 25; i++) {
+    await new Promise((r) => setTimeout(r, 100))
+    if ((await sendToTab(tabId, { type: 'PING' })).type === 'PONG') return true
+  }
+  return false
 }
 
 async function probe(): Promise<void> {
@@ -45,21 +71,17 @@ async function probe(): Promise<void> {
   const v = await sendToBackground({ type: 'GET_VERSION' })
   swVersion.value = v.type === 'VERSION' ? v.version : '—'
 
-  const tabId = await activeTabId()
-  if (tabId === undefined) {
+  const tab = await activeTab()
+  if (!tab?.id) {
     platform.value = 'unknown'
     status.value = '无活动标签页'
     return
   }
-  const res = await sendToTab(tabId, { type: 'PING' })
-  if (res.type === 'PONG') {
-    platform.value = res.platform
-    pageTitle.value = res.title
-    if (res.platform === 'unknown') status.value = '当前不是受支持的 AI 平台页面'
-  } else {
-    platform.value = 'unknown'
-    status.value = '当前页面未注入（非 AI 平台，或扩展更新后需刷新页面）'
-  }
+  // 平台判定纯靠 URL——不依赖 content script，扩展更新后无需刷新即可正确识别。
+  // 是否已注入（能否抽取）留到导出时按需处理（ensureContentScript）。
+  platform.value = detectPlatform(tab.url ?? '')
+  pageTitle.value = tab.title ?? ''
+  if (platform.value === 'unknown') status.value = '当前不是受支持的 AI 平台页面'
 }
 
 async function exportAll(): Promise<void> {
@@ -69,9 +91,14 @@ async function exportAll(): Promise<void> {
   error.value = false
   canDiagnose.value = false
   try {
-    const tabId = await activeTabId()
-    if (tabId === undefined) throw new Error('无活动标签页')
+    const tab = await activeTab()
+    if (!tab?.id) throw new Error('无活动标签页')
+    const tabId = tab.id
 
+    // 扩展更新后页面里的 content script 可能已失联 → 先确保注入并就绪，免手动刷新。
+    if (!(await ensureContentScript(tabId))) {
+      throw new Error('页面脚本未就绪（可能是受限页面或刚更新扩展），请刷新页面后重试')
+    }
     const extracted = await sendToTab(tabId, { type: 'EXTRACT_CONVERSATION' })
     if (extracted.type !== 'CONVERSATION') {
       canDiagnose.value = true
@@ -98,8 +125,14 @@ async function exportAll(): Promise<void> {
 
 // 收集匿名诊断信息（无对话正文）→ 复制到剪贴板，失败则下载文件。供用户手动反馈。
 async function copyDiagnostics(): Promise<void> {
-  const tabId = await activeTabId()
-  if (tabId === undefined) return
+  const tab = await activeTab()
+  if (!tab?.id) return
+  const tabId = tab.id
+  if (!(await ensureContentScript(tabId))) {
+    error.value = true
+    status.value = '页面脚本未就绪，请刷新页面后重试'
+    return
+  }
   const res = await sendToTab(tabId, { type: 'COLLECT_DIAGNOSTICS' })
   if (res.type !== 'DIAGNOSTICS') {
     error.value = true
@@ -157,7 +190,7 @@ onMounted(probe)
       复制诊断信息帮助改进（已匿名）
     </button>
 
-    <div class="mt-3 grid grid-cols-4 gap-1">
+    <div class="mt-3 grid grid-cols-5 gap-1">
       <button
         v-for="f in FORMATS"
         :key="f.value"

@@ -2,9 +2,12 @@
 // 仅响应 RENDER_PDF，其余消息一律忽略（避免与 SW/content 的应答冲突）。
 import pdfMake from 'pdfmake/build/pdfmake.js'
 import vfs from 'pdfmake/build/vfs_fonts.js'
+import { Packer } from 'docx'
 import { buildDocDefinition } from '@/shared/pdf/doc-definition'
 import type { MathRenderer } from '@/shared/pdf/doc-definition'
+import { buildDocx, type MathPng } from '@/shared/docx/doc-builder'
 import { conversationHasCJK } from '@/shared/cjk'
+import type { ContentBlock, Conversation } from '@/shared/conversation'
 import type { OffscreenRequest, OffscreenResponse } from '@/shared/messages'
 
 // 0.2.23 的 vfs_fonts 为扁平 { 'Roboto-Regular.ttf': base64, … }（类型声明可能是旧形状）。
@@ -79,7 +82,7 @@ async function getMathRenderer(): Promise<MathRenderer | undefined> {
   return mathRenderer ?? undefined
 }
 
-async function renderPdf(msg: OffscreenRequest): Promise<OffscreenResponse> {
+async function renderPdf(msg: Extract<OffscreenRequest, { type: 'RENDER_PDF' }>): Promise<OffscreenResponse> {
   console.log(`[AIChatSnapper] 渲染 PDF：${msg.conversation.messages.length} 条消息`)
   // 含 CJK → 用 Noto Sans SC（含 Latin，整篇统一），否则默认 Roboto。
   const cjk = conversationHasCJK(msg.conversation)
@@ -102,16 +105,68 @@ async function renderPdf(msg: OffscreenRequest): Promise<OffscreenResponse> {
   return { type: 'PDF_RENDERED', url: URL.createObjectURL(blob) }
 }
 
+// ── Word (.docx) 渲染 ────────────────────────────────────────────
+/** 递归收集所有块级公式 LaTeX（含 quote/thinking 内的），供 offscreen 预光栅化为 PNG。 */
+function collectBlockMath(conv: Conversation): string[] {
+  const out: string[] = []
+  const walk = (blocks: ContentBlock[]): void => {
+    for (const b of blocks) {
+      if (b.type === 'math') out.push(b.latex)
+      else if (b.type === 'quote' || b.type === 'thinking') walk(b.blocks)
+    }
+  }
+  conv.messages.forEach((m) => walk(m.content))
+  return out
+}
+
+// math-png 隔离加载（动态 import，内部拉 MathJax）；失败则块公式降级为文本。
+let texToPng: ((latex: string) => Promise<MathPng | null>) | null | undefined = null
+async function getTexToPng(): Promise<((latex: string) => Promise<MathPng | null>) | undefined> {
+  if (texToPng !== null) return texToPng ?? undefined
+  try {
+    const mod = await import('@/shared/docx/math-png')
+    texToPng = mod.texToPng
+  } catch (e) {
+    console.error('[AIChatSnapper] math-png 加载失败，块公式降级为文本：', e)
+    texToPng = undefined
+  }
+  return texToPng ?? undefined
+}
+
+async function renderDocx(msg: Extract<OffscreenRequest, { type: 'RENDER_DOCX' }>): Promise<OffscreenResponse> {
+  console.log(`[AIChatSnapper] 渲染 Word：${msg.conversation.messages.length} 条消息`)
+  // 预光栅化所有块公式（按 LaTeX 去重）→ Map，供纯函数 buildDocx 同步查表。
+  const mathMap = new Map<string, MathPng>()
+  const latexes = Array.from(new Set(collectBlockMath(msg.conversation)))
+  if (latexes.length) {
+    const render = await getTexToPng()
+    if (render) {
+      for (const tex of latexes) {
+        const png = await render(tex)
+        if (png) mathMap.set(tex, png)
+      }
+    }
+  }
+  const doc = buildDocx(msg.conversation, {
+    version: msg.options?.version,
+    renderMath: (tex) => mathMap.get(tex) ?? null,
+  })
+  const blob = await Packer.toBlob(doc)
+  console.log(`[AIChatSnapper] Word 完成：${(blob.size / 1024).toFixed(0)} KB`)
+  return { type: 'DOCX_RENDERED', url: URL.createObjectURL(blob) }
+}
+
 chrome.runtime.onMessage.addListener((raw, _sender, sendResponse) => {
   const msg = raw as OffscreenRequest
-  if (msg?.type !== 'RENDER_PDF') return false // 不是给 offscreen 的，放行给其它监听者
-  renderPdf(msg)
+  const render = msg?.type === 'RENDER_PDF' ? renderPdf(msg) : msg?.type === 'RENDER_DOCX' ? renderDocx(msg) : null
+  if (!render) return false // 不是给 offscreen 的，放行给其它监听者
+  render
     .then(sendResponse)
     .catch((e) => {
-      console.error('[AIChatSnapper] PDF 渲染失败：', e)
+      console.error('[AIChatSnapper] 渲染失败：', e)
       sendResponse({ type: 'ERROR', message: e instanceof Error ? e.message : String(e) })
     })
   return true
 })
 
-console.log('[AIChatSnapper] offscreen PDF renderer ready')
+console.log('[AIChatSnapper] offscreen PDF/Word renderer ready')
