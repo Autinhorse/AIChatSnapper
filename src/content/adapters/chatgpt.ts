@@ -13,6 +13,8 @@ import type { DOMAdapter } from './types'
 
 const MESSAGE_SELECTOR = '[data-message-author-role]'
 
+const roleOf = (el: HTMLElement): Role => toRole(el.getAttribute('data-message-author-role'))
+
 function toRole(attr: string | null): Role {
   switch (attr) {
     case 'user':
@@ -44,16 +46,14 @@ function contentOf(node: HTMLElement): ContentBlock[] {
 
 export const chatgptAdapter: DOMAdapter = {
   platform: 'chatgpt',
+  messageSelector: MESSAGE_SELECTOR,
+  roleOf,
 
   canExtract(): boolean {
     return document.querySelector(MESSAGE_SELECTOR) !== null
   },
 
-  extract() {
-    return extractConversation('chatgpt', {
-      selector: MESSAGE_SELECTOR,
-      roleOf: (el) => toRole(el.getAttribute('data-message-author-role')),
-      contentOf,
-    })
+  extract(opts) {
+    return extractConversation('chatgpt', { selector: MESSAGE_SELECTOR, roleOf, contentOf }, opts)
   },
 }

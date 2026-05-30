@@ -4,6 +4,7 @@ import { detectPlatform } from '@/shared/messages'
 import type { ContentRequest, ContentResponse } from '@/shared/messages'
 import { getAdapter } from './adapters'
 import { collectDiagnostics } from './diagnostics'
+import { initSelectionUI, setSelectionMode } from './selection'
 
 async function handle(msg: ContentRequest): Promise<ContentResponse> {
   switch (msg.type) {
@@ -25,6 +26,8 @@ async function handle(msg: ContentRequest): Promise<ContentResponse> {
       const platform = detectPlatform(location.href)
       return { type: 'DIAGNOSTICS', platform, snippet: collectDiagnostics(platform) }
     }
+    case 'SET_SELECTION_MODE':
+      return { type: 'SELECTION_MODE', active: setSelectionMode(msg.on) }
     default:
       return { type: 'ERROR', message: `unknown content message: ${String((msg as { type?: unknown }).type)}` }
   }
@@ -38,3 +41,11 @@ chrome.runtime.onMessage.addListener((raw, _sender, sendResponse) => {
 })
 
 console.log('[AIChatSnapper] content script ready ·', detectPlatform(location.href))
+
+// 选择性导出（M7）：在受支持平台挂浮动工具条（幂等；非对话页等对话出现再挂）。
+try {
+  const adapter = getAdapter(detectPlatform(location.href))
+  if (adapter) initSelectionUI(adapter)
+} catch (e) {
+  console.error('[AIChatSnapper] 选择性导出 UI 初始化失败：', e)
+}

@@ -15,6 +15,7 @@ export type ContentRequest =
   | { type: 'DETECT_PLATFORM' }
   | { type: 'EXTRACT_CONVERSATION' }
   | { type: 'COLLECT_DIAGNOSTICS' }
+  | { type: 'SET_SELECTION_MODE'; on: boolean }
 
 // ── 请求：Popup / Content → Service Worker ────────────────────
 export type BackgroundRequest =
@@ -38,6 +39,11 @@ export interface DiagnosticsResponse {
   /** 已匿名的 DOM 结构片段（无对话正文）。 */
   snippet: string
 }
+export interface SelectionModeResponse {
+  type: 'SELECTION_MODE'
+  /** 选择模式是否已激活（浮动面板 + checkbox 是否显示）。 */
+  active: boolean
+}
 export interface VersionResponse {
   type: 'VERSION'
   version: string
@@ -52,7 +58,12 @@ export interface ErrorResponse {
   message: string
 }
 
-export type ContentResponse = PongResponse | ConversationResponse | DiagnosticsResponse | ErrorResponse
+export type ContentResponse =
+  | PongResponse
+  | ConversationResponse
+  | DiagnosticsResponse
+  | SelectionModeResponse
+  | ErrorResponse
 export type BackgroundResponse = VersionResponse | ExportedResponse | ErrorResponse
 
 // ── Service Worker → Offscreen Document（PDF/Word 在 offscreen 渲染：有 DOM + Blob URL）──

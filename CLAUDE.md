@@ -164,6 +164,21 @@
 
 * **有序列表「编号实例随用随建」才能每个列表从 1 重数**：docx 的编号靠 `Document.numbering.config[]` 里的 `reference` + 段落 `numbering:{reference,level}`。**多个有序列表若共用一个 reference 会连续计数**（第二个列表从上一个的末位 +1 继续）。解法：walker 每遇到一个有序 `ListBlock` 就 `ol-${counter++}` 生成**独立 reference**（各含一个 level0 DECIMAL 配置），该列表所有项用它 → 天然每列表重 1。嵌套有序子列表也各自新 reference + 段落左缩进体现层级（不用 docx 多级编号，省去跨 reference 的 level 协调）。无序列表用内置 `bullet:{level}`（原生支持层级缩进，无需 numbering）。
 
+
+## 本项目实战避坑（选择性导出 / 页内 UI / M7）
+
+* **选中态对齐靠 `messageKey`，别另造一套 ID**：选择性导出要把「页面 checkbox 的选中态」对应到「抽取出的 ConversationModel 消息」。抽取引擎 `extractConversation` 本就用 `messageKey(el, role)` 做去重 key（Map 键），所以**让选择 UI 对同一消息元素调同一个 `messageKey`**即可天然对齐——过滤只是在采集后 `entries.filter(([key]) => keep(key))`。为此 Adapter 暴露 `messageSelector`+`roleOf`（UI 枚举同一批元素、算同一 key），`messageKey` 从 shared.ts 导出。**教训**：跨「页面 DOM」与「数据模型」对齐时，复用已有的稳定标识，别再发明第二套 ID 体系（否则两边漂移）。
+
+* **❌ 选中模型用单个「selected 集」会漏掉虚拟滚动未挂载的消息**：默认全选若实现成「selected 集装所有已挂载 key、过滤 keep=selected.has(key)」，则 ChatGPT 等**离屏未挂载**的消息从没进过 selected → 导出时被误删（用户期望默认全选含全部）。解法：**两态模型**——`allExcept`(维护 `deselected` 集，选中 = key∉deselected，默认态，未挂载消息天然算选中) / `only`(维护 `selected` 集，选中 = key∈selected，「全不选」后切此态)。`extract({keep})` 逐屏滚动采全后再按当前态过滤，离屏消息同样受控。「已选 N/M」的 M 只能算当前已挂载（导出仍采全），UI 上诚实标注。
+
+* **页内 checkbox 绝对定位需给消息元素临时设 `position:relative`**：checkbox host 用 `position:absolute` 贴在消息左上角，但若消息元素 `position:static`，absolute 会相对更外层定位上下文跑偏。对策：注入时若 `getComputedStyle(el).position==='static'` 则 `el.style.position='relative'` 并**记原值，退出选择模式时还原**（`restorePos` Map）。这是对宿主 DOM 的最小侵入（relative 极少破坏布局），比包裹 wrapper 稳。所有 UI（工具条 + 每个 checkbox）各自挂 **独立 Shadow DOM** 隔离宿主站 CSS。
+
+* **动态消息重注入要 debounce + 幂等 + 忽略自己**：MutationObserver 监听 `document.body` subtree 重注入 checkbox，但**插入 host 本身会再触发 mutation** → 必须 debounce（200ms）且注入幂等（`hosts.has(el)` 跳过、已有 host 不重建），否则自激抖动。退出时断开 observer + 清 timer + 移除所有 host + 还原 position。
+
+* **导出从 content script 触发：直接复用 SW `EXPORT`**：浮动面板「导出选中」走 `chrome.runtime.sendMessage({type:'EXPORT', conversation, format})`——`BackgroundRequest.EXPORT` 已存在，文本走 data URL、pdf/docx 走 offscreen 全部复用。`sendMessage` 照 §五 包 try-catch 收敛 lastError。两个导出入口职责清晰（Popup=全部、页面面板=选中）。
+
+* **❌ 选择性导出的入口别做成「content script 常驻浮动 launcher」**：初版把「选择导出」按钮做成 content script 加载时常驻页面右下角的浮动 launcher。问题（用户实测）：**扩展更新后旧页面 content script 已失联**，必须等用户从 Popup 触发一次操作（如「一键导出」走 `ensureContentScript` 注入）后，新 content script 才加载、launcher 才出现 → 表现为「先导出全部，右下角才冒出选择按钮」，逻辑很怪。**根因**：常驻页内入口的出现时机被 content script 注入时机耦合。**正解**：**入口放 Popup**（`选择导出` 按钮）——Popup 点击时 `ensureContentScript` 保证注入就绪，再 `SET_SELECTION_MODE{on:true}` 让 content script **按需**弹出浮动面板 + checkbox，`window.close()` 关弹窗让用户勾选；退出即移除面板（不常驻）。**教训**：页内 UI 的「出现」若依赖 content script 已注入，就不该作为功能入口；入口放 Popup（有 `activeTab`+`scripting` 可主动注入），页内 UI 只作为被 Popup 唤起的面板。
+
 * **错误处理**：所有的 `chrome.runtime.sendMessage` 或存储操作，必须包裹 `try-catch`，并且在 catch 中检查 `chrome.runtime.lastError`，防止插件崩溃。
 * **安全审计红线**：**严禁生成任何带有 `eval()` 或 `new Function()` 的动态执行代码**。MV3 的 CSP（内容安全策略）极为严格，商店会自动扫描此类安全漏洞并直接拒绝上架。
 * **AI 响应缩减指令**：
@@ -193,7 +208,7 @@
 
 ## 六、 开发阶段路线图 (Milestone Roadmap)
 
-> **当前状态（2026-05-29）**：✅ **M3 三平台统一适配完成（V0.4）**。新增 Claude（`[data-testid=user-message]` / `.font-claude-message`）+ Gemini（`user-query` / `model-response` + `.markdown`）适配器，复用共享 `extractByTurns` + `dom-to-blocks` walker（walker 加了跳过 button/svg/aria-hidden 等非内容元素的抗噪）。**导出层（serializers/SW）零改动**——解耦红线验证通过。Popup 放开三平台。`npm run build` 通过。**三平台均已用真实页面 HTML 经 jsdom 验证**：Claude（修选择器 `.font-claude-message`→`.font-claude-response`）、Gemini（修 sr-only「You said」、标题去「Google Gemini」后缀）、ChatGPT。✅ **M5 矢量 PDF 本地导出完成（V0.6，🏆 杀手功能）**：Offscreen Document（`chrome.offscreen`）渲染 pdfmake 矢量 PDF（文字可选可搜）→ Blob URL → SW `chrome.downloads`。覆盖文字/标题/列表/表格/引用 + **代码语法高亮**（highlight.js→着色 run）+ **按需 CJK 字体**（检测中文才下载 Noto Sans SC、CacheStorage 缓存、之后离线）+ **块级公式 MathJax→SVG 矢量** + 分页/页脚。**修复 pdfkit ToUnicode 计数 bug**（CJK PDF 可复制可搜索，见 §四）。520 条消息压测 ~0.6s / 0.7MB。`npm run build` + `npm test` 通过。⚠️ offscreen 渲染（公式视觉、超大文件下载）需真实页面冒烟。✅ **M6 高保真 Word (.docx) 导出完成（V0.7）**：`docx`(9.x) 在 offscreen `Packer.toBlob`→Blob URL→SW `chrome.downloads`。纯函数 `buildDocx`（`shared/docx/doc-builder.ts`，镜像 `doc-definition.ts`，可 vitest 测）覆盖文字/标题/列表(有序编号实例随用随建+无序 bullet+嵌套)/表格/引用/**代码着色**（复用 highlight.js→着色 `TextRun`+等宽+灰底）/行内公式(Unicode)/**块级公式 MathJax→SVG→PNG 内嵌**（offscreen `math-png.ts` 预光栅化，纯函数同步查表注入）。**CJK 不下载/不内嵌字体**——docx 只记字体名、由 Word 本机回退（与 PDF 的内嵌路径相反，故不做 `degradeScripts`）。`npm run build` + `npm test`（73 项）通过。⚠️ offscreen 实际 .docx 渲染（公式 PNG 视觉、Word 打开保真）需真实页面冒烟。**下一步：M7（选择性导出 Checkbox+Shift）**。
+> **当前状态（2026-05-29）**：✅ **M3 三平台统一适配完成（V0.4）**。新增 Claude（`[data-testid=user-message]` / `.font-claude-message`）+ Gemini（`user-query` / `model-response` + `.markdown`）适配器，复用共享 `extractByTurns` + `dom-to-blocks` walker（walker 加了跳过 button/svg/aria-hidden 等非内容元素的抗噪）。**导出层（serializers/SW）零改动**——解耦红线验证通过。Popup 放开三平台。`npm run build` 通过。**三平台均已用真实页面 HTML 经 jsdom 验证**：Claude（修选择器 `.font-claude-message`→`.font-claude-response`）、Gemini（修 sr-only「You said」、标题去「Google Gemini」后缀）、ChatGPT。✅ **M5 矢量 PDF 本地导出完成（V0.6，🏆 杀手功能）**：Offscreen Document（`chrome.offscreen`）渲染 pdfmake 矢量 PDF（文字可选可搜）→ Blob URL → SW `chrome.downloads`。覆盖文字/标题/列表/表格/引用 + **代码语法高亮**（highlight.js→着色 run）+ **按需 CJK 字体**（检测中文才下载 Noto Sans SC、CacheStorage 缓存、之后离线）+ **块级公式 MathJax→SVG 矢量** + 分页/页脚。**修复 pdfkit ToUnicode 计数 bug**（CJK PDF 可复制可搜索，见 §四）。520 条消息压测 ~0.6s / 0.7MB。`npm run build` + `npm test` 通过。⚠️ offscreen 渲染（公式视觉、超大文件下载）需真实页面冒烟。✅ **M6 高保真 Word (.docx) 导出完成（V0.7）**：`docx`(9.x) 在 offscreen `Packer.toBlob`→Blob URL→SW `chrome.downloads`。纯函数 `buildDocx`（`shared/docx/doc-builder.ts`，镜像 `doc-definition.ts`，可 vitest 测）覆盖文字/标题/列表(有序编号实例随用随建+无序 bullet+嵌套)/表格/引用/**代码着色**（复用 highlight.js→着色 `TextRun`+等宽+灰底）/行内公式(Unicode)/**块级公式 MathJax→SVG→PNG 内嵌**（offscreen `math-png.ts` 预光栅化，纯函数同步查表注入）。**CJK 不下载/不内嵌字体**——docx 只记字体名、由 Word 本机回退（与 PDF 的内嵌路径相反，故不做 `degradeScripts`）。`npm run build` + `npm test` 通过。⚠️ offscreen 实际 .docx 渲染（公式 PNG 视觉、Word 打开保真）需真实页面冒烟。✅ **M7 选择性导出完成（V0.8）**：**Popup「选择导出」为入口**（点击 → ensureContentScript 注入就绪 → 通知 content script 弹出页面右下角浮动面板 → 关闭弹窗让用户勾选），不再常驻浮动 launcher。浮动面板（Shadow DOM）含全选/全不选 + 格式 chips + 导出选中 + 退出；每条消息 Shadow DOM checkbox + Shift 范围选 + MutationObserver 重注入（`content/selection.ts`）。选中态按 `messageKey` 存内存（两态模型 allExcept/only 兼顾「默认全选含虚拟滚动未挂载消息」与「全不选」），`adapter.extract({keep})` 逐屏采集后按 key 过滤；导出走 content→SW `EXPORT` 复用现有管线。Adapter 暴露 `messageSelector`+`roleOf` 供 UI 枚举同一批消息对齐 key。`npm run build` + `npm test`（79 项）通过。⚠️ 页内面板/checkbox 定位、Shift 选、动态重注入需真实页面冒烟。**下一步：M8（自定义文件名 + 设置页 + Popup 完善）**。
 >
 > **离线承诺微调（已对齐）**：核心导出 + 拉丁文 100% 离线、对话数据零上传；**CJK/阿语字体首次按需下载并永久缓存**（仅下载公共字体文件、不含用户数据），而非全部打包。
 >
@@ -265,9 +280,11 @@
 * *实现*：纯函数 `shared/docx/doc-builder.ts`（镜像 `doc-definition.ts`，无 DOM/canvas，可 vitest 测）+ offscreen-only `shared/docx/math-png.ts`（SVG→canvas 光栅化，动态 import 隔离 MathJax）；offscreen `renderDocx`（收集块公式→预光栅化 Map→`buildDocx` 同步查表→`Packer.toBlob`→blob URL）；`background.doExportDocx` + `OffscreenRequest` 加 `RENDER_DOCX`；Popup 加 Word 档。详见 §四 与 memory `m6-docx.md`。
 * *已知边界*：CJK 靠 Word 本机字体回退（未内嵌字体，Mac/Linux 端 East Asian 主题字体可能不同）；图片块暂以链接占位（真实内嵌待后续切片）；公式行内仍是文本；offscreen 实际 .docx 渲染待真实冒烟。
 
-**M7 — 选择性导出（Checkbox 多选 + Shift 范围）（V0.8）**
+**M7 — 选择性导出（Checkbox 多选 + Shift 范围）（V0.8）✅ 完成（待真实页面冒烟）**
 * Content Script 注入 Shadow DOM Checkbox；Shift+点击范围选择；MutationObserver 处理动态加载消息重注入；导出管线按选择过滤 ConversationModel。
 * *判据*：长对话可勾选部分消息、Shift 选范围，动态消息正确重注入，导出仅含选中。
+* *实现*：**入口在 Popup「选择导出」按钮**（点击→ensureContentScript 就绪→`SET_SELECTION_MODE{on:true}`→`window.close()` 让用户在页面勾选）。`content/selection.ts` 单例控制器（`initSelectionUI` 只建不显示、`setSelectionMode(on)` 进/出）；浮动面板（Shadow DOM，全选/全不选 + 格式 chips + 导出选中 + 退出）按需挂载、退出即移除（不常驻 launcher）。选中两态模型 `allExcept`(deselected 集)/`only`(selected 集) 兼顾默认全选(含虚拟滚动未挂载)与全不选；`adapter.extract({keep})` 在 `shared.ts` 采集后排序前按 `messageKey` 过滤；Adapter 暴露 `messageSelector`+`roleOf`（导出 `messageKey`）供 UI 枚举同一批消息对齐。导出 content→SW `EXPORT` 复用现有序列化/offscreen 管线（messages 仅加 `SET_SELECTION_MODE` 请求 + `SELECTION_MODE` 响应）。详见 §四 与 memory `m7-selective-export.md`。
+* *已知边界*：工具条/checkbox 绝对定位依赖给消息元素临时设 `position:relative`（退出还原），个别站点布局可能轻微偏移；ChatGPT 虚拟滚动下「已选 N/M」的 M 仅计当前已挂载（导出仍逐屏采全）；页内 UI 视觉/交互待真实冒烟。
 
 **M8 — 自定义文件名 + 设置页 + Popup 完善（V0.9）**
 * Options 页（Vue，open_in_tab）+ settings 落 `chrome.storage.local`；文件名模板 `{title}{date}{platform}`，默认取对话标题；Popup 格式选择器 + 记住上次格式 + 一键导出全部打磨；多文件共用 `buildNameBase`。

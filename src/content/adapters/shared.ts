@@ -7,6 +7,7 @@
 
 import type { Conversation, ContentBlock, Message, Platform, Role } from '@/shared/conversation'
 import { SCHEMA_VERSION } from '@/shared/conversation'
+import type { ExtractOptions } from './types'
 
 export interface ExtractSpec {
   /** 选中所有消息节点（user/assistant 混合）。 */
@@ -24,7 +25,11 @@ const MAX_SCROLL_STEPS = 400
 
 const tick = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
-export async function extractConversation(platform: Platform, spec: ExtractSpec): Promise<Conversation> {
+export async function extractConversation(
+  platform: Platform,
+  spec: ExtractSpec,
+  opts: ExtractOptions = {},
+): Promise<Conversation> {
   const container =
     spec.scrollContainer?.() ??
     findScrollParent(document.querySelector(spec.selector)) ??
@@ -69,7 +74,11 @@ export async function extractConversation(platform: Platform, spec: ExtractSpec)
   }
   collect() // 末尾再扫一遍
 
-  const messages: Message[] = Array.from(collected.values())
+  // 选择性导出（M7）：按 messageKey 过滤；省略 keep = 全导出。在排序前过滤，离屏消息同样受控。
+  let entries = Array.from(collected.entries())
+  if (opts.keep) entries = entries.filter(([key]) => opts.keep!(key))
+  const messages: Message[] = entries
+    .map(([, c]) => c)
     .sort((a, b) => a.y - b.y)
     .map((c) => c.msg)
 
@@ -97,8 +106,11 @@ function resolveTitle(rawDocTitle: string, platform: Platform, messages: Message
   return text ? text.slice(0, 50) : title || `${platform} 对话`
 }
 
-/** 去重 key：优先稳定 ID；缺失时用「角色+长度+文本前缀」内容指纹（够稳，极少误合并）。 */
-function messageKey(el: HTMLElement, role: Role): string {
+/**
+ * 去重 / 选择对齐 key：优先稳定 ID；缺失时用「角色+长度+文本前缀」内容指纹（够稳，极少误合并）。
+ * 选择性导出 UI（selection.ts）对同一消息元素调用本函数得到同一 key，与抽取期对齐。
+ */
+export function messageKey(el: HTMLElement, role: Role): string {
   const id = el.getAttribute('data-message-id') || el.id
   if (id) return id
   const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim()

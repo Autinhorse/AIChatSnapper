@@ -123,6 +123,31 @@ async function exportAll(): Promise<void> {
   }
 }
 
+// 进入选择导出模式：确保 content script 就绪 → 通知其弹出页面右下角浮动面板 + checkbox → 关闭弹窗让用户勾选。
+async function startSelection(): Promise<void> {
+  if (busy.value) return
+  status.value = ''
+  error.value = false
+  const tab = await activeTab()
+  if (!tab?.id) {
+    error.value = true
+    status.value = '无活动标签页'
+    return
+  }
+  if (!(await ensureContentScript(tab.id))) {
+    error.value = true
+    status.value = '页面脚本未就绪，请刷新页面后重试'
+    return
+  }
+  const res = await sendToTab(tab.id, { type: 'SET_SELECTION_MODE', on: true })
+  if (res.type === 'SELECTION_MODE' && res.active) {
+    window.close() // 关闭弹窗，用户在页面右下角浮动面板勾选并导出
+  } else {
+    error.value = true
+    status.value = '无法进入选择模式'
+  }
+}
+
 // 收集匿名诊断信息（无对话正文）→ 复制到剪贴板，失败则下载文件。供用户手动反馈。
 async function copyDiagnostics(): Promise<void> {
   const tab = await activeTab()
@@ -209,6 +234,14 @@ onMounted(probe)
       @click="exportAll"
     >
       {{ busy ? '导出中…' : '一键导出全部对话' }}
+    </button>
+    <button
+      class="mt-2 w-full rounded-lg border border-orange-600/60 text-orange-400 hover:bg-orange-600/10 transition py-2 text-sm font-medium disabled:opacity-40"
+      :disabled="!canExport || busy"
+      title="在页面上勾选要导出的消息（支持 Shift 范围选），右下角浮动面板里选格式并导出"
+      @click="startSelection"
+    >
+      选择导出（勾选部分消息）
     </button>
     <button
       class="mt-2 w-full text-xs text-neutral-400 hover:text-neutral-200 transition disabled:opacity-40"

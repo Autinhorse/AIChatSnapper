@@ -9,4 +9,5 @@
 - [M4 测试 + 失败上报](m4-testing-diagnostics.md) — vitest/jsdom fixture、匿名诊断、CI、Playwright 偏离说明
 - [M5 矢量 PDF](m5-vector-pdf.md) — offscreen+pdfmake、按需 CJK 字体、highlight、MathJax、**pdfkit ToUnicode 计数 bug**、perf
 - [M6 Word docx](m6-docx.md) — docx 9.x、offscreen Packer、块公式 PNG 预光栅化、CJK 靠 Word 回退不内嵌、有序列表编号实例
+- [M7 选择性导出](m7-selective-export.md) — 浮动工具条、Shadow DOM checkbox、Shift 范围选、两态选中模型、messageKey 对齐、keep 过滤
 - [每次改动 bump patch 版本号](bump-patch-every-change.md) — 用户偏好：每次代码改动都把 patch 位 +1，便于看出扩展已更新

@@ -6,7 +6,7 @@
 // 跳过复制按钮/图标，代码块语言标签由「pre 包裹」识别一并丢弃）。
 // ⚠️ Claude 类名多为混淆/Tailwind（旧的 .font-claude-message 已失效），改版风险高 → M4 监控。
 
-import type { ContentBlock } from '@/shared/conversation'
+import type { ContentBlock, Role } from '@/shared/conversation'
 import { domToBlocks } from '../dom-to-blocks'
 import { extractConversation } from './shared'
 import type { DOMAdapter } from './types'
@@ -15,17 +15,21 @@ const USER_SEL = '[data-testid="user-message"]'
 const ASSISTANT_SEL = '.font-claude-response'
 const MESSAGE_SEL = `${USER_SEL}, ${ASSISTANT_SEL}`
 
+const roleOf = (el: HTMLElement): Role => (el.matches(USER_SEL) ? 'user' : 'assistant')
+
 export const claudeAdapter: DOMAdapter = {
   platform: 'claude',
+  messageSelector: MESSAGE_SEL,
+  roleOf,
 
   canExtract(): boolean {
     return document.querySelector(MESSAGE_SEL) !== null
   },
 
-  extract() {
+  extract(opts) {
     return extractConversation('claude', {
       selector: MESSAGE_SEL,
-      roleOf: (el) => (el.matches(USER_SEL) ? 'user' : 'assistant'),
+      roleOf,
       contentOf: (el, role) => {
         if (role === 'user') return domToBlocks(el)
         // 助手：真正的回答正文都在 `.standard-markdown` 容器里；「思考过程」摘要与工具调用块都在其外。
@@ -41,6 +45,6 @@ export const claudeAdapter: DOMAdapter = {
         bodies.forEach((b) => blocks.push(...domToBlocks(b)))
         return blocks
       },
-    })
+    }, opts)
   },
 }
