@@ -12,12 +12,15 @@ export interface Settings {
   filenameTemplate: string
   /** 下载子目录（相对浏览器下载目录；单层，去斜杠防穿越）。 */
   subdir: string
+  /** 导出是否包含模型的思考过程 / 推理步骤 / Deep Research（M9）。默认关——思考是中间过程。 */
+  includeThinking: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   lastFormat: 'pdf',
   filenameTemplate: '{title}',
   subdir: 'AIChatSnapper',
+  includeThinking: false,
 }
 
 /** 可用模板变量（Options 页插入按钮 + 帮助）。 */

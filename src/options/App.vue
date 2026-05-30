@@ -15,6 +15,7 @@ const FORMATS: { value: ExportFormat; label: string; ext: string }[] = [
 const filenameTemplate = ref('{title}')
 const lastFormat = ref<ExportFormat>('pdf')
 const subdir = ref('AIChatSnapper')
+const includeThinking = ref(false)
 const saved = ref(false)
 const loaded = ref(false)
 let saveTimer: ReturnType<typeof setTimeout> | undefined
@@ -35,6 +36,7 @@ const preview = computed(() => {
     lastFormat: lastFormat.value,
     filenameTemplate: filenameTemplate.value,
     subdir: subdir.value,
+    includeThinking: includeThinking.value,
   })
   const ext = FORMATS.find((f) => f.value === lastFormat.value)?.ext ?? 'pdf'
   return `${sd}/${base}.${ext}`
@@ -45,11 +47,12 @@ onMounted(async () => {
   filenameTemplate.value = s.filenameTemplate
   lastFormat.value = s.lastFormat
   subdir.value = s.subdir
+  includeThinking.value = s.includeThinking
   loaded.value = true
 })
 
 // 加载完成后任意改动自动保存（防抖），显示「已保存」。
-watch([filenameTemplate, lastFormat, subdir], () => {
+watch([filenameTemplate, lastFormat, subdir, includeThinking], () => {
   if (!loaded.value) return
   if (saveTimer) clearTimeout(saveTimer)
   saveTimer = setTimeout(async () => {
@@ -57,6 +60,7 @@ watch([filenameTemplate, lastFormat, subdir], () => {
       filenameTemplate: filenameTemplate.value.trim() || '{title}',
       lastFormat: lastFormat.value,
       subdir: subdir.value.trim() || 'AIChatSnapper',
+      includeThinking: includeThinking.value,
     }
     await saveSettings(patch)
     saved.value = true
@@ -84,6 +88,7 @@ function resetDefaults(): void {
   filenameTemplate.value = '{title}'
   lastFormat.value = 'pdf'
   subdir.value = 'AIChatSnapper'
+  includeThinking.value = false
 }
 </script>
 
@@ -145,6 +150,18 @@ function resetDefaults(): void {
           class="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
           placeholder="AIChatSnapper"
         />
+      </section>
+
+      <section class="bg-white rounded-xl border border-neutral-200 p-5 mb-4">
+        <label class="flex items-start gap-3 cursor-pointer">
+          <input v-model="includeThinking" type="checkbox" class="mt-0.5 w-4 h-4 accent-orange-600" />
+          <span>
+            <span class="text-sm font-semibold">导出思考过程 / 推理步骤</span>
+            <span class="block text-xs text-neutral-500 mt-0.5">
+              包含推理模型（o1/o3、Claude 扩展思考、Gemini Thinking）的思考过程与 Deep Research。默认关闭，仅导出最终回答。
+            </span>
+          </span>
+        </label>
       </section>
 
       <button class="text-xs text-neutral-500 hover:text-neutral-700 transition" @click="resetDefaults">

@@ -8,10 +8,14 @@
 
 import type { ContentBlock, Role } from '@/shared/conversation'
 import { domToBlocks } from '../dom-to-blocks'
+import { extractThinking } from '../thinking'
 import { extractConversation } from './shared'
 import type { DOMAdapter } from './types'
 
 const MESSAGE_SELECTOR = '[data-message-author-role]'
+
+// 思考/推理块候选（M9，best-effort；推理模型 o1/o3/GPT-5 thinking + Deep Research）。
+const THINKING_SEL = ['[data-testid*="reasoning"]', '[data-testid*="thinking"]', '[class*="reasoning"]', '[class*="thinking"]']
 
 const roleOf = (el: HTMLElement): Role => toRole(el.getAttribute('data-message-author-role'))
 
@@ -54,6 +58,20 @@ export const chatgptAdapter: DOMAdapter = {
   },
 
   extract(opts) {
-    return extractConversation('chatgpt', { selector: MESSAGE_SELECTOR, roleOf, contentOf }, opts)
+    const includeThinking = opts?.includeThinking ?? false
+    return extractConversation(
+      'chatgpt',
+      {
+        selector: MESSAGE_SELECTOR,
+        roleOf,
+        contentOf: (node, role) => {
+          const answer = contentOf(node)
+          if (!includeThinking || role !== 'assistant') return answer
+          const t = extractThinking(node, { selectors: THINKING_SEL, excludeSelector: '.markdown' })
+          return t ? [t, ...answer] : answer
+        },
+      },
+      opts,
+    )
   },
 }

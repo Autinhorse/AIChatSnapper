@@ -6,6 +6,8 @@ export interface ExtractOptions {
    * 断言在「逐屏滚动采集完、排序前」对每条消息的 key 调用，故对虚拟滚动的离屏消息同样生效。
    */
   keep?: (key: string) => boolean
+  /** 是否抽取并包含模型思考过程 / 推理步骤 / Deep Research（M9）。默认 false。 */
+  includeThinking?: boolean
 }
 
 /**

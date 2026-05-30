@@ -8,12 +8,16 @@
 
 import type { ContentBlock, Role } from '@/shared/conversation'
 import { domToBlocks } from '../dom-to-blocks'
+import { extractThinking } from '../thinking'
 import { extractConversation } from './shared'
 import type { DOMAdapter } from './types'
 
 const USER_SEL = '[data-testid="user-message"]'
 const ASSISTANT_SEL = '.font-claude-response'
 const MESSAGE_SEL = `${USER_SEL}, ${ASSISTANT_SEL}`
+
+// 思考块候选（M9，best-effort）：Claude 的思考态在 `.standard-markdown` 之外。
+const THINKING_SEL = ['[data-testid*="thinking"]', '[class*="thinking"]', '[class*="reasoning"]']
 
 const roleOf = (el: HTMLElement): Role => (el.matches(USER_SEL) ? 'user' : 'assistant')
 
@@ -27,6 +31,7 @@ export const claudeAdapter: DOMAdapter = {
   },
 
   extract(opts) {
+    const includeThinking = opts?.includeThinking ?? false
     return extractConversation('claude', {
       selector: MESSAGE_SEL,
       roleOf,
@@ -40,10 +45,13 @@ export const claudeAdapter: DOMAdapter = {
         const bodies = Array.from(el.querySelectorAll<HTMLElement>('.standard-markdown')).filter(
           (b) => !b.parentElement?.closest('.standard-markdown'),
         )
-        if (bodies.length === 0) return domToBlocks(el)
-        const blocks: ContentBlock[] = []
-        bodies.forEach((b) => blocks.push(...domToBlocks(b)))
-        return blocks
+        if (bodies.length === 0) return domToBlocks(el) // 异常兜底：整体抽取（含思考，不再单列）
+        const answer: ContentBlock[] = []
+        bodies.forEach((b) => answer.push(...domToBlocks(b)))
+        // M9：可选把思考过程作为独立块置于答案之前。
+        if (!includeThinking) return answer
+        const t = extractThinking(el, { selectors: THINKING_SEL, excludeSelector: '.standard-markdown' })
+        return t ? [t, ...answer] : answer
       },
     }, opts)
   },

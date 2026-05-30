@@ -7,12 +7,16 @@
 
 import type { Role } from '@/shared/conversation'
 import { domToBlocks } from '../dom-to-blocks'
+import { extractThinking } from '../thinking'
 import { extractConversation } from './shared'
 import type { DOMAdapter } from './types'
 
 const USER_SEL = 'user-query'
 const MODEL_SEL = 'model-response'
 const MESSAGE_SEL = `${USER_SEL}, ${MODEL_SEL}`
+
+// 思考块候选（M9，best-effort；Gemini 2.x thinking 的 model-thoughts / Angular 自定义元素）。
+const THINKING_SEL = ['model-thoughts', '[class*="thinking"]', '[class*="thought"]', '[class*="reasoning"]']
 
 const roleOf = (el: HTMLElement): Role => (el.tagName.toLowerCase() === USER_SEL ? 'user' : 'assistant')
 
@@ -26,6 +30,7 @@ export const geminiAdapter: DOMAdapter = {
   },
 
   extract(opts) {
+    const includeThinking = opts?.includeThinking ?? false
     return extractConversation('gemini', {
       selector: MESSAGE_SEL,
       roleOf,
@@ -34,7 +39,10 @@ export const geminiAdapter: DOMAdapter = {
           role === 'user'
             ? (el.querySelector<HTMLElement>('.query-text, .user-query-bubble-with-background') ?? el)
             : (el.querySelector<HTMLElement>('.markdown') ?? el)
-        return domToBlocks(root)
+        const answer = domToBlocks(root)
+        if (!includeThinking || role !== 'assistant') return answer
+        const t = extractThinking(el, { selectors: THINKING_SEL, excludeSelector: '.markdown' })
+        return t ? [t, ...answer] : answer
       },
     }, opts)
   },

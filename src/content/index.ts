@@ -5,6 +5,7 @@ import type { ContentRequest, ContentResponse } from '@/shared/messages'
 import { getAdapter } from './adapters'
 import { collectDiagnostics } from './diagnostics'
 import { initSelectionUI, setSelectionMode } from './selection'
+import { loadSettings } from '@/shared/settings'
 
 async function handle(msg: ContentRequest): Promise<ContentResponse> {
   switch (msg.type) {
@@ -20,7 +21,8 @@ async function handle(msg: ContentRequest): Promise<ContentResponse> {
       const adapter = getAdapter(detectPlatform(location.href))
       if (!adapter) return { type: 'ERROR', message: '当前平台暂不支持抽取' }
       if (!adapter.canExtract()) return { type: 'ERROR', message: '未在页面找到对话内容（请确认已打开对话页）' }
-      return { type: 'CONVERSATION', conversation: await adapter.extract() }
+      const { includeThinking } = await loadSettings()
+      return { type: 'CONVERSATION', conversation: await adapter.extract({ includeThinking }) }
     }
     case 'COLLECT_DIAGNOSTICS': {
       const platform = detectPlatform(location.href)

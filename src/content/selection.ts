@@ -328,7 +328,8 @@ class SelectionController {
     this.busy = true
     this.setStatus('正在抽取…')
     try {
-      const conv = await this.adapter.extract({ keep: (k) => this.isChecked(k) })
+      const { includeThinking } = await loadSettings()
+      const conv = await this.adapter.extract({ keep: (k) => this.isChecked(k), includeThinking })
       if (conv.messages.length === 0) {
         this.busy = false
         this.setStatus('未选中任何消息')
