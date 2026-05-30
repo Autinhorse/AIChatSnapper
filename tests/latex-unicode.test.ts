@@ -17,10 +17,11 @@ describe('latexToUnicode', () => {
     expect(latexToUnicode('x_0')).toBe('x₀')
     expect(latexToUnicode('a^{10}')).toBe('a¹⁰')
   })
-  it('accents use precomposed chars (no floating combining marks)', () => {
-    expect(latexToUnicode('\\hat{H}')).toBe('Ĥ') // precomposed Ĥ (U+0124)
-    expect(latexToUnicode('\\bar{x}')).toBe('x') // no precomposed circumflex-x → bare letter
+  it('accents drop to bare letter (font-safe across CJK/Latin fonts)', () => {
+    expect(latexToUnicode('\\hat{H}')).toBe('H')
+    expect(latexToUnicode('\\bar{x}')).toBe('x')
     expect(latexToUnicode('\\vec{v}')).toBe('v')
+    expect(latexToUnicode('\\dot{q}')).toBe('q')
   })
   it('keeps surrounding non-math chars', () => {
     expect(latexToUnicode('\\Psi(x,t)')).toBe('Ψ(x,t)')
