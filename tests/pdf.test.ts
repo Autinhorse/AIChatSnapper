@@ -69,4 +69,53 @@ describe('math rendering', () => {
     expect(json).toContain('<svg id=\\"x\\"/>')
     expect(json).toContain('"width":42')
   })
+
+  // 回归：CJK PDF 用 NotoSansSC，它缺上标 ⁸/下标 ₁ 等字形（pdfmake 不做字体内回退 → 方框）。
+  // 行内公式须按字体降级为 ^x/_x，绝不能在 NotoSansSC 文档里残留缺字形 Unicode。
+  it('CJK font (NotoSansSC) degrades unsupported inline sub/superscripts to ascii (no tofu)', () => {
+    const c: Conversation = {
+      ...conv,
+      messages: [
+        {
+          id: 'm',
+          role: 'assistant',
+          content: [
+            { type: 'list', ordered: false, items: [{ text: '光速 ≈ $3 \\times 10^8$ m/s，引力 $G m_1 m_2$' }] },
+          ],
+        },
+      ],
+    }
+    const json = JSON.stringify(buildDocDefinition(c, { font: 'NotoSansSC' }))
+    // 缺字形的上标 ⁸ / 下标 ₁₂ 不得出现；应降级为 10^8 / m_1 m_2
+    expect(/[⁸₁₂]/.test(json)).toBe(false)
+    expect(json).toContain('10^8')
+    expect(json).toContain('m_1 m_2')
+  })
+
+  it('Latin font (Roboto) keeps pretty numeric sub/superscripts', () => {
+    const c: Conversation = {
+      ...conv,
+      messages: [{ id: 'm', role: 'assistant', content: [{ type: 'paragraph', text: '引力 $G m_1 m_2 / r^2$' }] }],
+    }
+    const json = JSON.stringify(buildDocDefinition(c, { font: 'Roboto' }))
+    expect(json).toContain('m₁ m₂')
+    expect(json).toContain('r²')
+  })
+
+  // 回归：对话原文里【字面书写的 Unicode 下标】（ChatGPT 直接写 m₁/m₂，非 $..$）在 CJK PDF 里曾是方框。
+  it('CJK font degrades literal (non-LaTeX) unicode subscripts in prose', () => {
+    const c: Conversation = {
+      ...conv,
+      messages: [
+        {
+          id: 'm',
+          role: 'assistant',
+          content: [{ type: 'list', ordered: false, items: [{ text: 'm₁, m₂：物体质量（kg）' }] }],
+        },
+      ],
+    }
+    const json = JSON.stringify(buildDocDefinition(c, { font: 'NotoSansSC' }))
+    expect(/[₀-₟]/.test(json)).toBe(false) // 无残留下标块字形
+    expect(json).toContain('m_1, m_2')
+  })
 })

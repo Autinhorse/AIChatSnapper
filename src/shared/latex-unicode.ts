@@ -45,6 +45,73 @@ const ACCENT_NAMES = new Set([
   'hat', 'widehat', 'bar', 'overline', 'vec', 'tilde', 'widetilde', 'dot', 'ddot', 'check', 'acute', 'grave',
 ])
 
+// 各 PDF 字体对「上标/下标」Unicode 区块的真实字形覆盖（经 fonttools 实测，2026-05-30）。
+// pdfmake 不做字体内回退 → 字体缺的码位在 PDF 里显示成方框（用户实测：CJK PDF 里 m₁/10⁸/10⁻¹¹ 全是方框）。
+// 故按字体过滤 SUP/SUB 表：字体有的码位保留漂亮 Unicode，缺的落到下方既有 ASCII 降级路径（^x / _x，永远可读）。
+//   NotoSansSC（唯一打包的 CJK 字体）：上标仅 ¹²³⁴，下标块完全没有。
+//   Roboto（pdfmake 默认拉丁字体）：数字上下标 + 符号齐全，仅字母下标 ₐₑₒₓₜₙ 与上标 ⁱ 缺。
+// undefined（TXT / 未登记的自定义字体）→ 不过滤，保留全 Unicode（系统字体覆盖足够）。
+const FONT_SUP_SAFE: Record<string, string> = {
+  NotoSansSC: '1234',
+  Roboto: '0123456789+-=()n',
+}
+const FONT_SUB_SAFE: Record<string, string> = {
+  NotoSansSC: '',
+  Roboto: '0123456789+-=()',
+}
+
+/** 按字体安全集过滤映射表；safe=undefined 表示不过滤（全保留）。 */
+function filterTable(master: Record<string, string>, safe: string | undefined): Record<string, string> {
+  if (safe === undefined) return master
+  const out: Record<string, string> = {}
+  for (const ch of safe) if (ch in master) out[ch] = master[ch]
+  return out
+}
+
+// Unicode 上/下标字符 → 基字符的反查表（SUP/SUB 的逆）。供 degradeScripts 用。
+function invert(t: Record<string, string>): Record<string, string> {
+  const o: Record<string, string> = {}
+  for (const k in t) o[t[k]] = k
+  return o
+}
+const SUP_REV = invert(SUP)
+const SUB_REV = invert(SUB)
+
+/**
+ * 把【对话原文里字面书写的 Unicode 上/下标】中，当前字体缺字形的字符降级为 `^x`/`_x`（避免方框）。
+ * 与 latexToUnicode 互补：后者管 `$..$` LaTeX 路径，本函数管 prose 里直接出现的 ₁²ₖ 等字符
+ *（如 ChatGPT 写「m₁, m₂」、「H₂O」、「3×10⁸」）。字体支持的（如 NotoSansSC 的 ²³）原样保留。
+ * font 省略 / 未登记 → 原样返回（TXT 与系统字体覆盖足够）。连续同类字符并成一组：`x₁₂`→`x_(12)`。
+ */
+export function degradeScripts(text: string, font?: string): string {
+  if (font === undefined) return text
+  const supSafe = FONT_SUP_SAFE[font]
+  const subSafe = FONT_SUB_SAFE[font]
+  if (supSafe === undefined && subSafe === undefined) return text // 未登记字体：不改
+  let out = ''
+  for (let i = 0; i < text.length; ) {
+    const consumeRun = (rev: Record<string, string>, safe: string | undefined, marker: string): boolean => {
+      if (safe === undefined) return false
+      let j = i
+      let base = ''
+      while (j < text.length) {
+        const b = rev[text[j]]
+        if (b === undefined || safe.includes(b)) break // 非该类上下标，或字体支持该字形 → 停
+        base += b
+        j++
+      }
+      if (j === i) return false
+      out += base.length === 1 ? `${marker}${base}` : `${marker}(${base})`
+      i = j
+      return true
+    }
+    if (consumeRun(SUP_REV, supSafe, '^')) continue
+    if (consumeRun(SUB_REV, subSafe, '_')) continue
+    out += text[i++]
+  }
+  return out
+}
+
 function mapEach(body: string, table: Record<string, string>): string | null {
   let out = ''
   for (const ch of body) {
@@ -55,7 +122,17 @@ function mapEach(body: string, table: Record<string, string>): string | null {
   return out
 }
 
-export function latexToUnicode(tex: string): string {
+/**
+ * 行内 LaTeX → Unicode 近似。`font` 为 PDF 当前字体名时，按其真实字形覆盖过滤上下标
+ * （缺字形者降级为 `^x`/`_x`，避免方框）；省略 `font`（TXT 等）则保留全 Unicode。
+ */
+export function latexToUnicode(tex: string, font?: string): string {
+  const sup = filterTable(SUP, font === undefined ? undefined : FONT_SUP_SAFE[font])
+  const sub = filterTable(SUB, font === undefined ? undefined : FONT_SUB_SAFE[font])
+  return convert(tex, sup, sub)
+}
+
+function convert(tex: string, SUP: Record<string, string>, SUB: Record<string, string>): string {
   let s = tex
   // 间距/装饰命令
   s = s.replace(/\\(left|right|displaystyle|textstyle|scriptstyle|big|Big|bigg|Bigg|mathstrut)\b/g, '')

@@ -16,7 +16,7 @@ import type {
 import { platformName, roleLabel } from '@/shared/serializers/common'
 import { parseInline } from '@/shared/inline'
 import { highlightToRuns } from '@/shared/highlight'
-import { latexToUnicode } from '@/shared/latex-unicode'
+import { latexToUnicode, degradeScripts } from '@/shared/latex-unicode'
 
 /** LaTeX → SVG 渲染器（由 offscreen 注入 MathJax 实现；不传则公式降级为文本）。 */
 export type MathRenderer = (latex: string, display: boolean) => { svg: string; width: number } | null
@@ -32,8 +32,10 @@ export interface PdfOptions {
   version?: string
 }
 
-// buildDocDefinition 同步执行，单线程；用模块级变量在块构建期传递 renderMath，避免逐层穿参。
+// buildDocDefinition 同步执行，单线程；用模块级变量在块构建期传递 renderMath / 当前字体，避免逐层穿参。
 let currentMath: MathRenderer | undefined
+// 当前 PDF 字体名 → latexToUnicode 据此按字体真实字形覆盖过滤上下标（缺字形降级 ^x/_x，免方框）。
+let currentFont: string | undefined
 
 const LINK_COLOR = '#2563eb'
 const CODE_COLOR = '#b91c1c'
@@ -44,11 +46,12 @@ const CONTENT_WIDTH = 515 // A4 - 默认页边距
 /** 内联 Markdown → pdfmake 文本 run 数组。 */
 function inline(text: string): Content[] {
   return parseInline(text).map((r): Content => {
-    if (r.link) return { text: r.text, link: r.link, color: LINK_COLOR, decoration: 'underline' }
+    if (r.link) return { text: degradeScripts(r.text, currentFont), link: r.link, color: LINK_COLOR, decoration: 'underline' }
     // 行内公式：pdfmake 无法在文本流中嵌 SVG → LaTeX 转 Unicode 近似（ℏ/Ψ/Ĥ/²…）+ 斜体（保留粗体）。
-    if (r.math) return { text: latexToUnicode(r.text), italics: true, bold: r.bold }
+    if (r.math) return { text: latexToUnicode(r.text, currentFont), italics: true, bold: r.bold }
     return {
-      text: r.text,
+      // 对话原文里字面书写的 Unicode 上下标（如 ChatGPT 写的 m₁/H₂O）按字体降级，免缺字形方框。
+      text: degradeScripts(r.text, currentFont),
       bold: r.bold,
       italics: r.italic,
       // S1 无等宽字体：行内码用颜色区分。S2/S3 接入 mono/高亮。
@@ -146,7 +149,7 @@ function blockToContent(b: ContentBlock): Content {
       // S4：MathJax→SVG 矢量；无渲染器时降级为 LaTeX 文本。
       const r = currentMath?.(b.latex, true)
       if (r) return { svg: r.svg, width: r.width, margin: [0, 6, 0, 8] }
-      return { text: latexToUnicode(b.latex), italics: true, color: MUTED, style: 'paragraph' }
+      return { text: latexToUnicode(b.latex, currentFont), italics: true, color: MUTED, style: 'paragraph' }
     }
     case 'thinking':
       return {
@@ -186,6 +189,7 @@ const STYLES: StyleDictionary = {
 
 export function buildDocDefinition(conv: Conversation, opts: PdfOptions = {}): TDocumentDefinitions {
   currentMath = opts.renderMath
+  currentFont = opts.font
   const header: Content[] = [
     { text: conv.title, style: 'title' },
     { text: `${platformName(conv.platform)} · ${conv.url}`, style: 'meta' },

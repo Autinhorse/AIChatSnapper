@@ -58,6 +58,23 @@ describe('Claude adapter', () => {
     expect(md).toContain('| 列A | 列B |')
     expect(md).not.toMatch(/^\s*powershell\s*$/m)
   })
+
+  it('excludes Claude thinking/reasoning blocks (outside .standard-markdown)', async () => {
+    const conv = await claudeAdapter.extract()
+    expect(JSON.stringify(conv)).not.toContain('THINKING_SHOULD_BE_EXCLUDED')
+  })
+
+  // 回归：.standard-markdown 把多个 katex-display 与段落并列作直接子节点时，
+  // 不能把整段正文塌缩成第一个公式（曾导致最后一条助手消息只剩 E=mc²、丢掉其余公式与正文）。
+  it('keeps all display formulas AND trailing paragraphs (no collapse to first formula)', async () => {
+    const conv = await claudeAdapter.extract()
+    const blocks = conv.messages[1].content
+    const maths = blocks.filter((b) => b.type === 'math').map((b) => (b as { latex: string }).latex)
+    expect(maths).toEqual(['E = mc^2', 'F = G\\frac{m_1 m_2}{r^2}'])
+    // 公式之后的正文与表格不能被吞掉
+    expect(JSON.stringify(blocks)).toContain('公式后面还有正文，不能被吞掉')
+    expect(blocks.some((b) => b.type === 'table')).toBe(true)
+  })
 })
 
 describe('Gemini adapter', () => {

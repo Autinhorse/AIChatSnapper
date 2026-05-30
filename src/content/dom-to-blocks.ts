@@ -101,14 +101,14 @@ function pushBlock(out: ContentBlock[], el: HTMLElement): void {
     }
   }
 
-  // 块级公式：KaTeX 的 .katex-display（ChatGPT/Claude）或 Gemini 的 .math-block[data-math]。
-  if (
-    el.classList.contains('math-block') ||
-    el.classList.contains('katex-display') ||
-    el.querySelector(':scope > .katex-display') ||
-    el.querySelector(':scope > .math-block')
-  ) {
-    const tex = mathLatexOf(el)
+  // 块级公式：元素本身是块公式，或它只是「包裹单个块公式」的容器。
+  // ⚠️ 绝不能因为容器「碰巧含有」块公式就整体塌缩——Claude 的 .standard-markdown 正文把多个
+  //    katex-display 与段落并列作直接子节点；若用 `:scope > .katex-display` 命中整个容器，会把
+  //    整段正文塌缩成第一个公式、丢掉其余段落与公式（实测最后一条助手消息只剩 E=mc²，见 §四）。
+  //    故只在「单个块公式 + 公式外文本极短」时塌缩，否则落到 default 递归、各 katex-display 子节点各自成块。
+  const mathEl = displayMathTarget(el)
+  if (mathEl) {
+    const tex = mathLatexOf(mathEl)
     if (tex) {
       out.push({ type: 'math', latex: tex })
       return
@@ -208,6 +208,20 @@ function codeLang(code: Element | null): string | null {
   if (!code) return null
   const m = /language-([\w+-]+)/.exec(code.className)
   return m ? m[1] : null
+}
+
+/**
+ * 若 el 是块级公式本体、或仅包裹单个块公式的容器（公式之外文本极短），返回该公式元素；否则 null。
+ * 用于把「`<p><span class=katex-display>$$..$$</span></p>` 这类纯包裹层」识别为块公式，
+ * 同时避免把含多个公式 + 正文的 markdown 容器整体误判为单个公式（见 pushBlock 注释）。
+ */
+function displayMathTarget(el: HTMLElement): Element | null {
+  if (el.classList.contains('math-block') || el.classList.contains('katex-display')) return el
+  const displays = el.querySelectorAll(':scope > .katex-display, :scope > .math-block')
+  if (displays.length !== 1) return null
+  const inner = displays[0]
+  const outside = (el.textContent ?? '').replace(inner.textContent ?? '', '').trim()
+  return outside.length <= 10 ? inner : null
 }
 
 /** 从含 KaTeX 的元素里取原始 LaTeX（`<annotation encoding="application/x-tex">`）。 */

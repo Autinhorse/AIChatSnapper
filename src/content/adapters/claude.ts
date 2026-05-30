@@ -6,6 +6,7 @@
 // 跳过复制按钮/图标，代码块语言标签由「pre 包裹」识别一并丢弃）。
 // ⚠️ Claude 类名多为混淆/Tailwind（旧的 .font-claude-message 已失效），改版风险高 → M4 监控。
 
+import type { ContentBlock } from '@/shared/conversation'
 import { domToBlocks } from '../dom-to-blocks'
 import { extractConversation } from './shared'
 import type { DOMAdapter } from './types'
@@ -25,7 +26,21 @@ export const claudeAdapter: DOMAdapter = {
     return extractConversation('claude', {
       selector: MESSAGE_SEL,
       roleOf: (el) => (el.matches(USER_SEL) ? 'user' : 'assistant'),
-      contentOf: (el) => domToBlocks(el),
+      contentOf: (el, role) => {
+        if (role === 'user') return domToBlocks(el)
+        // 助手：真正的回答正文都在 `.standard-markdown` 容器里；「思考过程」摘要与工具调用块都在其外。
+        // 思考态只是生成时的中间过程、最终结果页折叠不显示 → 只从 `.standard-markdown` 抽取即可干净排除，
+        // 不依赖脆弱的折叠类名（grid-rows-[0fr] 仅折叠态有，展开态是 grid-rows-[auto_auto] 的 row-start-1）。
+        // 一条回复可能有多个 `.standard-markdown`（被工具块分段）→ 全取并按文档序拼接；
+        // 找不到（异常/改版）则退回整体抽取，绝不丢内容。
+        const bodies = Array.from(el.querySelectorAll<HTMLElement>('.standard-markdown')).filter(
+          (b) => !b.parentElement?.closest('.standard-markdown'),
+        )
+        if (bodies.length === 0) return domToBlocks(el)
+        const blocks: ContentBlock[] = []
+        bodies.forEach((b) => blocks.push(...domToBlocks(b)))
+        return blocks
+      },
     })
   },
 }

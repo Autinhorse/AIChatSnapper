@@ -8,3 +8,4 @@
 - [M3 Claude + Gemini 适配器](m3-claude-gemini-adapters.md) — 共享 extractByTurns、三平台选择器、walker 抗噪、解耦验证、ChatGPT 虚拟滚动→异步滚动挂载
 - [M4 测试 + 失败上报](m4-testing-diagnostics.md) — vitest/jsdom fixture、匿名诊断、CI、Playwright 偏离说明
 - [M5 矢量 PDF](m5-vector-pdf.md) — offscreen+pdfmake、按需 CJK 字体、highlight、MathJax、**pdfkit ToUnicode 计数 bug**、perf
+- [每次改动 bump patch 版本号](bump-patch-every-change.md) — 用户偏好：每次代码改动都把 patch 位 +1，便于看出扩展已更新

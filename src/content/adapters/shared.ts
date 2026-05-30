@@ -76,11 +76,25 @@ export async function extractConversation(platform: Platform, spec: ExtractSpec)
   return {
     schemaVersion: SCHEMA_VERSION,
     platform,
-    title: cleanTitle(document.title, platform),
+    title: resolveTitle(document.title, platform, messages),
     url: location.href,
     capturedAt: new Date().toISOString(),
     messages,
   }
+}
+
+// 标题为空 / 通用占位（新对话、Untitled、ChatGPT…）时，回退用首条用户消息。
+const GENERIC_TITLE = /^(新对话|无标题|untitled|new chat|chatgpt|claude|gemini)\b/i
+function resolveTitle(rawDocTitle: string, platform: Platform, messages: Message[]): string {
+  const title = cleanTitle(rawDocTitle, platform)
+  if (title && !GENERIC_TITLE.test(title)) return title
+  const firstUser = messages.find((m) => m.role === 'user')
+  const text = firstUser?.content
+    .map((b) => ('text' in b ? b.text : ''))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return text ? text.slice(0, 50) : title || `${platform} 对话`
 }
 
 /** 去重 key：优先稳定 ID；缺失时用「角色+长度+文本前缀」内容指纹（够稳，极少误合并）。 */

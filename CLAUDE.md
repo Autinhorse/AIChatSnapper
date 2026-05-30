@@ -117,6 +117,10 @@
 
 * **❌ 空元素别兜底成 html 块**：walker 叶子兜底若用 `el.outerHTML.trim()` 判断，像 `<div class="overflow-hidden"></div>` 这种空容器会产出一个空 `html` 块。**改用 `el.textContent.trim()` 判断**——无文本即丢弃，纯媒体（img 等）已由上游 case 处理。
 
+* **❌❌ 块公式判定「碰巧含有」就塌缩 → 吞掉整段正文（重大坑）**：walker 原先用 `el.querySelector(':scope > .katex-display')` 判断块公式——本意是把 `<p><span class=katex-display>…</span></p>` 这类纯包裹层识别成块公式。但 **Claude 的 `.standard-markdown` 正文容器把多个 `<span class="katex-display">` 与段落并列作直接子节点**（实测最后一条助手消息：3 段文字 + 4 个 katex-display + 2 段文字共 9 个直接子节点）。该容器 `:scope > .katex-display` 为真 → 整段正文被当成「一个公式块」，`mathLatexOf` 取子树第一个 annotation（`E=mc²`）后 `return`，**其余 5 段文字 + 3 个公式全部被丢弃**。现象：导出的 PDF/JSON「后面一段信息不全」，最后一条助手消息只剩第一个公式。**修复**（`dom-to-blocks.ts` `displayMathTarget`）：只在「元素本身是 `.katex-display`/`.math-block`」或「恰含**单个**块公式且公式之外文本极短(≤10)」时才塌缩；否则落到 default 递归，让每个 `katex-display` 子节点各自成块、段落各自保留。**教训**：凡「命中即 return 吞掉整个子树」的判定，必须像代码块启发式那样加「公式/代码之外文本很短」的护栏，绝不能因容器「碰巧含有」某结构就塌缩。**真实页面 HTML 跑 jsdom 复现验证**（多公式并列结构已固化进 `tests/fixtures.ts` 的 `CLAUDE_HTML` 作回归）。
+
+* **❌ Claude「思考过程」剔除别靠折叠类名，要按 `.standard-markdown` 划界**：思考态是生成时的中间过程、最终结果页折叠不显示，应从导出中去掉。曾试「删除 class 含 `grid-rows-[0fr]` 的折叠思考块」——**只对折叠态有效**：实测某次捕获里思考块是**展开态**（`grid grid-rows-[auto_auto]` 的 `row-start-1`，`grid-rows-[0fr]` 出现 0 次）→ 思考摘要（如「识别教育请求并决定…」「评估了LaTeX渲染能力…」）原样泄漏进 msg-1/msg-5 正文。正解（`claude.ts` `contentOf`）：**助手只从 `.standard-markdown` 容器抽取**——实测每条回复真正正文恰在 1 个 `.standard-markdown` 内，思考块/工具块都在其外，按此划界天然排除、不依赖任何折叠类名。一条回复可能有多个 `.standard-markdown`（被工具块分段）→ 全取拼接（过滤嵌套）；找不到则退回整体抽取绝不丢内容。**教训**：折叠/展开是同一块的两种视觉态、类名不同，按「内容容器」划界比按「折叠类名」黑名单稳。
+
 * **平台选择器随时会失效，必须验证而非假设**：Claude 助手容器类名从 `.font-claude-message`（我臆测）→ 实际是 `.font-claude-response`，臆测直接导致「只抓到用户消息、AI 回复全丢」。**新增/改平台适配器必须用真实页面 HTML 跑 jsdom 验证**（见下条），不能凭记忆写选择器。
 
 * **jsdom 跑真实页面 HTML 验证适配器**：适配器逻辑可脱离浏览器测——`new JSDOM(html)` 后把 `document/location/Node` 挂到 `globalThis`，直接 `await adapter.extract()`。**坑**：jsdom 急切解析 CSS、对页面里的 `calc()` 等报错 → 先正则剥掉 `<style>`/`<link>` 再喂给 jsdom（抽取不需要 CSS）。这套是 M4 fixture 测试的基础。**样例 HTML 含真实对话内容，禁止提交**（`.gitignore` 已挡 `/*.html`）。
@@ -138,6 +142,9 @@
 
 * **MathJax 打包需 define `PACKAGE_VERSION`**：`mathjax-full/js/` 引用构建期常量 `PACKAGE_VERSION`，缺失会 require 不存在的文件 → vite `define: { PACKAGE_VERSION: '"3.x"' }`。用 `liteAdaptor`（无 DOM）`texToSvg`。SVG 用 `ex` 单位 + viewBox → 剥 `ex` 的 width/height/style、按 viewBox 宽算 pt 传给 pdfmake。**inline `$..$` 公式 pdfmake 无法行内嵌 SVG → 仍是文本**。
 
+* **❌❌ 行内公式转 Unicode 上下标 → CJK 字体缺字形显示成方框（重大坑）**：行内 `$..$` 公式 pdfmake 无法嵌 SVG → 走 `latexToUnicode` 转 Unicode 近似（`10^8`→`10⁸`、`m_1`→`m₁`）。但 **pdfmake 不做字体内回退**，整篇用 NotoSansSC 时，该字体**几乎不含「上标/下标」Unicode 区块**（U+2070–209F）：实测**上标仅 `¹²³⁴` 有字形，`⁰⁵⁶⁷⁸⁹⁺⁻ⁿⁱ` 全缺；下标块完全没有**（用户实测 CJK PDF 里 `10⁸`/`10⁻¹¹`/`m₁m₂` 全是方框）。连 Roboto 也缺字母下标 `ₐₑₒₓₜₙ`。**修复**（`latex-unicode.ts`）：按字体真实字形覆盖（fonttools 实测，记在 `FONT_SUP_SAFE`/`FONT_SUB_SAFE`）过滤 SUP/SUB 映射表——字体有的码位保留漂亮 Unicode，缺的落到既有 ASCII 降级路径（`^x`/`_x`/`^(body)`，永远可读）。`buildDocDefinition` 用模块级 `currentFont`（同 `currentMath` 套路）把当前字体名传给两处 `latexToUnicode`；TXT 不传 `font` → 保留全 Unicode（系统字体覆盖足够）。**块级公式走 MathJax→SVG 是矢量、不吃字体字形，不受影响**（除非 MathJax 加载失败回退文本，那条路径也已 font-aware）。**教训**：和重音坑（0.6.4/0.6.5「math accents → bare letter」）同源——CJK 字体的扩展拉丁/上下标/组合符覆盖都很差，凡要在 PDF 文本层输出非 ASCII 数学字符，必须先验证目标字体有该字形，否则降级。**新增打包字体时须用 fonttools 复测覆盖并更新安全集**。
+  * **❌ 续坑：对话原文里【字面书写的 Unicode 上下标】也会方框（latexToUnicode 管不到）**：上面只修了 `$..$` LaTeX 路径，但 ChatGPT/Claude 常在 prose 里**直接写 Unicode 下标**（实测 `m₁, m₂：物体质量`，原文 HTML 就是字面 U+2081/2082，非 KaTeX）→ 不经 `latexToUnicode` → CJK PDF 里仍是方框。**补丁**：`degradeScripts(text, font)`（latex-unicode.ts，是 SUP/SUB 的反查降级），在 `doc-definition` 的 `inline()` 里对所有非公式文本 run 调用（段落/标题/列表/表格/引用都经 `inline()`）。按字体把缺字形的字面上下标 → `^x`/`_x`（连续同类并组 `x₁₂`→`x_(12)`），字体支持的（NotoSansSC 的 `²³`）保留。**教训**：font glyph 降级不能只在 LaTeX 转换点做，凡「对话原文文本 → PDF 文本层」的每条出口都要过一遍 font-safe 降级。
+
 * **doc-definition 保持纯函数**：MathJax（重、有状态）经 `opts.renderMath` 回调注入（offscreen 提供），不被 doc-definition 静态 import → vitest 不拉 MathJax。同理高亮/字体逻辑分层。
 
 * **性能**：520 条消息（含 260 代码块高亮 + CJK + 表格）buildDocDefinition 37ms + pdfmake 渲染 560ms ≈ 0.6s。pdfkit 渲染是瓶颈但 sub-second，达标。
@@ -156,6 +163,7 @@
 * 发布前统一使用 `0.x` 系列：`0.10`、`0.11`、`0.12`……以此类推。
 * **严禁在正式发布前使用 `1.0`**，`1.0` 保留给首次上架 Chrome Web Store 的正式版本。
 * `package.json` 的 `version` 字段与 commit 标题的版本标签保持一致。
+* **每次有代码改动都必须把 patch 位（最后一位）+1**（如 `0.6.6`→`0.6.7`），便于用户在 `chrome://extensions` 一眼看出扩展确实更新了（版本号打进 manifest + PDF 页脚）。即使是小修一行也要 bump。改完 `package.json` 后须 `npm run build` 让 dist/manifest 同步。里程碑级大功能才进 minor 位（`0.6`→`0.7`）。
 
 ### Commit 前的技术文档更新（强制）
 

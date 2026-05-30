@@ -24,17 +24,28 @@ export const CHATGPT_HTML = `
 `
 
 // Claude：[data-testid=user-message] + .font-claude-response > .standard-markdown。
+// 助手抽取只取 .standard-markdown 内容 → 「思考过程」摘要（在其外，展开态是 grid-rows-[auto_auto]
+// 的 row-start-1，折叠态是 grid-rows-[0fr]）应被自然排除。此处用展开态结构作回归基线。
 export const CLAUDE_HTML = `
 <div data-testid="user-message"><p>用户的问题</p></div>
 <div class="font-claude-response">
+  <div class="grid grid-rows-[auto_auto] min-w-0">
+    <div class="row-start-1 col-start-1 min-w-0"><div class="text-text-300"><p>THINKING_SHOULD_BE_EXCLUDED 思考过程摘要</p></div></div>
+    <div class="row-start-2 col-start-1 min-w-0">
   <div><div class="standard-markdown">
     <p class="font-claude-response-body">回答里有 <code>代码</code>。</p>
     <div class="code-wrap">
       <div class="text-text-500">powershell</div>
       <div class="overflow-x-auto"><pre class="code-block__code"><code class="language-powershell">irm x | iex</code></pre></div>
     </div>
+    <p class="font-claude-response-body">独立成行的公式：</p>
+    <span class="katex-display"><span class="katex"><span class="katex-mathml"><math><semantics><annotation encoding="application/x-tex">E = mc^2</annotation></semantics></math></span><span class="katex-html">E=mc2</span></span></span>
+    <span class="katex-display"><span class="katex"><span class="katex-mathml"><math><semantics><annotation encoding="application/x-tex">F = G\\frac{m_1 m_2}{r^2}</annotation></semantics></math></span><span class="katex-html">F=G...</span></span></span>
+    <p class="font-claude-response-body">公式后面还有正文，不能被吞掉。</p>
     <table><thead><tr><th>列A</th><th>列B</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table>
   </div></div>
+    </div>
+  </div>
   <div class="overflow-hidden min-w-0"></div>
 </div>
 `
