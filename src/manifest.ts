@@ -11,6 +11,11 @@ export default defineManifest({
     default_popup: 'src/popup/index.html',
     default_title: 'AI Chat Snapper',
   },
+  // 设置页（M8）：独立全屏页，open_in_tab。@crxjs 自动发现 manifest 内页面（同 popup），无需 vite 显式登记。
+  options_ui: {
+    page: 'src/options/index.html',
+    open_in_tab: true,
+  },
   background: {
     service_worker: 'src/background/index.ts',
     type: 'module',

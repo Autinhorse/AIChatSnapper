@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { sendToBackground, sendToTab, detectPlatform } from '@/shared/messages'
 import type { DetectedPlatform } from '@/shared/messages'
 import type { ExportFormat } from '@/shared/serializers'
+import { loadSettings, saveSettings } from '@/shared/settings'
 
 const swVersion = ref('…')
 const platform = ref<DetectedPlatform | ''>('')
@@ -29,6 +30,15 @@ const FORMATS: { value: ExportFormat; label: string }[] = [
   { value: 'json', label: 'JSON' },
 ]
 const format = ref<ExportFormat>('pdf')
+
+// 记忆上次格式（M8）：选择即存，下次打开恢复。
+async function setFormat(f: ExportFormat): Promise<void> {
+  format.value = f
+  await saveSettings({ lastFormat: f })
+}
+function openSettings(): void {
+  chrome.runtime.openOptionsPage()
+}
 
 // 三大平台统一适配。
 const SUPPORTED: DetectedPlatform[] = ['chatgpt', 'claude', 'gemini']
@@ -181,7 +191,11 @@ async function copyDiagnostics(): Promise<void> {
   }
 }
 
-onMounted(probe)
+onMounted(async () => {
+  const s = await loadSettings()
+  format.value = s.lastFormat
+  await probe()
+})
 </script>
 
 <template>
@@ -222,7 +236,7 @@ onMounted(probe)
         class="rounded-md py-1.5 text-xs font-medium transition"
         :class="format === f.value ? 'bg-orange-600 text-white' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'"
         :disabled="busy"
-        @click="format = f.value"
+        @click="setFormat(f.value)"
       >
         {{ f.label }}
       </button>
@@ -243,12 +257,11 @@ onMounted(probe)
     >
       选择导出（勾选部分消息）
     </button>
-    <button
-      class="mt-2 w-full text-xs text-neutral-400 hover:text-neutral-200 transition disabled:opacity-40"
-      :disabled="busy"
-      @click="probe"
-    >
-      重新检测
-    </button>
+    <div class="mt-2 flex items-center justify-between text-xs">
+      <button class="text-neutral-400 hover:text-neutral-200 transition disabled:opacity-40" :disabled="busy" @click="probe">
+        重新检测
+      </button>
+      <button class="text-neutral-400 hover:text-neutral-200 transition" @click="openSettings">设置</button>
+    </div>
   </div>
 </template>

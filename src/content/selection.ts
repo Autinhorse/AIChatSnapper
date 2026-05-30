@@ -10,6 +10,7 @@
 import type { DOMAdapter } from './adapters/types'
 import { messageKey } from './adapters/shared'
 import type { ExportFormat } from '@/shared/serializers'
+import { loadSettings, saveSettings } from '@/shared/settings'
 
 const TOOLBAR_TAG = 'aichatsnapper-toolbar'
 const CHECKBOX_TAG = 'aichatsnapper-check'
@@ -28,9 +29,10 @@ type SelMode = 'allExcept' | 'only'
 // 单例控制器。入口由 Popup「选择导出」按钮触发（SET_SELECTION_MODE），不再常驻浮动 launcher。
 let controller: SelectionController | null = null
 
-/** content script 在受支持平台调用一次：创建（但不显示）选择控制器。 */
+/** content script 在受支持平台调用一次：创建（但不显示）选择控制器，并跟随用户上次格式。 */
 export function initSelectionUI(adapter: DOMAdapter): void {
   if (!controller) controller = new SelectionController(adapter)
+  void loadSettings().then((s) => controller?.setDefaultFormat(s.lastFormat))
 }
 
 /** 进入/退出选择模式：on=true 弹出浮动面板 + 每条消息 checkbox；返回是否已激活。 */
@@ -62,6 +64,12 @@ class SelectionController {
   private root: ShadowRoot | null = null
 
   constructor(private readonly adapter: DOMAdapter) {}
+
+  /** 跟随用户上次格式（Popup/设置页同步）；面板未显示时仅更新内部值。 */
+  setDefaultFormat(f: ExportFormat): void {
+    this.format = f
+    if (this.active) this.render()
+  }
 
   // ── 选中模型 ───────────────────────────────────────────────
   private keyOf(el: HTMLElement): string {
@@ -150,6 +158,7 @@ class SelectionController {
         const fmt = btn.getAttribute('data-fmt')
         if (fmt) {
           this.format = fmt as ExportFormat
+          void saveSettings({ lastFormat: this.format }) // 与 Popup/设置页记忆同步
           this.render()
           return
         }

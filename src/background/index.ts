@@ -3,6 +3,7 @@
 import type { BackgroundRequest, BackgroundResponse, OffscreenResponse } from '@/shared/messages'
 import type { Conversation } from '@/shared/conversation'
 import { serialize, type TextFormat } from '@/shared/serializers'
+import { buildNameBase, loadSettings } from '@/shared/settings'
 
 const OFFSCREEN_URL = 'src/offscreen/index.html'
 
@@ -10,15 +11,9 @@ chrome.runtime.onInstalled.addListener(() => {
   console.log('[AIChatSnapper] service worker installed')
 })
 
-/** 文件名清洗：去掉非法字符，限长。M8 接入模板（{title}{date}{platform}）。 */
-function sanitizeBase(title: string): string {
-  const cleaned = title.replace(/[\\/:*?"<>|\n\r\t]+/g, ' ').replace(/\s+/g, ' ').trim()
-  return (cleaned || 'conversation').slice(0, 120)
-}
-
-async function doExportText(conv: Conversation, format: TextFormat): Promise<BackgroundResponse> {
+async function doExportText(conv: Conversation, format: TextFormat, subdir: string, base: string): Promise<BackgroundResponse> {
   const file = serialize(conv, format)
-  const filename = `AIChatSnapper/${sanitizeBase(conv.title)}.${file.ext}`
+  const filename = `${subdir}/${base}.${file.ext}`
   const url = `data:${file.mime};charset=utf-8,${encodeURIComponent(file.content)}`
   const downloadId = await chrome.downloads.download({ url, filename, saveAs: false })
   return { type: 'EXPORTED', filename, downloadId }
@@ -36,7 +31,7 @@ async function ensureFreshOffscreen(): Promise<void> {
   })
 }
 
-async function doExportPdf(conv: Conversation): Promise<BackgroundResponse> {
+async function doExportPdf(conv: Conversation, subdir: string, base: string): Promise<BackgroundResponse> {
   await ensureFreshOffscreen()
   const res = (await chrome.runtime.sendMessage({
     type: 'RENDER_PDF',
@@ -46,12 +41,12 @@ async function doExportPdf(conv: Conversation): Promise<BackgroundResponse> {
   if (res.type !== 'PDF_RENDERED') {
     return { type: 'ERROR', message: res.type === 'ERROR' ? res.message : 'PDF 渲染失败' }
   }
-  const filename = `AIChatSnapper/${sanitizeBase(conv.title)}.pdf`
+  const filename = `${subdir}/${base}.pdf`
   const downloadId = await chrome.downloads.download({ url: res.url, filename, saveAs: false })
   return { type: 'EXPORTED', filename, downloadId }
 }
 
-async function doExportDocx(conv: Conversation): Promise<BackgroundResponse> {
+async function doExportDocx(conv: Conversation, subdir: string, base: string): Promise<BackgroundResponse> {
   await ensureFreshOffscreen()
   const res = (await chrome.runtime.sendMessage({
     type: 'RENDER_DOCX',
@@ -61,7 +56,7 @@ async function doExportDocx(conv: Conversation): Promise<BackgroundResponse> {
   if (res.type !== 'DOCX_RENDERED') {
     return { type: 'ERROR', message: res.type === 'ERROR' ? res.message : 'Word 渲染失败' }
   }
-  const filename = `AIChatSnapper/${sanitizeBase(conv.title)}.docx`
+  const filename = `${subdir}/${base}.docx`
   const downloadId = await chrome.downloads.download({ url: res.url, filename, saveAs: false })
   return { type: 'EXPORTED', filename, downloadId }
 }
@@ -70,10 +65,13 @@ async function handle(msg: BackgroundRequest): Promise<BackgroundResponse> {
   switch (msg.type) {
     case 'GET_VERSION':
       return { type: 'VERSION', version: chrome.runtime.getManifest().version }
-    case 'EXPORT':
-      if (msg.format === 'pdf') return doExportPdf(msg.conversation)
-      if (msg.format === 'docx') return doExportDocx(msg.conversation)
-      return doExportText(msg.conversation, msg.format)
+    case 'EXPORT': {
+      // 文件名按用户设置的模板生成；一次导出共用同一 {subdir, base}（多文件场景不漂移）。
+      const { subdir, base } = buildNameBase(msg.conversation, await loadSettings())
+      if (msg.format === 'pdf') return doExportPdf(msg.conversation, subdir, base)
+      if (msg.format === 'docx') return doExportDocx(msg.conversation, subdir, base)
+      return doExportText(msg.conversation, msg.format, subdir, base)
+    }
     default:
       return { type: 'ERROR', message: `unknown background message: ${String((msg as { type?: unknown }).type)}` }
   }
