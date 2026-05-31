@@ -3,10 +3,10 @@ import { serializeJson } from './json'
 import { serializeMarkdown } from './markdown'
 import { serializeTxt } from './txt'
 
-// 导出格式。文本格式走 serialize()；二进制格式 'pdf'(M5)/'docx'(M6) 各走 offscreen 渲染管线。
-export type ExportFormat = 'json' | 'markdown' | 'txt' | 'pdf' | 'docx'
-/** 文本类格式（serialize() 处理的子集，不含二进制 pdf/docx）。 */
-export type TextFormat = Exclude<ExportFormat, 'pdf' | 'docx'>
+// 导出格式。文本格式走 serialize()；二进制格式 'pdf'(M5)/'docx'(M6)/'image'(M13) 各走 offscreen 渲染管线。
+export type ExportFormat = 'json' | 'markdown' | 'txt' | 'pdf' | 'docx' | 'image'
+/** 文本类格式（serialize() 处理的子集，不含二进制 pdf/docx/image）。 */
+export type TextFormat = Exclude<ExportFormat, 'pdf' | 'docx' | 'image'>
 
 export interface SerializedFile {
   /** MIME 类型，用于 data URL。 */

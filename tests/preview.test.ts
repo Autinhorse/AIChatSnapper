@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Conversation } from '@/shared/conversation'
-import { previewBodyHtml, esc } from '@/shared/preview'
+import { previewBodyHtml, esc, buildCardHtml } from '@/shared/preview'
 import { serialize } from '@/shared/serializers'
 import { buildDocDefinition } from '@/shared/pdf/doc-definition'
 
@@ -69,5 +69,22 @@ describe('preface in serializers', () => {
     const noPreface: Conversation = { ...conv, preface: undefined }
     const md = serialize(noPreface, 'markdown').content
     expect(md).not.toContain('仅供参考。')
+  })
+})
+
+describe('buildCardHtml (M13 share card)', () => {
+  it('produces self-contained html with title, body and branding', () => {
+    const html = buildCardHtml(conv)
+    expect(html).toContain('<style>') // 内联样式自包含
+    expect(html).toContain('预览测试') // 标题
+    expect(html).toContain('<strong>粗</strong>') // 复用 previewBodyHtml
+    expect(html).toContain('AI Chat Snapper · browserextensions.co/aichatsnapper') // 免费版署名
+    expect(html).toContain('width:720px') // 默认宽度
+  })
+  it('honors width/theme/branding options', () => {
+    const html = buildCardHtml(conv, { width: 600, theme: 'dark', branding: false })
+    expect(html).toContain('width:600px')
+    expect(html).toContain('#0b1220') // 深色背景
+    expect(html).not.toContain('browserextensions.co/aichatsnapper') // 关闭署名
   })
 })

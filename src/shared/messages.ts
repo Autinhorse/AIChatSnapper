@@ -76,6 +76,7 @@ export type BackgroundResponse = VersionResponse | ExportedResponse | ErrorRespo
 export type OffscreenRequest =
   | { type: 'RENDER_PDF'; conversation: Conversation; options?: PdfOptions }
   | { type: 'RENDER_DOCX'; conversation: Conversation; options?: { version?: string } }
+  | { type: 'RENDER_IMAGE'; conversation: Conversation; options?: { theme?: 'light' | 'dark'; width?: number } }
 export interface PdfRenderedResponse {
   type: 'PDF_RENDERED'
   /** offscreen 上下文创建的 blob: URL，由 SW 交给 chrome.downloads 下载。 */
@@ -86,7 +87,12 @@ export interface DocxRenderedResponse {
   /** offscreen 上下文创建的 blob: URL，由 SW 交给 chrome.downloads 下载。 */
   url: string
 }
-export type OffscreenResponse = PdfRenderedResponse | DocxRenderedResponse | ErrorResponse
+export interface ImageRenderedResponse {
+  type: 'IMAGE_RENDERED'
+  /** offscreen 上下文创建的 blob: URL，由 SW 交给 chrome.downloads 下载。 */
+  url: string
+}
+export type OffscreenResponse = PdfRenderedResponse | DocxRenderedResponse | ImageRenderedResponse | ErrorResponse
 
 /** 从 URL 主机名判定平台。Content Script 与 Popup 共用。 */
 export function detectPlatform(url: string): DetectedPlatform {

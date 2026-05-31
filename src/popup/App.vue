@@ -26,6 +26,7 @@ function platformLabel(p: DetectedPlatform): string {
 const FORMATS: { value: ExportFormat; label: string }[] = [
   { value: 'pdf', label: 'PDF' },
   { value: 'docx', label: 'Word' },
+  { value: 'image', label: 'PNG' },
   { value: 'markdown', label: 'MD' },
   { value: 'txt', label: 'TXT' },
   { value: 'json', label: 'JSON' },
@@ -250,7 +251,7 @@ onMounted(async () => {
       {{ t('popup.copyDiagnostics') }}
     </button>
 
-    <div class="mt-3 grid grid-cols-5 gap-1">
+    <div class="mt-3 grid grid-cols-6 gap-1">
       <button
         v-for="f in FORMATS"
         :key="f.value"

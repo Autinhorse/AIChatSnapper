@@ -14,6 +14,7 @@ const PAYLOAD_KEY = 'previewPayload'
 const FORMATS: { value: ExportFormat; label: string; ext: string }[] = [
   { value: 'pdf', label: 'PDF', ext: 'pdf' },
   { value: 'docx', label: 'Word', ext: 'docx' },
+  { value: 'image', label: 'PNG', ext: 'png' },
   { value: 'markdown', label: 'Markdown', ext: 'md' },
   { value: 'txt', label: 'TXT', ext: 'txt' },
   { value: 'json', label: 'JSON', ext: 'json' },

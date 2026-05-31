@@ -156,9 +156,47 @@ async function renderDocx(msg: Extract<OffscreenRequest, { type: 'RENDER_DOCX' }
   return { type: 'DOCX_RENDERED', url: URL.createObjectURL(blob) }
 }
 
+// ── 图片 / 长图分享卡片渲染（M13）────────────────────────────────
+// 走「我们自己生成的干净 HTML（buildCardHtml）→ html2canvas」路线——受控环境，绕开当年截任意网页的坑。
+// html2canvas 动态 import 隔离（仅图片导出时拉），离屏 DOM 渲染后 toBlob PNG。
+async function renderImage(msg: Extract<OffscreenRequest, { type: 'RENDER_IMAGE' }>): Promise<OffscreenResponse> {
+  console.log(`[AIChatSnapper] 渲染图片：${msg.conversation.messages.length} 条消息`)
+  const { buildCardHtml } = await import('@/shared/preview')
+  const html2canvas = (await import('html2canvas')).default
+  const width = msg.options?.width ?? 720
+  const host = document.createElement('div')
+  // 离屏但需参与布局（不能 display:none，否则 html2canvas 量不到尺寸）。
+  host.setAttribute('style', `position:fixed; left:-99999px; top:0; width:${width}px; z-index:-1;`)
+  host.innerHTML = buildCardHtml(msg.conversation, { width, theme: msg.options?.theme })
+  document.body.appendChild(host)
+  try {
+    const card = host.firstElementChild as HTMLElement
+    const canvas = await html2canvas(card, {
+      backgroundColor: msg.options?.theme === 'dark' ? '#0b1220' : '#ffffff',
+      scale: 2, // 2x 超采样，分享图清晰
+      useCORS: true,
+      logging: false,
+      windowWidth: width,
+    })
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+    if (!blob) throw new Error('canvas.toBlob 返回空')
+    console.log(`[AIChatSnapper] 图片完成：${(blob.size / 1024).toFixed(0)} KB, ${canvas.width}×${canvas.height}`)
+    return { type: 'IMAGE_RENDERED', url: URL.createObjectURL(blob) }
+  } finally {
+    host.remove()
+  }
+}
+
 chrome.runtime.onMessage.addListener((raw, _sender, sendResponse) => {
   const msg = raw as OffscreenRequest
-  const render = msg?.type === 'RENDER_PDF' ? renderPdf(msg) : msg?.type === 'RENDER_DOCX' ? renderDocx(msg) : null
+  const render =
+    msg?.type === 'RENDER_PDF'
+      ? renderPdf(msg)
+      : msg?.type === 'RENDER_DOCX'
+        ? renderDocx(msg)
+        : msg?.type === 'RENDER_IMAGE'
+          ? renderImage(msg)
+          : null
   if (!render) return false // 不是给 offscreen 的，放行给其它监听者
   render
     .then(sendResponse)
@@ -169,4 +207,4 @@ chrome.runtime.onMessage.addListener((raw, _sender, sendResponse) => {
   return true
 })
 
-console.log('[AIChatSnapper] offscreen PDF/Word renderer ready')
+console.log('[AIChatSnapper] offscreen PDF/Word/Image renderer ready')

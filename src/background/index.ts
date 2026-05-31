@@ -61,6 +61,21 @@ async function doExportDocx(conv: Conversation, subdir: string, base: string): P
   return { type: 'EXPORTED', filename, downloadId }
 }
 
+async function doExportImage(conv: Conversation, subdir: string, base: string, theme: 'light' | 'dark'): Promise<BackgroundResponse> {
+  await ensureFreshOffscreen()
+  const res = (await chrome.runtime.sendMessage({
+    type: 'RENDER_IMAGE',
+    conversation: conv,
+    options: { theme },
+  })) as OffscreenResponse
+  if (res.type !== 'IMAGE_RENDERED') {
+    return { type: 'ERROR', message: res.type === 'ERROR' ? res.message : '图片渲染失败' }
+  }
+  const filename = `${subdir}/${base}.png`
+  const downloadId = await chrome.downloads.download({ url: res.url, filename, saveAs: false })
+  return { type: 'EXPORTED', filename, downloadId }
+}
+
 async function handle(msg: BackgroundRequest): Promise<BackgroundResponse> {
   switch (msg.type) {
     case 'GET_VERSION':
@@ -74,6 +89,7 @@ async function handle(msg: BackgroundRequest): Promise<BackgroundResponse> {
       const base = msg.filenameBase ? sanitizeFilename(msg.filenameBase, nb.base) : nb.base
       if (msg.format === 'pdf') return doExportPdf(msg.conversation, subdir, base, settings.pdf)
       if (msg.format === 'docx') return doExportDocx(msg.conversation, subdir, base)
+      if (msg.format === 'image') return doExportImage(msg.conversation, subdir, base, settings.pdf.theme)
       return doExportText(msg.conversation, msg.format, subdir, base)
     }
     default:

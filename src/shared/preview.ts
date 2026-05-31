@@ -2,7 +2,7 @@
 // 文本内容一律 HTML 转义（防注入）；结构标签由本模块产出。行内复用 parseInline、公式转 Unicode 近似。
 
 import type { Conversation, ContentBlock, ListBlock, TableBlock } from '@/shared/conversation'
-import { roleLabel } from './serializers/common'
+import { platformName, roleLabel } from './serializers/common'
 import { parseInline } from './inline'
 import { latexToUnicode } from './latex-unicode'
 
@@ -78,4 +78,64 @@ export function previewBodyHtml(conv: Conversation): string {
       return `<section class="msg">${role}${m.content.map(blockHtml).join('')}</section>`
     })
     .join('')
+}
+
+export interface CardOptions {
+  /** 卡片宽度(px)，默认 720。 */
+  width?: number
+  /** 深浅主题，默认 light。 */
+  theme?: 'light' | 'dark'
+  /** 免费版品牌署名行，默认显示。 */
+  branding?: boolean
+}
+
+/**
+ * 自包含「分享卡片」HTML（含内联 <style>，可直接喂 html2canvas/长图，M13）。纯函数、文本已转义。
+ * 复用 previewBodyHtml；头部标题/来源/时间 + 可选前言 + 正文 + 免费版署名。
+ */
+export function buildCardHtml(conv: Conversation, opts: CardOptions = {}): string {
+  const width = opts.width ?? 720
+  const dark = opts.theme === 'dark'
+  const bg = dark ? '#0b1220' : '#ffffff'
+  const fg = dark ? '#e5e7eb' : '#1f2937'
+  const muted = dark ? '#9ca3af' : '#6b7280'
+  const rule = dark ? '#374151' : '#e5e7eb'
+  const codeBg = dark ? '#1f2937' : '#f3f4f6'
+  const preface = conv.preface?.trim()
+    ? `<div class="card-preface">${conv.preface.trim().split(/\n{2,}/).map((p) => `<p>${esc(p.trim()).replace(/\n/g, '<br>')}</p>`).join('')}</div>`
+    : ''
+  const brand = opts.branding === false ? '' : `<div class="card-foot">AI Chat Snapper · browserextensions.co/aichatsnapper</div>`
+  return `<div class="ai-card" style="width:${width}px;background:${bg};color:${fg}">
+    <style>
+      .ai-card{box-sizing:border-box;padding:28px 32px;font-family:-apple-system,system-ui,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;font-size:15px;line-height:1.65}
+      .ai-card *{box-sizing:border-box}
+      .ai-card .card-title{font-size:22px;font-weight:700;margin:0 0 4px}
+      .ai-card .card-meta{font-size:12px;color:${muted};margin:0}
+      .ai-card .card-preface{font-style:italic;color:${muted};margin:12px 0}
+      .ai-card hr{border:none;border-top:1px solid ${rule};margin:16px 0}
+      .ai-card .role{font-weight:600;margin:18px 0 6px}
+      .ai-card .role-user{color:${dark ? '#34d399' : '#047857'}}
+      .ai-card .role-assistant{color:${dark ? '#93c5fd' : '#1d4ed8'}}
+      .ai-card .msg+.msg{border-top:1px solid ${rule};padding-top:4px}
+      .ai-card p{margin:.5em 0}
+      .ai-card h1,.ai-card h2,.ai-card h3,.ai-card h4{font-weight:700;margin:.7em 0 .35em}
+      .ai-card pre{background:${codeBg};border-radius:8px;padding:12px 14px;overflow:hidden;white-space:pre-wrap;word-break:break-word;font-size:13px}
+      .ai-card code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+      .ai-card :not(pre)>code{background:${codeBg};color:${dark ? '#fca5a5' : '#b91c1c'};padding:.1em .3em;border-radius:4px}
+      .ai-card ul,.ai-card ol{margin:.5em 0 .5em 1.4em}
+      .ai-card ul{list-style:disc}.ai-card ol{list-style:decimal}
+      .ai-card blockquote{border-left:3px solid ${rule};padding-left:.75em;color:${muted};margin:.5em 0}
+      .ai-card table{border-collapse:collapse;margin:.5em 0;font-size:.9em}
+      .ai-card th,.ai-card td{border:1px solid ${rule};padding:.3em .6em}
+      .ai-card img{max-width:100%;border-radius:6px}
+      .ai-card details{background:${codeBg};border:1px solid ${rule};border-radius:8px;padding:.5em .75em;margin:.5em 0;color:${muted}}
+      .ai-card .card-foot{margin-top:20px;padding-top:12px;border-top:1px solid ${rule};font-size:11px;color:${muted};text-align:center}
+    </style>
+    <div class="card-title">${esc(conv.title)}</div>
+    <p class="card-meta">${esc(platformName(conv.platform))} · ${esc(conv.capturedAt)}</p>
+    ${preface}
+    <hr/>
+    <div class="card-body">${previewBodyHtml(conv)}</div>
+    ${brand}
+  </div>`
 }
