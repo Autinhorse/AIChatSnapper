@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import type { Conversation } from '@/shared/conversation'
 import type { ExportFormat } from '@/shared/serializers'
+import type { MarginPreset, PageSize, PdfTheme } from '@/shared/pdf/doc-definition'
 import { buildNameBase, loadSettings, saveSettings, TEMPLATE_VARS, type Settings } from '@/shared/settings'
 
 const FORMATS: { value: ExportFormat; label: string; ext: string }[] = [
@@ -16,8 +17,29 @@ const filenameTemplate = ref('{title}')
 const lastFormat = ref<ExportFormat>('pdf')
 const subdir = ref('AIChatSnapper')
 const includeThinking = ref(false)
+// PDF 高度自定义（M10）
+const pdfPageSize = ref<PageSize>('A4')
+const pdfMargin = ref<MarginPreset>('normal')
+const pdfFontSize = ref(10)
+const pdfTheme = ref<PdfTheme>('light')
+const pdfToc = ref(false)
+const pdfHeaderMeta = ref(true)
 const saved = ref(false)
 const loaded = ref(false)
+
+const PAGE_SIZES: { value: PageSize; label: string }[] = [
+  { value: 'A4', label: 'A4' },
+  { value: 'LETTER', label: 'Letter' },
+]
+const MARGINS: { value: MarginPreset; label: string }[] = [
+  { value: 'narrow', label: '窄' },
+  { value: 'normal', label: '标准' },
+  { value: 'wide', label: '宽' },
+]
+const THEMES: { value: PdfTheme; label: string }[] = [
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+]
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 let templateInput: HTMLInputElement | null = null
 
@@ -33,10 +55,8 @@ const sample: Conversation = {
 
 const preview = computed(() => {
   const { subdir: sd, base } = buildNameBase(sample, {
-    lastFormat: lastFormat.value,
     filenameTemplate: filenameTemplate.value,
     subdir: subdir.value,
-    includeThinking: includeThinking.value,
   })
   const ext = FORMATS.find((f) => f.value === lastFormat.value)?.ext ?? 'pdf'
   return `${sd}/${base}.${ext}`
@@ -48,20 +68,36 @@ onMounted(async () => {
   lastFormat.value = s.lastFormat
   subdir.value = s.subdir
   includeThinking.value = s.includeThinking
+  pdfPageSize.value = s.pdf.pageSize
+  pdfMargin.value = s.pdf.margin
+  pdfFontSize.value = s.pdf.fontSize
+  pdfTheme.value = s.pdf.theme
+  pdfToc.value = s.pdf.toc
+  pdfHeaderMeta.value = s.pdf.headerMeta
   loaded.value = true
 })
 
 // 加载完成后任意改动自动保存（防抖），显示「已保存」。
-watch([filenameTemplate, lastFormat, subdir, includeThinking], () => {
-  if (!loaded.value) return
-  if (saveTimer) clearTimeout(saveTimer)
-  saveTimer = setTimeout(async () => {
-    const patch: Partial<Settings> = {
-      filenameTemplate: filenameTemplate.value.trim() || '{title}',
-      lastFormat: lastFormat.value,
-      subdir: subdir.value.trim() || 'AIChatSnapper',
-      includeThinking: includeThinking.value,
-    }
+watch(
+  [filenameTemplate, lastFormat, subdir, includeThinking, pdfPageSize, pdfMargin, pdfFontSize, pdfTheme, pdfToc, pdfHeaderMeta],
+  () => {
+    if (!loaded.value) return
+    if (saveTimer) clearTimeout(saveTimer)
+    saveTimer = setTimeout(async () => {
+      const patch: Partial<Settings> = {
+        filenameTemplate: filenameTemplate.value.trim() || '{title}',
+        lastFormat: lastFormat.value,
+        subdir: subdir.value.trim() || 'AIChatSnapper',
+        includeThinking: includeThinking.value,
+        pdf: {
+          pageSize: pdfPageSize.value,
+          margin: pdfMargin.value,
+          fontSize: Math.min(16, Math.max(8, Math.round(pdfFontSize.value) || 10)),
+          theme: pdfTheme.value,
+          toc: pdfToc.value,
+          headerMeta: pdfHeaderMeta.value,
+        },
+      }
     await saveSettings(patch)
     saved.value = true
     setTimeout(() => (saved.value = false), 1500)
@@ -89,6 +125,12 @@ function resetDefaults(): void {
   lastFormat.value = 'pdf'
   subdir.value = 'AIChatSnapper'
   includeThinking.value = false
+  pdfPageSize.value = 'A4'
+  pdfMargin.value = 'normal'
+  pdfFontSize.value = 10
+  pdfTheme.value = 'light'
+  pdfToc.value = false
+  pdfHeaderMeta.value = true
 }
 </script>
 
@@ -150,6 +192,66 @@ function resetDefaults(): void {
           class="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
           placeholder="AIChatSnapper"
         />
+      </section>
+
+      <section class="bg-white rounded-xl border border-neutral-200 p-5 mb-4">
+        <h2 class="text-sm font-semibold mb-3">PDF 自定义</h2>
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-neutral-600">页面大小</span>
+            <div class="flex gap-1.5">
+              <button
+                v-for="p in PAGE_SIZES"
+                :key="p.value"
+                class="rounded-md px-3 py-1 text-xs font-medium border transition"
+                :class="pdfPageSize === p.value ? 'bg-orange-600 text-white border-orange-600' : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-50'"
+                @click="pdfPageSize = p.value"
+              >
+                {{ p.label }}
+              </button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-neutral-600">页边距</span>
+            <div class="flex gap-1.5">
+              <button
+                v-for="m in MARGINS"
+                :key="m.value"
+                class="rounded-md px-3 py-1 text-xs font-medium border transition"
+                :class="pdfMargin === m.value ? 'bg-orange-600 text-white border-orange-600' : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-50'"
+                @click="pdfMargin = m.value"
+              >
+                {{ m.label }}
+              </button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-neutral-600">主题</span>
+            <div class="flex gap-1.5">
+              <button
+                v-for="t in THEMES"
+                :key="t.value"
+                class="rounded-md px-3 py-1 text-xs font-medium border transition"
+                :class="pdfTheme === t.value ? 'bg-orange-600 text-white border-orange-600' : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-50'"
+                @click="pdfTheme = t.value"
+              >
+                {{ t.label }}
+              </button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-neutral-600">正文字号 {{ pdfFontSize }}pt</span>
+            <input v-model.number="pdfFontSize" type="range" min="8" max="16" step="1" class="w-40 accent-orange-600" />
+          </div>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input v-model="pdfToc" type="checkbox" class="w-4 h-4 accent-orange-600" />
+            <span class="text-xs text-neutral-700">生成目录（列出各提问，可点击跳转）</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input v-model="pdfHeaderMeta" type="checkbox" class="w-4 h-4 accent-orange-600" />
+            <span class="text-xs text-neutral-700">显示来源与导出时间</span>
+          </label>
+        </div>
       </section>
 
       <section class="bg-white rounded-xl border border-neutral-200 p-5 mb-4">

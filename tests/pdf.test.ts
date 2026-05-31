@@ -49,6 +49,44 @@ describe('buildDocDefinition', () => {
   })
 })
 
+describe('PDF customization (M10)', () => {
+  it('applies margin presets', () => {
+    expect(buildDocDefinition(conv, { margin: 'narrow' }).pageMargins).toEqual([28, 28, 28, 40])
+    expect(buildDocDefinition(conv, { margin: 'wide' }).pageMargins).toEqual([64, 56, 64, 64])
+    expect(buildDocDefinition(conv).pageMargins).toEqual([40, 40, 40, 50]) // 默认 normal
+  })
+
+  it('scales base font size', () => {
+    expect(buildDocDefinition(conv, { fontSize: 13 }).defaultStyle?.fontSize).toBe(13)
+    // 标题按比例放大（18 * 13/10 = 23.4 → 23）
+    const styles = buildDocDefinition(conv, { fontSize: 13 }).styles as Record<string, { fontSize: number }>
+    expect(styles.title.fontSize).toBe(23)
+  })
+
+  it('dark theme adds a page background and light text', () => {
+    const dd = buildDocDefinition(conv, { theme: 'dark' })
+    expect(typeof dd.background).toBe('function')
+    expect(dd.defaultStyle?.color).toBe('#e5e7eb')
+    // 浅色无整页背景
+    expect(buildDocDefinition(conv, { theme: 'light' }).background).toBeUndefined()
+  })
+
+  it('toc adds a table-of-contents node and marks user turns as tocItem', () => {
+    const json = JSON.stringify(buildDocDefinition(conv, { toc: true }))
+    expect(json).toContain('"toc"')
+    expect(json).toContain('"tocItem":true')
+    // 关闭时无 toc
+    expect(JSON.stringify(buildDocDefinition(conv, { toc: false }))).not.toContain('"toc"')
+  })
+
+  it('headerMeta:false hides source/time meta lines but keeps the title', () => {
+    const json = JSON.stringify(buildDocDefinition(conv, { headerMeta: false }))
+    expect(json).toContain('PDF 测试') // 标题仍在
+    expect(json).not.toContain('导出时间')
+    expect(JSON.stringify(buildDocDefinition(conv, { headerMeta: true }))).toContain('导出时间')
+  })
+})
+
 describe('math rendering', () => {
   const mathConv: Conversation = {
     ...conv,

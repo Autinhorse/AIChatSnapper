@@ -4,6 +4,20 @@
 import type { Conversation } from '@/shared/conversation'
 import { platformName } from '@/shared/serializers/common'
 import type { ExportFormat } from '@/shared/serializers'
+import type { MarginPreset, PageSize, PdfTheme } from '@/shared/pdf/doc-definition'
+
+/** PDF 高度自定义（M10）。 */
+export interface PdfSettings {
+  pageSize: PageSize
+  margin: MarginPreset
+  /** 正文基础字号(pt)，8–16。 */
+  fontSize: number
+  theme: PdfTheme
+  /** 生成目录（列出各用户提问，可跳转）。 */
+  toc: boolean
+  /** 文档头显示来源 / 导出时间 / 模型元信息。 */
+  headerMeta: boolean
+}
 
 export interface Settings {
   /** 上次使用的导出格式（Popup / 浮动面板记忆）。 */
@@ -14,6 +28,17 @@ export interface Settings {
   subdir: string
   /** 导出是否包含模型的思考过程 / 推理步骤 / Deep Research（M9）。默认关——思考是中间过程。 */
   includeThinking: boolean
+  /** PDF 高度自定义（M10）。 */
+  pdf: PdfSettings
+}
+
+export const DEFAULT_PDF_SETTINGS: PdfSettings = {
+  pageSize: 'A4',
+  margin: 'normal',
+  fontSize: 10,
+  theme: 'light',
+  toc: false,
+  headerMeta: true,
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -21,6 +46,7 @@ export const DEFAULT_SETTINGS: Settings = {
   filenameTemplate: '{title}',
   subdir: 'AIChatSnapper',
   includeThinking: false,
+  pdf: DEFAULT_PDF_SETTINGS,
 }
 
 /** 可用模板变量（Options 页插入按钮 + 帮助）。 */
@@ -31,9 +57,11 @@ const KEY = 'settings'
 export async function loadSettings(): Promise<Settings> {
   try {
     const got = await chrome.storage.local.get(KEY)
-    return { ...DEFAULT_SETTINGS, ...((got?.[KEY] as Partial<Settings> | undefined) ?? {}) }
+    const saved = (got?.[KEY] as Partial<Settings> | undefined) ?? {}
+    // 嵌套 pdf 需深合并：浅合并会因旧存档缺新字段而丢默认值。
+    return { ...DEFAULT_SETTINGS, ...saved, pdf: { ...DEFAULT_PDF_SETTINGS, ...(saved.pdf ?? {}) } }
   } catch {
-    return { ...DEFAULT_SETTINGS }
+    return { ...DEFAULT_SETTINGS, pdf: { ...DEFAULT_PDF_SETTINGS } }
   }
 }
 
@@ -77,6 +105,9 @@ export function buildBase(conv: Conversation, template: string): string {
  * 一次性生成 {subdir, base}。同一次导出多文件共用同一 base，避免逐次 new Date() 时间戳漂移致不同名
  * （CLAUDE.md §四「同一次导出多文件须共用文件名主干」）。当前单文件，先建立此约定供后续复用。
  */
-export function buildNameBase(conv: Conversation, settings: Settings): { subdir: string; base: string } {
+export function buildNameBase(
+  conv: Conversation,
+  settings: Pick<Settings, 'filenameTemplate' | 'subdir'>,
+): { subdir: string; base: string } {
   return { subdir: sanitizeFilename(settings.subdir, 'AIChatSnapper'), base: buildBase(conv, settings.filenameTemplate) }
 }

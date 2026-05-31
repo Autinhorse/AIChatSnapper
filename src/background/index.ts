@@ -3,7 +3,7 @@
 import type { BackgroundRequest, BackgroundResponse, OffscreenResponse } from '@/shared/messages'
 import type { Conversation } from '@/shared/conversation'
 import { serialize, type TextFormat } from '@/shared/serializers'
-import { buildNameBase, loadSettings } from '@/shared/settings'
+import { buildNameBase, loadSettings, type PdfSettings } from '@/shared/settings'
 
 const OFFSCREEN_URL = 'src/offscreen/index.html'
 
@@ -31,12 +31,12 @@ async function ensureFreshOffscreen(): Promise<void> {
   })
 }
 
-async function doExportPdf(conv: Conversation, subdir: string, base: string): Promise<BackgroundResponse> {
+async function doExportPdf(conv: Conversation, subdir: string, base: string, pdf: PdfSettings): Promise<BackgroundResponse> {
   await ensureFreshOffscreen()
   const res = (await chrome.runtime.sendMessage({
     type: 'RENDER_PDF',
     conversation: conv,
-    options: { version: chrome.runtime.getManifest().version },
+    options: { version: chrome.runtime.getManifest().version, ...pdf },
   })) as OffscreenResponse
   if (res.type !== 'PDF_RENDERED') {
     return { type: 'ERROR', message: res.type === 'ERROR' ? res.message : 'PDF 渲染失败' }
@@ -67,8 +67,9 @@ async function handle(msg: BackgroundRequest): Promise<BackgroundResponse> {
       return { type: 'VERSION', version: chrome.runtime.getManifest().version }
     case 'EXPORT': {
       // 文件名按用户设置的模板生成；一次导出共用同一 {subdir, base}（多文件场景不漂移）。
-      const { subdir, base } = buildNameBase(msg.conversation, await loadSettings())
-      if (msg.format === 'pdf') return doExportPdf(msg.conversation, subdir, base)
+      const settings = await loadSettings()
+      const { subdir, base } = buildNameBase(msg.conversation, settings)
+      if (msg.format === 'pdf') return doExportPdf(msg.conversation, subdir, base, settings.pdf)
       if (msg.format === 'docx') return doExportDocx(msg.conversation, subdir, base)
       return doExportText(msg.conversation, msg.format, subdir, base)
     }

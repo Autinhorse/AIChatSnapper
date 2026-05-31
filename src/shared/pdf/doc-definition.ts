@@ -1,7 +1,7 @@
 // ConversationModel → pdfmake docDefinition（纯函数，无 DOM，可 vitest 测）。
 // pdfmake 在 offscreen 里据此渲染矢量 PDF（文字可选可搜）。
-// S1：Latin/Roboto，文字/标题/列表/表格/引用/代码(mono 缺省用 Roboto)/分页/文档头。
-// 代码高亮(S3)、CJK 字体(S2)、公式 SVG(S4)、图片内嵌后续切片接入。
+// M10：PDF 高度自定义——页面大小 / 边距预设 / 基础字号 / 深浅主题 / 目录(TOC) / 来源时间元信息开关。
+// 代码高亮、CJK 字体、公式 SVG、行内 Unicode 降级见各 import。
 
 import type { Content, StyleDictionary, TDocumentDefinitions } from 'pdfmake/interfaces'
 import type {
@@ -21,9 +21,23 @@ import { latexToUnicode, degradeScripts } from '@/shared/latex-unicode'
 /** LaTeX → SVG 渲染器（由 offscreen 注入 MathJax 实现；不传则公式降级为文本）。 */
 export type MathRenderer = (latex: string, display: boolean) => { svg: string; width: number } | null
 
+export type PageSize = 'A4' | 'LETTER'
+export type MarginPreset = 'narrow' | 'normal' | 'wide'
+export type PdfTheme = 'light' | 'dark'
+
 export interface PdfOptions {
-  /** 页面大小，默认 A4。M10 接入更多自定义。 */
-  pageSize?: 'A4' | 'LETTER'
+  /** 页面大小，默认 A4。 */
+  pageSize?: PageSize
+  /** 页边距预设，默认 normal。 */
+  margin?: MarginPreset
+  /** 正文基础字号(pt)，默认 10；标题/角色等按比例缩放。 */
+  fontSize?: number
+  /** 深浅主题，默认 light。 */
+  theme?: PdfTheme
+  /** 是否生成目录（TOC，列出各「用户提问」可跳转），默认 false。 */
+  toc?: boolean
+  /** 是否显示文档头的「来源 / 导出时间 / 模型」元信息，默认 true。 */
+  headerMeta?: boolean
   /** 默认字体名（pdfmake fonts 中已注册的）。含 CJK 时 offscreen 传 'NotoSansSC'，否则 'Roboto'。 */
   font?: string
   /** 公式渲染器。offscreen 注入 MathJax；省略则 math 块降级为 LaTeX 文本。 */
@@ -32,21 +46,46 @@ export interface PdfOptions {
   version?: string
 }
 
-// buildDocDefinition 同步执行，单线程；用模块级变量在块构建期传递 renderMath / 当前字体，避免逐层穿参。
-let currentMath: MathRenderer | undefined
-// 当前 PDF 字体名 → latexToUnicode 据此按字体真实字形覆盖过滤上下标（缺字形降级 ^x/_x，免方框）。
-let currentFont: string | undefined
+interface Palette {
+  /** 页背景（深色主题用；浅色 undefined=白）。 */
+  bg?: string
+  text: string
+  muted: string
+  rule: string
+  link: string
+  code: string
+  codeBg: string
+  codeFg: string
+  roleUser: string
+  roleAssistant: string
+}
+const LIGHT: Palette = {
+  text: '#111827', muted: '#6b7280', rule: '#e5e7eb', link: '#2563eb',
+  code: '#b91c1c', codeBg: '#f3f4f6', codeFg: '#24292e', roleUser: '#047857', roleAssistant: '#1d4ed8',
+}
+const DARK: Palette = {
+  bg: '#0b1220', text: '#e5e7eb', muted: '#9ca3af', rule: '#374151', link: '#60a5fa',
+  code: '#fca5a5', codeBg: '#1f2937', codeFg: '#e5e7eb', roleUser: '#34d399', roleAssistant: '#93c5fd',
+}
 
-const LINK_COLOR = '#2563eb'
-const CODE_COLOR = '#b91c1c'
-const MUTED = '#6b7280'
-const RULE = '#e5e7eb'
-const CONTENT_WIDTH = 515 // A4 - 默认页边距
+const PAGE_WIDTH: Record<PageSize, number> = { A4: 595.28, LETTER: 612 }
+const MARGINS: Record<MarginPreset, [number, number, number, number]> = {
+  narrow: [28, 28, 28, 40],
+  normal: [40, 40, 40, 50],
+  wide: [64, 56, 64, 64],
+}
+
+// buildDocDefinition 同步执行、单线程；用模块级变量在块构建期传递状态，避免逐层穿参。
+let currentMath: MathRenderer | undefined
+let currentFont: string | undefined
+let pal: Palette = LIGHT
+let contentWidth = 515
+let currentToc = false
 
 /** 内联 Markdown → pdfmake 文本 run 数组。 */
 function inline(text: string): Content[] {
   return parseInline(text).map((r): Content => {
-    if (r.link) return { text: degradeScripts(r.text, currentFont), link: r.link, color: LINK_COLOR, decoration: 'underline' }
+    if (r.link) return { text: degradeScripts(r.text, currentFont), link: r.link, color: pal.link, decoration: 'underline' }
     // 行内公式：pdfmake 无法在文本流中嵌 SVG → LaTeX 转 Unicode 近似（ℏ/Ψ/Ĥ/²…）+ 斜体（保留粗体）。
     if (r.math) return { text: latexToUnicode(r.text, currentFont), italics: true, bold: r.bold }
     return {
@@ -54,8 +93,7 @@ function inline(text: string): Content[] {
       text: degradeScripts(r.text, currentFont),
       bold: r.bold,
       italics: r.italic,
-      // S1 无等宽字体：行内码用颜色区分。S2/S3 接入 mono/高亮。
-      color: r.code ? CODE_COLOR : undefined,
+      color: r.code ? pal.code : undefined,
     }
   })
 }
@@ -96,33 +134,28 @@ function tableToContent(t: TableBlock): Content {
 
 function codeToContent(b: CodeBlock): Content {
   const stack: Content[] = []
-  if (b.language) stack.push({ text: b.language, color: MUTED, fontSize: 8, margin: [0, 0, 0, 2] })
-  // 语法高亮 → 着色 run（S3）。未知语言降级为无色单 run。
+  if (b.language) stack.push({ text: b.language, color: pal.muted, fontSize: 8, margin: [0, 0, 0, 2] })
+  // 语法高亮 → 着色 run。未知语言降级为无色单 run（用正文色）。
   const runs: Content[] = highlightToRuns(b.code, b.language).map((r) => ({
     text: r.text,
-    color: r.color ?? '#24292e',
+    color: r.color ?? pal.codeFg,
     preserveLeadingSpaces: true,
   }))
   stack.push({ text: runs, fontSize: 9, lineHeight: 1.2 })
   return {
     table: { widths: ['*'], body: [[{ stack, margin: [6, 6, 6, 6] }]] },
-    layout: {
-      fillColor: () => '#f3f4f6',
-      hLineWidth: () => 0,
-      vLineWidth: () => 0,
-    },
+    layout: { fillColor: () => pal.codeBg, hLineWidth: () => 0, vLineWidth: () => 0 },
     margin: [0, 4, 0, 8],
   }
 }
 
 function quoteToContent(b: QuoteBlock): Content {
   return {
-    table: { widths: ['*'], body: [[{ stack: blocksToContent(b.blocks), margin: [8, 2, 0, 2], color: MUTED }]] },
+    table: { widths: ['*'], body: [[{ stack: blocksToContent(b.blocks), margin: [8, 2, 0, 2], color: pal.muted }]] },
     layout: {
-      // 仅左边竖线，模拟引用条
       hLineWidth: () => 0,
       vLineWidth: (i: number) => (i === 0 ? 2 : 0),
-      vLineColor: () => '#d1d5db',
+      vLineColor: () => pal.rule,
     },
     margin: [0, 4, 0, 8],
   }
@@ -143,17 +176,15 @@ function blockToContent(b: ContentBlock): Content {
     case 'table':
       return tableToContent(b)
     case 'image':
-      // S1：占位链接（真实内嵌需 offscreen 取字节，后续切片）。
-      return { text: `🖼 ${b.alt || '图片'}`, link: b.src, color: LINK_COLOR, style: 'paragraph' }
+      return { text: `🖼 ${b.alt || '图片'}`, link: b.src, color: pal.link, style: 'paragraph' }
     case 'math': {
-      // S4：MathJax→SVG 矢量；无渲染器时降级为 LaTeX 文本。
       const r = currentMath?.(b.latex, true)
       if (r) return { svg: r.svg, width: r.width, margin: [0, 6, 0, 8] }
-      return { text: latexToUnicode(b.latex, currentFont), italics: true, color: MUTED, style: 'paragraph' }
+      return { text: latexToUnicode(b.latex, currentFont), italics: true, color: pal.muted, style: 'paragraph' }
     }
     case 'thinking':
       return {
-        stack: [{ text: '思考过程', color: MUTED, italics: true, margin: [0, 0, 0, 2] }, ...blocksToContent(b.blocks)],
+        stack: [{ text: '思考过程', color: pal.muted, italics: true, margin: [0, 0, 0, 2] }, ...blocksToContent(b.blocks)],
         margin: [0, 2, 0, 6],
       }
     case 'html':
@@ -165,52 +196,90 @@ function blocksToContent(blocks: ContentBlock[]): Content[] {
   return blocks.map(blockToContent)
 }
 
+/** 取消息首段文本做 TOC 条目摘要（≤40 字）。 */
+function snippet(m: Message): string {
+  for (const b of m.content) {
+    const t = 'text' in b ? b.text : b.type === 'code' ? b.code : ''
+    const s = t.replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim()
+    if (s) return s.length > 40 ? `${s.slice(0, 40)}…` : s
+  }
+  return ''
+}
+
 function messageToContent(m: Message): Content[] {
+  // TOC 开启时，把每条「用户提问」作为可跳转目录项（文本=角色+提问摘要）。
+  const head: Content =
+    currentToc && m.role === 'user'
+      ? { text: `${roleLabel(m.role)}　${snippet(m)}`, style: 'roleUser', tocItem: true, tocStyle: { fontSize: 9, color: pal.text } }
+      : { text: roleLabel(m.role), style: m.role === 'user' ? 'roleUser' : 'roleAssistant' }
   return [
-    { text: roleLabel(m.role), style: m.role === 'user' ? 'roleUser' : 'roleAssistant' },
+    head,
     ...blocksToContent(m.content),
-    { canvas: [{ type: 'line', x1: 0, y1: 0, x2: CONTENT_WIDTH, y2: 0, lineColor: RULE }], margin: [0, 8, 0, 10] },
+    { canvas: [{ type: 'line', x1: 0, y1: 0, x2: contentWidth, y2: 0, lineColor: pal.rule }], margin: [0, 8, 0, 10] },
   ]
 }
 
-const STYLES: StyleDictionary = {
-  title: { fontSize: 18, bold: true, margin: [0, 0, 0, 4] },
-  meta: { fontSize: 9, color: MUTED },
-  roleUser: { fontSize: 11, bold: true, color: '#047857', margin: [0, 4, 0, 4] },
-  roleAssistant: { fontSize: 11, bold: true, color: '#1d4ed8', margin: [0, 4, 0, 4] },
-  paragraph: { fontSize: 10, margin: [0, 0, 0, 6], lineHeight: 1.35 },
-  h1: { fontSize: 16, bold: true, margin: [0, 6, 0, 4] },
-  h2: { fontSize: 14, bold: true, margin: [0, 6, 0, 4] },
-  h3: { fontSize: 12, bold: true, margin: [0, 4, 0, 3] },
-  h4: { fontSize: 11, bold: true, margin: [0, 4, 0, 3] },
-  h5: { fontSize: 10, bold: true, margin: [0, 4, 0, 2] },
-  h6: { fontSize: 10, bold: true, color: MUTED, margin: [0, 4, 0, 2] },
+function buildStyles(base: number): StyleDictionary {
+  const f = base / 10 // 相对默认 10pt 的缩放因子
+  const r = (n: number): number => Math.round(n * f)
+  return {
+    title: { fontSize: r(18), bold: true, color: pal.text, margin: [0, 0, 0, 4] },
+    meta: { fontSize: r(9), color: pal.muted },
+    tocTitle: { fontSize: r(14), bold: true, color: pal.text, margin: [0, 0, 0, 6] },
+    roleUser: { fontSize: r(11), bold: true, color: pal.roleUser, margin: [0, 4, 0, 4] },
+    roleAssistant: { fontSize: r(11), bold: true, color: pal.roleAssistant, margin: [0, 4, 0, 4] },
+    paragraph: { fontSize: r(10), margin: [0, 0, 0, 6], lineHeight: 1.35 },
+    h1: { fontSize: r(16), bold: true, color: pal.text, margin: [0, 6, 0, 4] },
+    h2: { fontSize: r(14), bold: true, color: pal.text, margin: [0, 6, 0, 4] },
+    h3: { fontSize: r(12), bold: true, color: pal.text, margin: [0, 4, 0, 3] },
+    h4: { fontSize: r(11), bold: true, color: pal.text, margin: [0, 4, 0, 3] },
+    h5: { fontSize: r(10), bold: true, color: pal.text, margin: [0, 4, 0, 2] },
+    h6: { fontSize: r(10), bold: true, color: pal.muted, margin: [0, 4, 0, 2] },
+  }
 }
 
 export function buildDocDefinition(conv: Conversation, opts: PdfOptions = {}): TDocumentDefinitions {
   currentMath = opts.renderMath
   currentFont = opts.font
-  const header: Content[] = [
-    { text: conv.title, style: 'title' },
-    { text: `${platformName(conv.platform)} · ${conv.url}`, style: 'meta' },
-    { text: `导出时间 ${conv.capturedAt}${conv.model ? ` · 模型 ${conv.model}` : ''}`, style: 'meta' },
-    { canvas: [{ type: 'line', x1: 0, y1: 0, x2: CONTENT_WIDTH, y2: 0, lineColor: RULE }], margin: [0, 8, 0, 12] },
-  ]
+  pal = opts.theme === 'dark' ? DARK : LIGHT
+  currentToc = opts.toc ?? false
+  const base = opts.fontSize ?? 10
+  const pageSize: PageSize = opts.pageSize ?? 'A4'
+  const margins = MARGINS[opts.margin ?? 'normal']
+  contentWidth = PAGE_WIDTH[pageSize] - margins[0] - margins[2]
+
+  const header: Content[] = [{ text: conv.title, style: 'title' }]
+  if (opts.headerMeta !== false) {
+    header.push({ text: `${platformName(conv.platform)} · ${conv.url}`, style: 'meta' })
+    header.push({ text: `导出时间 ${conv.capturedAt}${conv.model ? ` · 模型 ${conv.model}` : ''}`, style: 'meta' })
+  }
+  header.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: contentWidth, y2: 0, lineColor: pal.rule }], margin: [0, 8, 0, 12] })
+
+  const toc: Content[] = opts.toc
+    ? [{ toc: { title: { text: '目录', style: 'tocTitle' } }, margin: [0, 0, 0, 16] }]
+    : []
   const body: Content[] = conv.messages.flatMap(messageToContent)
 
-  return {
-    pageSize: opts.pageSize ?? 'A4',
-    pageMargins: [40, 40, 40, 50],
+  const def: TDocumentDefinitions = {
+    pageSize,
+    pageMargins: margins,
     info: { title: conv.title, creator: 'AI Chat Snapper' },
-    content: [...header, ...body],
-    styles: STYLES,
-    defaultStyle: { font: opts.font ?? 'Roboto', fontSize: 10, lineHeight: 1.3 },
+    content: [...header, ...toc, ...body],
+    styles: buildStyles(base),
+    defaultStyle: { font: opts.font ?? 'Roboto', fontSize: base, lineHeight: 1.3, color: pal.text },
     footer: (currentPage: number, pageCount: number): Content => ({
       text: `${opts.version ? `AI Chat Snapper v${opts.version} · ` : ''}${currentPage} / ${pageCount}`,
       alignment: 'center',
       fontSize: 8,
-      color: MUTED,
+      color: pal.muted,
       margin: [0, 8, 0, 0],
     }),
   }
+  // 深色主题：整页铺底色（pdfmake background 每页绘制）。
+  if (pal.bg) {
+    def.background = (_currentPage, size) => ({
+      canvas: [{ type: 'rect', x: 0, y: 0, w: size.width, h: size.height, color: pal.bg }],
+    })
+  }
+  return def
 }
