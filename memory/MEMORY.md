@@ -14,4 +14,5 @@
 - [M9 导出思考过程](m9-thinking.md) — includeThinking 开关、thinking.ts 抽取器（候选选择器+toggle 兜底+excludeSelector）、三适配器穿参、序列化层已支持
 - [M10 PDF 高度自定义](m10-pdf-custom.md) — 页面大小/边距/字号/深浅主题/TOC/元信息开关、Palette 调色板、buildStyles 缩放、设置深合并
 - [M11 导出预览 + 元数据编辑](m11-preview.md) — 独立预览页、storage 交接、previewBodyHtml(转义)、Conversation.preface、EXPORT.filenameBase
+- [M12 界面多语言 + RTL（UI）](m12-i18n.md) — vue-i18n 10 语、自动识别+手选、applyDir RTL、type-only 避免 SW 拉包、阿语导出渲染待续
 - [每次改动 bump patch 版本号](bump-patch-every-change.md) — 用户偏好：每次代码改动都把 patch 位 +1，便于看出扩展已更新

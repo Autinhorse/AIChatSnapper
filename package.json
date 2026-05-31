@@ -1,7 +1,7 @@
 {
   "name": "AIChat-snapper",
   "private": true,
-  "version": "0.12.0",
+  "version": "0.13.0",
   "type": "module",
   "description": "AI Chat Snapper — privacy-first, offline export for ChatGPT / Claude / Gemini conversations.",
   "scripts": {
@@ -17,7 +17,8 @@
     "highlight.js": "^11.11.1",
     "mathjax-full": "^3.2.1",
     "pdfmake": "0.2.23",
-    "vue": "^3.5.13"
+    "vue": "^3.5.13",
+    "vue-i18n": "^11.4.4"
   },
   "devDependencies": {
     "@crxjs/vite-plugin": "^2.0.0-beta.36",

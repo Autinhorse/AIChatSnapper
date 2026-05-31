@@ -11,6 +11,7 @@ import type { DOMAdapter } from './adapters/types'
 import { messageKey } from './adapters/shared'
 import type { ExportFormat } from '@/shared/serializers'
 import { loadSettings, saveSettings } from '@/shared/settings'
+import { t } from '@/shared/i18n'
 
 const TOOLBAR_TAG = 'aichatsnapper-toolbar'
 const CHECKBOX_TAG = 'aichatsnapper-check'
@@ -134,18 +135,18 @@ class SelectionController {
     return `${this.styleTag()}
       <div class="panel">
         <div class="row between">
-          <span class="title">选择要导出的消息</span>
-          <button class="x" data-act="exit" title="退出选择">✕</button>
+          <span class="title">${escapeHtml(t('panel.title'))}</span>
+          <button class="x" data-act="exit">✕</button>
         </div>
         <div class="row between" style="margin-top:8px;">
           <div class="row">
-            <button class="btn" data-act="all">全选</button>
-            <button class="btn" data-act="none">全不选</button>
+            <button class="btn" data-act="all">${escapeHtml(t('panel.selectAll'))}</button>
+            <button class="btn" data-act="none">${escapeHtml(t('panel.selectNone'))}</button>
           </div>
-          <span class="count">已选 ${sel}/${total}</span>
+          <span class="count">${escapeHtml(t('panel.selected', { n: sel, m: total }))}</span>
         </div>
         <div class="chips">${chips}</div>
-        <button class="primary" data-act="export" ${this.busy ? 'disabled' : ''}>${this.busy ? '处理中…' : `导出选中 (${sel})`}</button>
+        <button class="primary" data-act="export" ${this.busy ? 'disabled' : ''}>${escapeHtml(this.busy ? t('panel.processing') : t('panel.exportSelected', { n: sel }))}</button>
         ${this.status ? `<div class="status">${escapeHtml(this.status)}</div>` : ''}
       </div>`
   }
@@ -326,22 +327,26 @@ class SelectionController {
   private async exportSelected(): Promise<void> {
     if (this.busy) return
     this.busy = true
-    this.setStatus('正在抽取…')
+    this.setStatus(t('panel.extracting'))
     try {
       const { includeThinking } = await loadSettings()
       const conv = await this.adapter.extract({ keep: (k) => this.isChecked(k), includeThinking })
       if (conv.messages.length === 0) {
         this.busy = false
-        this.setStatus('未选中任何消息')
+        this.setStatus(t('panel.noSelection'))
         return
       }
-      this.setStatus(`正在导出 ${conv.messages.length} 条…`)
+      this.setStatus(t('panel.exportingN', { n: conv.messages.length }))
       const res = await sendExport(conv, this.format)
       this.busy = false
-      this.setStatus(res.ok ? `已导出 ${conv.messages.length} 条 → ${res.filename}` : `导出失败：${res.message}`)
+      this.setStatus(
+        res.ok
+          ? t('panel.exportedN', { n: conv.messages.length, file: res.filename })
+          : t('panel.exportError', { msg: res.message }),
+      )
     } catch (e) {
       this.busy = false
-      this.setStatus('导出出错：' + (e instanceof Error ? e.message : String(e)))
+      this.setStatus(t('panel.exportError', { msg: e instanceof Error ? e.message : String(e) }))
     }
   }
 }

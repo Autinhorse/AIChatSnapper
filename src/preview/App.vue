@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { Conversation } from '@/shared/conversation'
 import type { ExportFormat } from '@/shared/serializers'
 import { sendToBackground } from '@/shared/messages'
 import { buildBase, loadSettings } from '@/shared/settings'
 import { esc, previewBodyHtml } from '@/shared/preview'
 import { platformName } from '@/shared/serializers/common'
+
+const { t } = useI18n()
 
 const PAYLOAD_KEY = 'previewPayload'
 const FORMATS: { value: ExportFormat; label: string; ext: string }[] = [
@@ -59,7 +62,7 @@ onMounted(async () => {
     const payload = got?.[PAYLOAD_KEY] as { conversation: Conversation; format: ExportFormat } | undefined
     if (!payload?.conversation) {
       error.value = true
-      status.value = '未找到待预览的对话（请从扩展弹窗重新发起）'
+      status.value = t('preview.notFound')
       return
     }
     conv.value = payload.conversation
@@ -72,7 +75,7 @@ onMounted(async () => {
     ready.value = true
   } catch (e) {
     error.value = true
-    status.value = '加载预览失败：' + (e instanceof Error ? e.message : String(e))
+    status.value = t('preview.loadFailed') + '：' + (e instanceof Error ? e.message : String(e))
   }
 })
 
@@ -90,10 +93,10 @@ async function doExport(): Promise<void> {
   const res = await sendToBackground({ type: 'EXPORT', conversation: edited, format: format.value, filenameBase: filenameBase.value })
   busy.value = false
   if (res.type === 'EXPORTED') {
-    status.value = `已导出 → ${res.filename}`
+    status.value = t('preview.exportedTo', { file: res.filename })
   } else {
     error.value = true
-    status.value = res.type === 'ERROR' ? res.message : '导出失败'
+    status.value = res.type === 'ERROR' ? res.message : t('popup.exportFailed')
   }
 }
 </script>
@@ -105,31 +108,31 @@ async function doExport(): Promise<void> {
       <aside class="lg:sticky lg:top-6 self-start space-y-4">
         <header class="flex items-center gap-2">
           <span class="inline-block w-3 h-3 rounded-sm bg-orange-500"></span>
-          <h1 class="text-lg font-semibold">导出预览</h1>
+          <h1 class="text-lg font-semibold">{{ t('preview.title') }}</h1>
         </header>
 
         <div v-if="ready" class="bg-white rounded-xl border border-neutral-200 p-4 space-y-3">
           <label class="block">
-            <span class="text-xs text-neutral-500">标题</span>
+            <span class="text-xs text-neutral-500">{{ t('preview.editTitle') }}</span>
             <input v-model="title" type="text" class="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
           </label>
           <label class="block">
-            <span class="text-xs text-neutral-500">前言（可选，导出正文前显示）</span>
+            <span class="text-xs text-neutral-500">{{ t('preview.preface') }}</span>
             <textarea v-model="preface" rows="3" class="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"></textarea>
           </label>
           <label class="block">
-            <span class="text-xs text-neutral-500">时间戳</span>
+            <span class="text-xs text-neutral-500">{{ t('preview.timestamp') }}</span>
             <input v-model="localTime" type="datetime-local" class="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
           </label>
           <label class="block">
-            <span class="text-xs text-neutral-500">文件名</span>
+            <span class="text-xs text-neutral-500">{{ t('preview.filename') }}</span>
             <div class="mt-1 flex items-center gap-1">
               <input v-model="filenameBase" type="text" class="flex-1 rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
               <span class="text-xs text-neutral-400">.{{ ext }}</span>
             </div>
           </label>
           <div>
-            <span class="text-xs text-neutral-500">格式</span>
+            <span class="text-xs text-neutral-500">{{ t('preview.format') }}</span>
             <div class="mt-1 flex flex-wrap gap-1.5">
               <button
                 v-for="f in FORMATS"
@@ -148,19 +151,19 @@ async function doExport(): Promise<void> {
             :disabled="busy"
             @click="doExport"
           >
-            {{ busy ? '导出中…' : '导出' }}
+            {{ busy ? t('common.exporting') : t('preview.exportBtn') }}
           </button>
           <p v-if="status" class="text-xs" :class="error ? 'text-red-500' : 'text-green-600'">{{ status }}</p>
         </div>
         <p v-else-if="error" class="text-sm text-red-500">{{ status }}</p>
-        <p v-else class="text-sm text-neutral-500">加载中…</p>
+        <p v-else class="text-sm text-neutral-500">{{ t('preview.loading') }}</p>
       </aside>
 
       <!-- 右：只读预览 -->
       <main v-if="ready && conv" class="bg-white rounded-xl border border-neutral-200 p-8 shadow-sm">
         <h2 class="text-2xl font-bold">{{ title }}</h2>
         <p class="text-xs text-neutral-500 mt-1">{{ platformName(conv.platform) }} · {{ conv.url }}</p>
-        <p class="text-xs text-neutral-500">导出时间 {{ localTime.replace('T', ' ') }}</p>
+        <p class="text-xs text-neutral-500">{{ localTime.replace('T', ' ') }}</p>
         <!-- eslint-disable-next-line vue/no-v-html -->
         <div v-if="prefaceHtml" class="preview-preface mt-4 text-neutral-600 italic" v-html="prefaceHtml"></div>
         <hr class="my-4 border-neutral-200" />

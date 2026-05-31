@@ -6,6 +6,7 @@ import { getAdapter } from './adapters'
 import { collectDiagnostics } from './diagnostics'
 import { initSelectionUI, setSelectionMode } from './selection'
 import { loadSettings } from '@/shared/settings'
+import { applyLocaleSetting } from '@/shared/i18n'
 
 async function handle(msg: ContentRequest): Promise<ContentResponse> {
   switch (msg.type) {
@@ -45,9 +46,13 @@ chrome.runtime.onMessage.addListener((raw, _sender, sendResponse) => {
 console.log('[AIChatSnapper] content script ready ·', detectPlatform(location.href))
 
 // 选择性导出（M7）：在受支持平台挂浮动工具条（幂等；非对话页等对话出现再挂）。
+// 浮动面板文案随界面语言（M12）→ 先按设置应用语言，再初始化 UI。
 try {
   const adapter = getAdapter(detectPlatform(location.href))
-  if (adapter) initSelectionUI(adapter)
+  if (adapter) {
+    void loadSettings().then((s) => applyLocaleSetting(s.locale))
+    initSelectionUI(adapter)
+  }
 } catch (e) {
   console.error('[AIChatSnapper] 选择性导出 UI 初始化失败：', e)
 }

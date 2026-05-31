@@ -5,6 +5,7 @@ import type { Conversation } from '@/shared/conversation'
 import { platformName } from '@/shared/serializers/common'
 import type { ExportFormat } from '@/shared/serializers'
 import type { MarginPreset, PageSize, PdfTheme } from '@/shared/pdf/doc-definition'
+import type { LocaleCode } from '@/shared/i18n' // type-only：不把 vue-i18n 拉进 SW 包
 
 /** PDF 高度自定义（M10）。 */
 export interface PdfSettings {
@@ -30,6 +31,8 @@ export interface Settings {
   includeThinking: boolean
   /** PDF 高度自定义（M10）。 */
   pdf: PdfSettings
+  /** 界面语言（M12）。'auto' = 跟随系统（chrome.i18n.getUILanguage 归一化）。 */
+  locale: 'auto' | LocaleCode
 }
 
 export const DEFAULT_PDF_SETTINGS: PdfSettings = {
@@ -47,6 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   subdir: 'AIChatSnapper',
   includeThinking: false,
   pdf: DEFAULT_PDF_SETTINGS,
+  locale: 'auto',
 }
 
 /** 可用模板变量（Options 页插入按钮 + 帮助）。 */
