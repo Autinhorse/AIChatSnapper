@@ -20,6 +20,16 @@ export interface PdfSettings {
   headerMeta: boolean
 }
 
+/** Notion 集成（M14，BYOK）。token 本地存、绝不上传我方服务器。 */
+export interface NotionSettings {
+  /** Internal Integration Secret（ntn_… / secret_…）。 */
+  token: string
+  /** 目标父页面 ID（导出的对话作为其子页面）。 */
+  parentPageId: string
+  /** 父页面标题（仅 UI 显示用）。 */
+  parentTitle: string
+}
+
 export interface Settings {
   /** 上次使用的导出格式（Popup / 浮动面板记忆）。 */
   lastFormat: ExportFormat
@@ -33,6 +43,14 @@ export interface Settings {
   pdf: PdfSettings
   /** 界面语言（M12）。'auto' = 跟随系统（chrome.i18n.getUILanguage 归一化）。 */
   locale: 'auto' | LocaleCode
+  /** Notion 集成（M14）。 */
+  notion: NotionSettings
+}
+
+export const DEFAULT_NOTION_SETTINGS: NotionSettings = {
+  token: '',
+  parentPageId: '',
+  parentTitle: '',
 }
 
 export const DEFAULT_PDF_SETTINGS: PdfSettings = {
@@ -51,6 +69,7 @@ export const DEFAULT_SETTINGS: Settings = {
   includeThinking: false,
   pdf: DEFAULT_PDF_SETTINGS,
   locale: 'auto',
+  notion: DEFAULT_NOTION_SETTINGS,
 }
 
 /** 可用模板变量（Options 页插入按钮 + 帮助）。 */
@@ -62,10 +81,15 @@ export async function loadSettings(): Promise<Settings> {
   try {
     const got = await chrome.storage.local.get(KEY)
     const saved = (got?.[KEY] as Partial<Settings> | undefined) ?? {}
-    // 嵌套 pdf 需深合并：浅合并会因旧存档缺新字段而丢默认值。
-    return { ...DEFAULT_SETTINGS, ...saved, pdf: { ...DEFAULT_PDF_SETTINGS, ...(saved.pdf ?? {}) } }
+    // 嵌套对象需深合并：浅合并会因旧存档缺新字段而丢默认值。
+    return {
+      ...DEFAULT_SETTINGS,
+      ...saved,
+      pdf: { ...DEFAULT_PDF_SETTINGS, ...(saved.pdf ?? {}) },
+      notion: { ...DEFAULT_NOTION_SETTINGS, ...(saved.notion ?? {}) },
+    }
   } catch {
-    return { ...DEFAULT_SETTINGS, pdf: { ...DEFAULT_PDF_SETTINGS } }
+    return { ...DEFAULT_SETTINGS, pdf: { ...DEFAULT_PDF_SETTINGS }, notion: { ...DEFAULT_NOTION_SETTINGS } }
   }
 }
 

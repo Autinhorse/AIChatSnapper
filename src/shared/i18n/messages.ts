@@ -81,6 +81,21 @@ const en = {
     noSelection: 'No messages selected',
     exportError: 'Export failed: {msg}',
   },
+  notion: {
+    title: 'Notion integration',
+    tokenLabel: 'Integration token',
+    tokenHint: 'Create a Connection at notion.so/my-integrations, copy its secret, then add the connection to your target page.',
+    test: 'Test connection',
+    connected: 'Connected: {name}',
+    parentLabel: 'Target parent page',
+    loadPages: 'Load pages',
+    parentManual: 'Or paste a page URL / ID',
+    parentSet: 'Parent: {title}',
+    exportTo: 'Export to Notion',
+    exporting: 'Writing to Notion…',
+    exported: 'Saved to Notion',
+    notConfigured: 'Set your Notion token and parent page in settings first',
+  },
 }
 
 export type MessageSchema = typeof en
@@ -165,6 +180,21 @@ const zh: MessageSchema = {
     noSelection: '未选中任何消息',
     exportError: '导出失败：{msg}',
   },
+  notion: {
+    title: 'Notion 集成',
+    tokenLabel: '集成 Token',
+    tokenHint: '在 notion.so/my-integrations 创建 Connection，复制其密钥，再到目标页面把该连接加上。',
+    test: '测试连接',
+    connected: '已连接：{name}',
+    parentLabel: '目标父页面',
+    loadPages: '加载可选页面',
+    parentManual: '或粘贴页面 URL / ID',
+    parentSet: '父页面：{title}',
+    exportTo: '导出到 Notion',
+    exporting: '正在写入 Notion…',
+    exported: '已写入 Notion',
+    notConfigured: '请先在设置中配置 Notion Token 与父页面',
+  },
 }
 
 const ar: MessageSchema = {
@@ -246,6 +276,21 @@ const ar: MessageSchema = {
     exportedN: 'تم تصدير {n} ← {file}',
     noSelection: 'لم تُحدَّد أي رسالة',
     exportError: 'فشل التصدير: {msg}',
+  },
+  notion: {
+    title: 'تكامل Notion',
+    tokenLabel: 'رمز التكامل',
+    tokenHint: 'أنشئ Connection على notion.so/my-integrations، وانسخ سرّه، ثم أضف الاتصال إلى صفحتك المستهدفة.',
+    test: 'اختبار الاتصال',
+    connected: 'متصل: {name}',
+    parentLabel: 'الصفحة الأم المستهدفة',
+    loadPages: 'تحميل الصفحات',
+    parentManual: 'أو الصق رابط / معرّف صفحة',
+    parentSet: 'الأصل: {title}',
+    exportTo: 'تصدير إلى Notion',
+    exporting: 'جارٍ الكتابة إلى Notion…',
+    exported: 'تم الحفظ في Notion',
+    notConfigured: 'يرجى ضبط رمز Notion والصفحة الأم في الإعدادات أولاً',
   },
 }
 
@@ -329,6 +374,21 @@ const ja: MessageSchema = {
     noSelection: 'メッセージが選択されていません',
     exportError: '書き出しに失敗しました：{msg}',
   },
+  notion: {
+    title: 'Notion 連携',
+    tokenLabel: '連携トークン',
+    tokenHint: 'notion.so/my-integrations で Connection を作成し、シークレットをコピーして、対象ページにその接続を追加してください。',
+    test: '接続をテスト',
+    connected: '接続済み：{name}',
+    parentLabel: '出力先の親ページ',
+    loadPages: 'ページを読み込む',
+    parentManual: 'またはページの URL / ID を貼り付け',
+    parentSet: '親ページ：{title}',
+    exportTo: 'Notion に書き出す',
+    exporting: 'Notion に書き込み中…',
+    exported: 'Notion に保存しました',
+    notConfigured: '先に設定で Notion トークンと親ページを設定してください',
+  },
 }
 
 const ko: MessageSchema = {
@@ -410,6 +470,21 @@ const ko: MessageSchema = {
     exportedN: '{n}개 내보냈습니다 → {file}',
     noSelection: '선택된 메시지가 없습니다',
     exportError: '내보내기 실패: {msg}',
+  },
+  notion: {
+    title: 'Notion 연동',
+    tokenLabel: '연동 토큰',
+    tokenHint: 'notion.so/my-integrations에서 Connection을 만들고 시크릿을 복사한 뒤, 대상 페이지에 해당 연결을 추가하세요.',
+    test: '연결 테스트',
+    connected: '연결됨: {name}',
+    parentLabel: '대상 상위 페이지',
+    loadPages: '페이지 불러오기',
+    parentManual: '또는 페이지 URL / ID 붙여넣기',
+    parentSet: '상위: {title}',
+    exportTo: 'Notion으로 내보내기',
+    exporting: 'Notion에 기록 중…',
+    exported: 'Notion에 저장됨',
+    notConfigured: '먼저 설정에서 Notion 토큰과 상위 페이지를 지정하세요',
   },
 }
 
@@ -493,6 +568,21 @@ const es: MessageSchema = {
     noSelection: 'No hay mensajes seleccionados',
     exportError: 'Error al exportar: {msg}',
   },
+  notion: {
+    title: 'Integración con Notion',
+    tokenLabel: 'Token de integración',
+    tokenHint: 'Crea una Connection en notion.so/my-integrations, copia su secreto y añade la conexión a tu página de destino.',
+    test: 'Probar conexión',
+    connected: 'Conectado: {name}',
+    parentLabel: 'Página principal de destino',
+    loadPages: 'Cargar páginas',
+    parentManual: 'O pega la URL / ID de una página',
+    parentSet: 'Principal: {title}',
+    exportTo: 'Exportar a Notion',
+    exporting: 'Escribiendo en Notion…',
+    exported: 'Guardado en Notion',
+    notConfigured: 'Configura primero tu token de Notion y la página principal en los ajustes',
+  },
 }
 
 const fr: MessageSchema = {
@@ -574,6 +664,21 @@ const fr: MessageSchema = {
     exportedN: '{n} exportés → {file}',
     noSelection: 'Aucun message sélectionné',
     exportError: 'Échec de l’export : {msg}',
+  },
+  notion: {
+    title: 'Intégration Notion',
+    tokenLabel: 'Jeton d’intégration',
+    tokenHint: 'Créez une Connection sur notion.so/my-integrations, copiez son secret, puis ajoutez la connexion à votre page cible.',
+    test: 'Tester la connexion',
+    connected: 'Connecté : {name}',
+    parentLabel: 'Page parente cible',
+    loadPages: 'Charger les pages',
+    parentManual: 'Ou collez l’URL / ID d’une page',
+    parentSet: 'Parent : {title}',
+    exportTo: 'Exporter vers Notion',
+    exporting: 'Écriture dans Notion…',
+    exported: 'Enregistré dans Notion',
+    notConfigured: 'Configurez d’abord votre jeton Notion et la page parente dans les paramètres',
   },
 }
 
@@ -657,6 +762,21 @@ const de: MessageSchema = {
     noSelection: 'Keine Nachrichten ausgewählt',
     exportError: 'Export fehlgeschlagen: {msg}',
   },
+  notion: {
+    title: 'Notion-Integration',
+    tokenLabel: 'Integrations-Token',
+    tokenHint: 'Erstelle eine Connection auf notion.so/my-integrations, kopiere ihr Secret und füge die Verbindung deiner Zielseite hinzu.',
+    test: 'Verbindung testen',
+    connected: 'Verbunden: {name}',
+    parentLabel: 'Ziel-Elternseite',
+    loadPages: 'Seiten laden',
+    parentManual: 'Oder Seiten-URL / ID einfügen',
+    parentSet: 'Eltern: {title}',
+    exportTo: 'Nach Notion exportieren',
+    exporting: 'Schreibe nach Notion…',
+    exported: 'In Notion gespeichert',
+    notConfigured: 'Lege zuerst Notion-Token und Elternseite in den Einstellungen fest',
+  },
 }
 
 const pt: MessageSchema = {
@@ -739,6 +859,21 @@ const pt: MessageSchema = {
     noSelection: 'Nenhuma mensagem selecionada',
     exportError: 'Falha na exportação: {msg}',
   },
+  notion: {
+    title: 'Integração com o Notion',
+    tokenLabel: 'Token de integração',
+    tokenHint: 'Crie uma Connection em notion.so/my-integrations, copie o segredo e adicione a conexão à sua página de destino.',
+    test: 'Testar conexão',
+    connected: 'Conectado: {name}',
+    parentLabel: 'Página principal de destino',
+    loadPages: 'Carregar páginas',
+    parentManual: 'Ou cole a URL / ID de uma página',
+    parentSet: 'Principal: {title}',
+    exportTo: 'Exportar para o Notion',
+    exporting: 'Gravando no Notion…',
+    exported: 'Salvo no Notion',
+    notConfigured: 'Defina primeiro seu token do Notion e a página principal nas configurações',
+  },
 }
 
 const ru: MessageSchema = {
@@ -820,6 +955,21 @@ const ru: MessageSchema = {
     exportedN: 'Экспортировано {n} → {file}',
     noSelection: 'Сообщения не выбраны',
     exportError: 'Ошибка экспорта: {msg}',
+  },
+  notion: {
+    title: 'Интеграция с Notion',
+    tokenLabel: 'Токен интеграции',
+    tokenHint: 'Создайте Connection на notion.so/my-integrations, скопируйте секрет и добавьте подключение к целевой странице.',
+    test: 'Проверить подключение',
+    connected: 'Подключено: {name}',
+    parentLabel: 'Целевая родительская страница',
+    loadPages: 'Загрузить страницы',
+    parentManual: 'Или вставьте URL / ID страницы',
+    parentSet: 'Родитель: {title}',
+    exportTo: 'Экспорт в Notion',
+    exporting: 'Запись в Notion…',
+    exported: 'Сохранено в Notion',
+    notConfigured: 'Сначала задайте токен Notion и родительскую страницу в настройках',
   },
 }
 

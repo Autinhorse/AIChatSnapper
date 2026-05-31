@@ -32,6 +32,7 @@ const FORMATS: { value: ExportFormat; label: string }[] = [
   { value: 'json', label: 'JSON' },
 ]
 const format = ref<ExportFormat>('pdf')
+const notionConfigured = ref(false)
 
 // 记忆上次格式（M8）：选择即存，下次打开恢复。
 async function setFormat(f: ExportFormat): Promise<void> {
@@ -156,6 +157,32 @@ async function previewAll(): Promise<void> {
   }
 }
 
+// 导出到 Notion（M14）：抽取 → SW 调 Notion API 建子页面写原生块。需先在设置里配 Token + 父页面。
+async function exportNotion(): Promise<void> {
+  if (busy.value) return
+  if (!notionConfigured.value) {
+    error.value = true
+    status.value = t('notion.notConfigured')
+    return
+  }
+  busy.value = true
+  status.value = t('notion.exporting')
+  error.value = false
+  canDiagnose.value = false
+  try {
+    const conv = await extractActive()
+    const res = await sendToBackground({ type: 'EXPORT_NOTION', conversation: conv })
+    if (res.type !== 'NOTION_EXPORTED') throw new Error(res.type === 'ERROR' ? res.message : t('popup.exportFailed'))
+    error.value = false
+    status.value = `${t('notion.exported')} → ${res.url}`
+  } catch (e) {
+    error.value = true
+    status.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    busy.value = false
+  }
+}
+
 // 进入选择导出模式：确保 content script 就绪 → 通知其弹出页面右下角浮动面板 + checkbox → 关闭弹窗让用户勾选。
 async function startSelection(): Promise<void> {
   if (busy.value) return
@@ -217,6 +244,7 @@ async function copyDiagnostics(): Promise<void> {
 onMounted(async () => {
   const s = await loadSettings()
   format.value = s.lastFormat
+  notionConfigured.value = Boolean(s.notion.token && s.notion.parentPageId)
   await probe()
 })
 </script>
@@ -284,6 +312,14 @@ onMounted(async () => {
       @click="startSelection"
     >
       {{ t('popup.selectiveExport') }}
+    </button>
+    <button
+      v-if="notionConfigured"
+      class="mt-2 w-full rounded-lg border border-neutral-600 text-neutral-200 hover:bg-neutral-800 transition py-2 text-sm font-medium disabled:opacity-40"
+      :disabled="!canExport || busy"
+      @click="exportNotion"
+    >
+      {{ t('notion.exportTo') }}
     </button>
     <div class="mt-2 flex items-center justify-between text-xs">
       <button class="text-neutral-400 hover:text-neutral-200 transition disabled:opacity-40" :disabled="busy" @click="probe">

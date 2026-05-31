@@ -4,6 +4,7 @@ import type { BackgroundRequest, BackgroundResponse, OffscreenResponse } from '@
 import type { Conversation } from '@/shared/conversation'
 import { serialize, type TextFormat } from '@/shared/serializers'
 import { buildNameBase, loadSettings, sanitizeFilename, type PdfSettings } from '@/shared/settings'
+import { exportToNotion, notionSearch, notionTest } from '@/shared/notion/client'
 
 const OFFSCREEN_URL = 'src/offscreen/index.html'
 
@@ -91,6 +92,18 @@ async function handle(msg: BackgroundRequest): Promise<BackgroundResponse> {
       if (msg.format === 'docx') return doExportDocx(msg.conversation, subdir, base)
       if (msg.format === 'image') return doExportImage(msg.conversation, subdir, base, settings.pdf.theme)
       return doExportText(msg.conversation, msg.format, subdir, base)
+    }
+    case 'NOTION_TEST':
+      return { type: 'NOTION_OK', name: await notionTest(msg.token) }
+    case 'NOTION_SEARCH':
+      return { type: 'NOTION_PAGES', pages: await notionSearch(msg.token) }
+    case 'EXPORT_NOTION': {
+      const { notion } = await loadSettings()
+      if (!notion.token || !notion.parentPageId) {
+        return { type: 'ERROR', message: '请先在设置中配置 Notion Token 与父页面' }
+      }
+      const url = await exportToNotion(notion.token, notion.parentPageId, msg.conversation)
+      return { type: 'NOTION_EXPORTED', url }
     }
     default:
       return { type: 'ERROR', message: `unknown background message: ${String((msg as { type?: unknown }).type)}` }

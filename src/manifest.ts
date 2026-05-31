@@ -36,4 +36,6 @@ export default defineManifest({
   // activeTab + scripting：按需注入抽取；downloads：导出落盘；storage：设置/状态持久化；
   // offscreen：在有 DOM/Blob URL 的离屏文档里渲染 PDF（SW 两者都没有）。
   permissions: ['activeTab', 'scripting', 'downloads', 'storage', 'offscreen'],
+  // Notion 原生块集成（M14）：SW 直连 Notion API（host_permissions → 扩展请求绕过 CORS）。
+  host_permissions: ['https://api.notion.com/*'],
 })

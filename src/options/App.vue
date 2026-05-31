@@ -6,6 +6,8 @@ import type { ExportFormat } from '@/shared/serializers'
 import type { MarginPreset, PageSize, PdfTheme } from '@/shared/pdf/doc-definition'
 import { buildNameBase, loadSettings, saveSettings, TEMPLATE_VARS, type Settings } from '@/shared/settings'
 import { SUPPORTED_LOCALES, applyLocaleSetting, type LocaleCode } from '@/shared/i18n'
+import { sendToBackground } from '@/shared/messages'
+import { parsePageId } from '@/shared/notion/client'
 
 const { t } = useI18n()
 
@@ -30,6 +32,15 @@ const pdfFontSize = ref(10)
 const pdfTheme = ref<PdfTheme>('light')
 const pdfToc = ref(false)
 const pdfHeaderMeta = ref(true)
+// Notion（M14）
+const notionToken = ref('')
+const notionParentId = ref('')
+const notionParentTitle = ref('')
+const notionPages = ref<{ id: string; title: string }[]>([])
+const notionManual = ref('')
+const notionStatus = ref('')
+const notionError = ref(false)
+const notionBusy = ref(false)
 const saved = ref(false)
 const loaded = ref(false)
 
@@ -82,8 +93,56 @@ onMounted(async () => {
   pdfToc.value = s.pdf.toc
   pdfHeaderMeta.value = s.pdf.headerMeta
   locale.value = s.locale
+  notionToken.value = s.notion.token
+  notionParentId.value = s.notion.parentPageId
+  notionParentTitle.value = s.notion.parentTitle
   loaded.value = true
 })
+
+async function testNotion(): Promise<void> {
+  notionBusy.value = true
+  notionStatus.value = ''
+  notionError.value = false
+  const res = await sendToBackground({ type: 'NOTION_TEST', token: notionToken.value.trim() })
+  notionBusy.value = false
+  if (res.type === 'NOTION_OK') notionStatus.value = t('notion.connected', { name: res.name })
+  else {
+    notionError.value = true
+    notionStatus.value = res.type === 'ERROR' ? res.message : 'failed'
+  }
+}
+async function loadNotionPages(): Promise<void> {
+  notionBusy.value = true
+  notionStatus.value = ''
+  notionError.value = false
+  const res = await sendToBackground({ type: 'NOTION_SEARCH', token: notionToken.value.trim() })
+  notionBusy.value = false
+  if (res.type === 'NOTION_PAGES') notionPages.value = res.pages
+  else {
+    notionError.value = true
+    notionStatus.value = res.type === 'ERROR' ? res.message : 'failed'
+  }
+}
+function pickPage(e: Event): void {
+  const id = (e.target as HTMLSelectElement).value
+  const p = notionPages.value.find((x) => x.id === id)
+  if (p) {
+    notionParentId.value = p.id
+    notionParentTitle.value = p.title
+  }
+}
+function applyManualParent(): void {
+  const id = parsePageId(notionManual.value.trim())
+  if (id) {
+    notionParentId.value = id
+    notionParentTitle.value = notionManual.value.trim().slice(0, 40)
+    notionStatus.value = ''
+    notionError.value = false
+  } else {
+    notionError.value = true
+    notionStatus.value = '无法从输入中解析页面 ID'
+  }
+}
 
 // 语言改变即时生效（不等防抖），让设置页本身立即切换语言/方向。
 watch(locale, (l) => {
@@ -92,7 +151,7 @@ watch(locale, (l) => {
 
 // 加载完成后任意改动自动保存（防抖），显示「已保存」。
 watch(
-  [filenameTemplate, lastFormat, subdir, includeThinking, locale, pdfPageSize, pdfMargin, pdfFontSize, pdfTheme, pdfToc, pdfHeaderMeta],
+  [filenameTemplate, lastFormat, subdir, includeThinking, locale, pdfPageSize, pdfMargin, pdfFontSize, pdfTheme, pdfToc, pdfHeaderMeta, notionToken, notionParentId, notionParentTitle],
   () => {
     if (!loaded.value) return
     if (saveTimer) clearTimeout(saveTimer)
@@ -110,6 +169,11 @@ watch(
           theme: pdfTheme.value,
           toc: pdfToc.value,
           headerMeta: pdfHeaderMeta.value,
+        },
+        notion: {
+          token: notionToken.value.trim(),
+          parentPageId: notionParentId.value.trim(),
+          parentTitle: notionParentTitle.value,
         },
       }
       await saveSettings(patch)
@@ -289,6 +353,62 @@ function resetDefaults(): void {
             <span class="block text-xs text-neutral-500 mt-0.5">{{ t('options.includeThinkingHint') }}</span>
           </span>
         </label>
+      </section>
+
+      <section class="bg-white rounded-xl border border-neutral-200 p-5 mb-4">
+        <h2 class="text-sm font-semibold mb-1">{{ t('notion.title') }}</h2>
+        <p class="text-xs text-neutral-500 mb-3">{{ t('notion.tokenHint') }}</p>
+        <label class="block">
+          <span class="text-xs text-neutral-600">{{ t('notion.tokenLabel') }}</span>
+          <input
+            v-model="notionToken"
+            type="password"
+            autocomplete="off"
+            placeholder="ntn_…"
+            class="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-orange-400"
+          />
+        </label>
+        <div class="mt-2 flex items-center gap-2">
+          <button
+            class="rounded-md border border-neutral-300 px-3 py-1.5 text-xs font-medium hover:bg-neutral-50 transition disabled:opacity-40"
+            :disabled="notionBusy || !notionToken.trim()"
+            @click="testNotion"
+          >
+            {{ t('notion.test') }}
+          </button>
+          <button
+            class="rounded-md border border-neutral-300 px-3 py-1.5 text-xs font-medium hover:bg-neutral-50 transition disabled:opacity-40"
+            :disabled="notionBusy || !notionToken.trim()"
+            @click="loadNotionPages"
+          >
+            {{ t('notion.loadPages') }}
+          </button>
+        </div>
+
+        <div class="mt-3">
+          <span class="text-xs text-neutral-600">{{ t('notion.parentLabel') }}</span>
+          <select
+            v-if="notionPages.length"
+            class="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-400"
+            :value="notionParentId"
+            @change="pickPage"
+          >
+            <option value="" disabled>—</option>
+            <option v-for="p in notionPages" :key="p.id" :value="p.id">{{ p.title }}</option>
+          </select>
+          <div class="mt-1 flex items-center gap-1">
+            <input
+              v-model="notionManual"
+              type="text"
+              :placeholder="t('notion.parentManual')"
+              class="flex-1 rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
+              @blur="applyManualParent"
+            />
+          </div>
+          <p v-if="notionParentTitle" class="mt-1 text-xs text-green-600">{{ t('notion.parentSet', { title: notionParentTitle }) }}</p>
+        </div>
+
+        <p v-if="notionStatus" class="mt-2 text-xs" :class="notionError ? 'text-red-500' : 'text-green-600'">{{ notionStatus }}</p>
       </section>
 
       <button class="text-xs text-neutral-500 hover:text-neutral-700 transition" @click="resetDefaults">

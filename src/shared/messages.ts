@@ -27,6 +27,10 @@ export type BackgroundRequest =
       /** 预览页（M11）覆盖文件名主干；省略则用设置模板 buildNameBase 生成。 */
       filenameBase?: string
     }
+  // ── Notion 集成（M14）。token 从设置读，不随消息传。 ──
+  | { type: 'NOTION_TEST'; token: string }
+  | { type: 'NOTION_SEARCH'; token: string }
+  | { type: 'EXPORT_NOTION'; conversation: Conversation }
 
 // ── 响应 ──────────────────────────────────────────────────────
 export interface PongResponse {
@@ -63,6 +67,21 @@ export interface ErrorResponse {
   type: 'ERROR'
   message: string
 }
+// ── Notion 响应（M14）──
+export interface NotionOkResponse {
+  type: 'NOTION_OK'
+  /** 集成/机器人名（测试连接用）。 */
+  name: string
+}
+export interface NotionPagesResponse {
+  type: 'NOTION_PAGES'
+  pages: { id: string; title: string }[]
+}
+export interface NotionExportedResponse {
+  type: 'NOTION_EXPORTED'
+  /** 新建 Notion 页面 URL。 */
+  url: string
+}
 
 export type ContentResponse =
   | PongResponse
@@ -70,7 +89,13 @@ export type ContentResponse =
   | DiagnosticsResponse
   | SelectionModeResponse
   | ErrorResponse
-export type BackgroundResponse = VersionResponse | ExportedResponse | ErrorResponse
+export type BackgroundResponse =
+  | VersionResponse
+  | ExportedResponse
+  | NotionOkResponse
+  | NotionPagesResponse
+  | NotionExportedResponse
+  | ErrorResponse
 
 // ── Service Worker → Offscreen Document（PDF/Word 在 offscreen 渲染：有 DOM + Blob URL）──
 export type OffscreenRequest =
