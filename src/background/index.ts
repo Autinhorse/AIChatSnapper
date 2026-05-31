@@ -5,6 +5,7 @@ import type { Conversation } from '@/shared/conversation'
 import { serialize, type TextFormat } from '@/shared/serializers'
 import { buildNameBase, loadSettings, sanitizeFilename, type PdfSettings } from '@/shared/settings'
 import { exportToNotion, notionSearch, notionTest } from '@/shared/notion/client'
+import { isGoogleConfigured, uploadDocxAsGoogleDoc } from '@/shared/gdocs/client'
 
 const OFFSCREEN_URL = 'src/offscreen/index.html'
 
@@ -104,6 +105,19 @@ async function handle(msg: BackgroundRequest): Promise<BackgroundResponse> {
       }
       const url = await exportToNotion(notion.token, notion.parentPageId, msg.conversation)
       return { type: 'NOTION_EXPORTED', url }
+    }
+    case 'EXPORT_GDOCS': {
+      if (!isGoogleConfigured()) {
+        return { type: 'ERROR', message: '未配置 Google OAuth 客户端（manifest client_id 为空）' }
+      }
+      // 离屏渲 docx → base64 → 上传 Drive 转 Google 文档。
+      await ensureFreshOffscreen()
+      const res = (await chrome.runtime.sendMessage({ type: 'RENDER_DOCX_B64', conversation: msg.conversation })) as OffscreenResponse
+      if (res.type !== 'DOCX_B64') {
+        return { type: 'ERROR', message: res.type === 'ERROR' ? res.message : 'Word 渲染失败' }
+      }
+      const url = await uploadDocxAsGoogleDoc(msg.conversation.title, res.b64)
+      return { type: 'GDOCS_UPLOADED', url }
     }
     default:
       return { type: 'ERROR', message: `unknown background message: ${String((msg as { type?: unknown }).type)}` }

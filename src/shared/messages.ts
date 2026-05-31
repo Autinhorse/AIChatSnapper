@@ -31,6 +31,8 @@ export type BackgroundRequest =
   | { type: 'NOTION_TEST'; token: string }
   | { type: 'NOTION_SEARCH'; token: string }
   | { type: 'EXPORT_NOTION'; conversation: Conversation }
+  // ── Google Docs 一键上传（M15）。OAuth + Drive API 在 SW 跑。 ──
+  | { type: 'EXPORT_GDOCS'; conversation: Conversation }
 
 // ── 响应 ──────────────────────────────────────────────────────
 export interface PongResponse {
@@ -82,6 +84,11 @@ export interface NotionExportedResponse {
   /** 新建 Notion 页面 URL。 */
   url: string
 }
+export interface GDocsUploadedResponse {
+  type: 'GDOCS_UPLOADED'
+  /** 新建 Google 文档可打开链接。 */
+  url: string
+}
 
 export type ContentResponse =
   | PongResponse
@@ -95,12 +102,14 @@ export type BackgroundResponse =
   | NotionOkResponse
   | NotionPagesResponse
   | NotionExportedResponse
+  | GDocsUploadedResponse
   | ErrorResponse
 
 // ── Service Worker → Offscreen Document（PDF/Word 在 offscreen 渲染：有 DOM + Blob URL）──
 export type OffscreenRequest =
   | { type: 'RENDER_PDF'; conversation: Conversation; options?: PdfOptions }
   | { type: 'RENDER_DOCX'; conversation: Conversation; options?: { version?: string } }
+  | { type: 'RENDER_DOCX_B64'; conversation: Conversation }
   | { type: 'RENDER_IMAGE'; conversation: Conversation; options?: { theme?: 'light' | 'dark'; width?: number } }
 export interface PdfRenderedResponse {
   type: 'PDF_RENDERED'
@@ -117,7 +126,17 @@ export interface ImageRenderedResponse {
   /** offscreen 上下文创建的 blob: URL，由 SW 交给 chrome.downloads 下载。 */
   url: string
 }
-export type OffscreenResponse = PdfRenderedResponse | DocxRenderedResponse | ImageRenderedResponse | ErrorResponse
+export interface DocxB64Response {
+  type: 'DOCX_B64'
+  /** .docx 字节的 base64（供 SW 上传 Google Drive，blob URL 跨上下文不可用）。 */
+  b64: string
+}
+export type OffscreenResponse =
+  | PdfRenderedResponse
+  | DocxRenderedResponse
+  | DocxB64Response
+  | ImageRenderedResponse
+  | ErrorResponse
 
 /** 从 URL 主机名判定平台。Content Script 与 Popup 共用。 */
 export function detectPlatform(url: string): DetectedPlatform {

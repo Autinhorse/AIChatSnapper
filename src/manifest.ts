@@ -1,6 +1,11 @@
 import { defineManifest } from '@crxjs/vite-plugin'
 import pkg from '../package.json'
 
+// ⚠️ Google Docs 一键上传（M15）：填你在 Google Cloud Console 建的「Chrome 扩展」型 OAuth 客户端 ID。
+// 范围用最小权限 drive.file（仅本应用创建的文件，避开广 drive 范围的昂贵安全评估）。
+// 留空则「导出到 Google Docs」会提示未配置。配置指引见 docs / 对话记录。
+const GOOGLE_OAUTH_CLIENT_ID = '138929723206-f0l9dedj7t2kuu21sqnk386lcr050vb5.apps.googleusercontent.com'
+
 // 用户可见名 = AI Chat Snapper；内部标识保留旧名（见 CLAUDE.md 顶部）。
 export default defineManifest({
   manifest_version: 3,
@@ -34,8 +39,13 @@ export default defineManifest({
     },
   ],
   // activeTab + scripting：按需注入抽取；downloads：导出落盘；storage：设置/状态持久化；
-  // offscreen：在有 DOM/Blob URL 的离屏文档里渲染 PDF（SW 两者都没有）。
-  permissions: ['activeTab', 'scripting', 'downloads', 'storage', 'offscreen'],
-  // Notion 原生块集成（M14）：SW 直连 Notion API（host_permissions → 扩展请求绕过 CORS）。
-  host_permissions: ['https://api.notion.com/*'],
+  // offscreen：离屏渲染 PDF/Word；identity：Google OAuth（M15 一键上传 Google Docs）。
+  permissions: ['activeTab', 'scripting', 'downloads', 'storage', 'offscreen', 'identity'],
+  // Notion API（M14）+ Google Drive API（M15）：SW 直连（host_permissions → 扩展请求绕过 CORS）。
+  host_permissions: ['https://api.notion.com/*', 'https://www.googleapis.com/*'],
+  // Google Docs 一键上传（M15）：chrome.identity.getAuthToken 据此发起 OAuth；client_id 见文件顶部。
+  oauth2: {
+    client_id: GOOGLE_OAUTH_CLIENT_ID,
+    scopes: ['https://www.googleapis.com/auth/drive.file'],
+  },
 })

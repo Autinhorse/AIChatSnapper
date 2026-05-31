@@ -5,11 +5,13 @@ dist/
 .vite/
 stats.html
 
-# 本地样例页面/导出（含真实对话内容，禁止提交）与一次性验证脚本
+# 本地样例页面/导出（含真实对话内容，禁止提交）与一次性验证脚本、截图
 /*.html
 /*_files/
 /*.pdf
 /*.json
+/*.png
+/*.docx
 !/package.json
 !/package-lock.json
 !/tsconfig.json

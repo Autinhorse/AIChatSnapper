@@ -96,6 +96,11 @@ const en = {
     exported: 'Saved to Notion',
     notConfigured: 'Set your Notion token and parent page in settings first',
   },
+  gdocs: {
+    exportTo: 'Export to Google Docs',
+    uploading: 'Creating a Google Doc…',
+    uploaded: 'Google Doc created',
+  },
 }
 
 export type MessageSchema = typeof en
@@ -195,6 +200,11 @@ const zh: MessageSchema = {
     exported: '已写入 Notion',
     notConfigured: '请先在设置中配置 Notion Token 与父页面',
   },
+  gdocs: {
+    exportTo: '导出到 Google Docs',
+    uploading: '正在创建 Google 文档…',
+    uploaded: '已创建 Google 文档',
+  },
 }
 
 const ar: MessageSchema = {
@@ -291,6 +301,11 @@ const ar: MessageSchema = {
     exporting: 'جارٍ الكتابة إلى Notion…',
     exported: 'تم الحفظ في Notion',
     notConfigured: 'يرجى ضبط رمز Notion والصفحة الأم في الإعدادات أولاً',
+  },
+  gdocs: {
+    exportTo: 'تصدير إلى Google Docs',
+    uploading: 'جارٍ إنشاء مستند Google…',
+    uploaded: 'تم إنشاء مستند Google',
   },
 }
 
@@ -389,6 +404,11 @@ const ja: MessageSchema = {
     exported: 'Notion に保存しました',
     notConfigured: '先に設定で Notion トークンと親ページを設定してください',
   },
+  gdocs: {
+    exportTo: 'Google Docs に書き出す',
+    uploading: 'Google ドキュメントを作成中…',
+    uploaded: 'Google ドキュメントを作成しました',
+  },
 }
 
 const ko: MessageSchema = {
@@ -485,6 +505,11 @@ const ko: MessageSchema = {
     exporting: 'Notion에 기록 중…',
     exported: 'Notion에 저장됨',
     notConfigured: '먼저 설정에서 Notion 토큰과 상위 페이지를 지정하세요',
+  },
+  gdocs: {
+    exportTo: 'Google Docs로 내보내기',
+    uploading: 'Google 문서 만드는 중…',
+    uploaded: 'Google 문서가 생성됨',
   },
 }
 
@@ -583,6 +608,11 @@ const es: MessageSchema = {
     exported: 'Guardado en Notion',
     notConfigured: 'Configura primero tu token de Notion y la página principal en los ajustes',
   },
+  gdocs: {
+    exportTo: 'Exportar a Google Docs',
+    uploading: 'Creando un documento de Google…',
+    uploaded: 'Documento de Google creado',
+  },
 }
 
 const fr: MessageSchema = {
@@ -679,6 +709,11 @@ const fr: MessageSchema = {
     exporting: 'Écriture dans Notion…',
     exported: 'Enregistré dans Notion',
     notConfigured: 'Configurez d’abord votre jeton Notion et la page parente dans les paramètres',
+  },
+  gdocs: {
+    exportTo: 'Exporter vers Google Docs',
+    uploading: 'Création d’un Google Doc…',
+    uploaded: 'Google Doc créé',
   },
 }
 
@@ -777,6 +812,11 @@ const de: MessageSchema = {
     exported: 'In Notion gespeichert',
     notConfigured: 'Lege zuerst Notion-Token und Elternseite in den Einstellungen fest',
   },
+  gdocs: {
+    exportTo: 'Nach Google Docs exportieren',
+    uploading: 'Google-Dokument wird erstellt…',
+    uploaded: 'Google-Dokument erstellt',
+  },
 }
 
 const pt: MessageSchema = {
@@ -874,6 +914,11 @@ const pt: MessageSchema = {
     exported: 'Salvo no Notion',
     notConfigured: 'Defina primeiro seu token do Notion e a página principal nas configurações',
   },
+  gdocs: {
+    exportTo: 'Exportar para o Google Docs',
+    uploading: 'Criando um documento Google…',
+    uploaded: 'Documento Google criado',
+  },
 }
 
 const ru: MessageSchema = {
@@ -970,6 +1015,11 @@ const ru: MessageSchema = {
     exporting: 'Запись в Notion…',
     exported: 'Сохранено в Notion',
     notConfigured: 'Сначала задайте токен Notion и родительскую страницу в настройках',
+  },
+  gdocs: {
+    exportTo: 'Экспорт в Google Docs',
+    uploading: 'Создание Google Документа…',
+    uploaded: 'Google Документ создан',
   },
 }
 

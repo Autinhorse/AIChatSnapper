@@ -156,6 +156,22 @@ async function renderDocx(msg: Extract<OffscreenRequest, { type: 'RENDER_DOCX' }
   return { type: 'DOCX_RENDERED', url: URL.createObjectURL(blob) }
 }
 
+// Google Docs 上传（M15）：SW 拿不到离屏 blob URL → 离屏渲 docx 后返回 base64 字节给 SW 上传 Drive。
+async function renderDocxB64(msg: Extract<OffscreenRequest, { type: 'RENDER_DOCX_B64' }>): Promise<OffscreenResponse> {
+  const mathMap = new Map<string, MathPng>()
+  const latexes = Array.from(new Set(collectBlockMath(msg.conversation)))
+  if (latexes.length) {
+    const render = await getTexToPng()
+    if (render) for (const tex of latexes) {
+      const png = await render(tex)
+      if (png) mathMap.set(tex, png)
+    }
+  }
+  const doc = buildDocx(msg.conversation, { renderMath: (tex) => mathMap.get(tex) ?? null })
+  const b64 = await Packer.toBase64String(doc)
+  return { type: 'DOCX_B64', b64 }
+}
+
 // ── 图片 / 长图分享卡片渲染（M13）────────────────────────────────
 // 走「我们自己生成的干净 HTML（buildCardHtml）→ html2canvas」路线——受控环境，绕开当年截任意网页的坑。
 // html2canvas 动态 import 隔离（仅图片导出时拉），离屏 DOM 渲染后 toBlob PNG。
@@ -194,9 +210,11 @@ chrome.runtime.onMessage.addListener((raw, _sender, sendResponse) => {
       ? renderPdf(msg)
       : msg?.type === 'RENDER_DOCX'
         ? renderDocx(msg)
-        : msg?.type === 'RENDER_IMAGE'
-          ? renderImage(msg)
-          : null
+        : msg?.type === 'RENDER_DOCX_B64'
+          ? renderDocxB64(msg)
+          : msg?.type === 'RENDER_IMAGE'
+            ? renderImage(msg)
+            : null
   if (!render) return false // 不是给 offscreen 的，放行给其它监听者
   render
     .then(sendResponse)

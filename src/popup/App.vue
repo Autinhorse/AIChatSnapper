@@ -157,6 +157,27 @@ async function previewAll(): Promise<void> {
   }
 }
 
+// 导出到 Google Docs（M15，一键）：抽取 → SW 取 OAuth token → 离屏渲 docx → 上传 Drive 转 Google 文档。
+async function exportGoogleDocs(): Promise<void> {
+  if (busy.value) return
+  busy.value = true
+  status.value = t('gdocs.uploading')
+  error.value = false
+  canDiagnose.value = false
+  try {
+    const conv = await extractActive()
+    const res = await sendToBackground({ type: 'EXPORT_GDOCS', conversation: conv })
+    if (res.type !== 'GDOCS_UPLOADED') throw new Error(res.type === 'ERROR' ? res.message : t('popup.exportFailed'))
+    error.value = false
+    status.value = `${t('gdocs.uploaded')} → ${res.url}`
+  } catch (e) {
+    error.value = true
+    status.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    busy.value = false
+  }
+}
+
 // 导出到 Notion（M14）：抽取 → SW 调 Notion API 建子页面写原生块。需先在设置里配 Token + 父页面。
 async function exportNotion(): Promise<void> {
   if (busy.value) return
@@ -320,6 +341,13 @@ onMounted(async () => {
       @click="exportNotion"
     >
       {{ t('notion.exportTo') }}
+    </button>
+    <button
+      class="mt-2 w-full rounded-lg border border-neutral-600 text-neutral-200 hover:bg-neutral-800 transition py-2 text-sm font-medium disabled:opacity-40"
+      :disabled="!canExport || busy"
+      @click="exportGoogleDocs"
+    >
+      {{ t('gdocs.exportTo') }}
     </button>
     <div class="mt-2 flex items-center justify-between text-xs">
       <button class="text-neutral-400 hover:text-neutral-200 transition disabled:opacity-40" :disabled="busy" @click="probe">
