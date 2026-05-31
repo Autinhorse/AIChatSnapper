@@ -110,5 +110,7 @@ export interface Conversation {
   capturedAt: string
   /** 可识别到的模型名（如 'gpt-4o'），未知则省略。 */
   model?: string
+  /** 前言 / 导出说明（M11 预览页可编辑）；存在则各格式在正文前渲染。可含换行。 */
+  preface?: string
   messages: Message[]
 }

@@ -3,7 +3,7 @@
 import type { BackgroundRequest, BackgroundResponse, OffscreenResponse } from '@/shared/messages'
 import type { Conversation } from '@/shared/conversation'
 import { serialize, type TextFormat } from '@/shared/serializers'
-import { buildNameBase, loadSettings, type PdfSettings } from '@/shared/settings'
+import { buildNameBase, loadSettings, sanitizeFilename, type PdfSettings } from '@/shared/settings'
 
 const OFFSCREEN_URL = 'src/offscreen/index.html'
 
@@ -67,8 +67,11 @@ async function handle(msg: BackgroundRequest): Promise<BackgroundResponse> {
       return { type: 'VERSION', version: chrome.runtime.getManifest().version }
     case 'EXPORT': {
       // 文件名按用户设置的模板生成；一次导出共用同一 {subdir, base}（多文件场景不漂移）。
+      // 预览页（M11）可传 filenameBase 覆盖（已清洗）。
       const settings = await loadSettings()
-      const { subdir, base } = buildNameBase(msg.conversation, settings)
+      const nb = buildNameBase(msg.conversation, settings)
+      const subdir = nb.subdir
+      const base = msg.filenameBase ? sanitizeFilename(msg.filenameBase, nb.base) : nb.base
       if (msg.format === 'pdf') return doExportPdf(msg.conversation, subdir, base, settings.pdf)
       if (msg.format === 'docx') return doExportDocx(msg.conversation, subdir, base)
       return doExportText(msg.conversation, msg.format, subdir, base)

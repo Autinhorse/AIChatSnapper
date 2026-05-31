@@ -23,9 +23,9 @@ export default defineConfig({
   build: {
     target: 'esnext',
     rollupOptions: {
-      // offscreen 文档不在 manifest 的 popup/options/content 中，@crxjs 不会自动发现，
+      // offscreen / preview 不在 manifest 的 popup/options/content 中，@crxjs 不会自动发现，
       // 必须显式登记为构建入口，否则 dist 无此页（同 dev-ref 独立页面经验）。
-      input: { offscreen: 'src/offscreen/index.html' },
+      input: { offscreen: 'src/offscreen/index.html', preview: 'src/preview/index.html' },
     },
   },
   server: {

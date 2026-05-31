@@ -289,6 +289,13 @@ export function buildDocx(conv: Conversation, opts: DocxOptions = {}): Document 
     new Paragraph({ children: [new TextRun({ text: `导出时间 ${conv.capturedAt}${conv.model ? ` · 模型 ${conv.model}` : ''}`, color: C_MUTED, size: SZ_META })] }),
     rule(160, 80),
   ]
+  if (conv.preface?.trim()) {
+    conv.preface
+      .trim()
+      .split(/\n{2,}/)
+      .forEach((p) => header.push(new Paragraph({ children: [new TextRun({ text: p.trim(), italics: true, color: C_MUTED })], spacing: { after: 120 } })))
+    header.push(rule(120, 40))
+  }
   const body = conv.messages.flatMap((m) => messageToParas(m, env, opts.renderMath))
 
   const footer = new Footer({

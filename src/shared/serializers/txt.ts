@@ -20,7 +20,8 @@ export function serializeTxt(conv: Conversation): string {
     .map((m) => `【${roleLabel(m.role)}】\n${blocksToTxt(m.content)}`)
     .join(`\n\n${SEP}\n\n`)
 
-  return `${head}\n\n${SEP}\n\n${body}\n`
+  const preface = conv.preface?.trim() ? `${conv.preface.trim()}\n\n${SEP}\n\n` : ''
+  return `${head}\n\n${SEP}\n\n${preface}${body}\n`
 }
 
 function blocksToTxt(blocks: ContentBlock[]): string {

@@ -255,6 +255,15 @@ export function buildDocDefinition(conv: Conversation, opts: PdfOptions = {}): T
   }
   header.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: contentWidth, y2: 0, lineColor: pal.rule }], margin: [0, 8, 0, 12] })
 
+  const preface: Content[] = conv.preface?.trim()
+    ? [
+        ...conv.preface
+          .trim()
+          .split(/\n{2,}/)
+          .map((p): Content => ({ text: inline(p.trim()), style: 'paragraph', italics: true, color: pal.muted })),
+        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: contentWidth, y2: 0, lineColor: pal.rule }], margin: [0, 6, 0, 12] },
+      ]
+    : []
   const toc: Content[] = opts.toc
     ? [{ toc: { title: { text: '目录', style: 'tocTitle' } }, margin: [0, 0, 0, 16] }]
     : []
@@ -264,7 +273,7 @@ export function buildDocDefinition(conv: Conversation, opts: PdfOptions = {}): T
     pageSize,
     pageMargins: margins,
     info: { title: conv.title, creator: 'AI Chat Snapper' },
-    content: [...header, ...toc, ...body],
+    content: [...header, ...preface, ...toc, ...body],
     styles: buildStyles(base),
     defaultStyle: { font: opts.font ?? 'Roboto', fontSize: base, lineHeight: 1.3, color: pal.text },
     footer: (currentPage: number, pageCount: number): Content => ({

@@ -20,7 +20,8 @@ export function serializeMarkdown(conv: Conversation): string {
     .map((m) => `**${roleLabel(m.role)}**\n\n${blocksToMd(m.content)}`)
     .join('\n\n---\n\n')
 
-  return `${head}\n\n---\n\n${body}\n`
+  const preface = conv.preface?.trim() ? `${conv.preface.trim()}\n\n---\n\n` : ''
+  return `${head}\n\n---\n\n${preface}${body}\n`
 }
 
 function blocksToMd(blocks: ContentBlock[]): string {

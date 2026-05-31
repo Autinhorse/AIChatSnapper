@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { sendToBackground, sendToTab, detectPlatform } from '@/shared/messages'
 import type { DetectedPlatform } from '@/shared/messages'
 import type { ExportFormat } from '@/shared/serializers'
+import type { Conversation } from '@/shared/conversation'
 import { loadSettings, saveSettings } from '@/shared/settings'
 
 const swVersion = ref('…')
@@ -94,6 +95,25 @@ async function probe(): Promise<void> {
   if (platform.value === 'unknown') status.value = '当前不是受支持的 AI 平台页面'
 }
 
+// 抽取当前页对话（确保 content script 就绪）；失败抛错并标记可上报诊断。
+async function extractActive(): Promise<Conversation> {
+  const tab = await activeTab()
+  if (!tab?.id) throw new Error('无活动标签页')
+  if (!(await ensureContentScript(tab.id))) {
+    throw new Error('页面脚本未就绪（可能是受限页面或刚更新扩展），请刷新页面后重试')
+  }
+  const extracted = await sendToTab(tab.id, { type: 'EXTRACT_CONVERSATION' })
+  if (extracted.type !== 'CONVERSATION') {
+    canDiagnose.value = true
+    throw new Error(extracted.type === 'ERROR' ? extracted.message : '抽取失败')
+  }
+  if (extracted.conversation.messages.length === 0) {
+    canDiagnose.value = true
+    throw new Error('未找到对话消息（可能是平台改版导致解析失效）')
+  }
+  return extracted.conversation
+}
+
 async function exportAll(): Promise<void> {
   if (busy.value) return
   busy.value = true
@@ -101,30 +121,32 @@ async function exportAll(): Promise<void> {
   error.value = false
   canDiagnose.value = false
   try {
-    const tab = await activeTab()
-    if (!tab?.id) throw new Error('无活动标签页')
-    const tabId = tab.id
-
-    // 扩展更新后页面里的 content script 可能已失联 → 先确保注入并就绪，免手动刷新。
-    if (!(await ensureContentScript(tabId))) {
-      throw new Error('页面脚本未就绪（可能是受限页面或刚更新扩展），请刷新页面后重试')
-    }
-    const extracted = await sendToTab(tabId, { type: 'EXTRACT_CONVERSATION' })
-    if (extracted.type !== 'CONVERSATION') {
-      canDiagnose.value = true
-      throw new Error(extracted.type === 'ERROR' ? extracted.message : '抽取失败')
-    }
-    const conv = extracted.conversation
-    if (conv.messages.length === 0) {
-      canDiagnose.value = true
-      throw new Error('未找到对话消息（可能是平台改版导致解析失效）')
-    }
-
+    const conv = await extractActive()
     const exported = await sendToBackground({ type: 'EXPORT', conversation: conv, format: format.value })
     if (exported.type !== 'EXPORTED') {
       throw new Error(exported.type === 'ERROR' ? exported.message : '导出失败')
     }
     status.value = `已导出 ${conv.messages.length} 条消息 → ${exported.filename}`
+  } catch (e) {
+    error.value = true
+    status.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+// 预览并编辑：抽取后存 storage → 打开预览页（可改文件名/标题/前言/时间戳/格式）。
+async function previewAll(): Promise<void> {
+  if (busy.value) return
+  busy.value = true
+  status.value = ''
+  error.value = false
+  canDiagnose.value = false
+  try {
+    const conv = await extractActive()
+    await chrome.storage.local.set({ previewPayload: { conversation: conv, format: format.value } })
+    await chrome.tabs.create({ url: chrome.runtime.getURL('src/preview/index.html') })
+    window.close()
   } catch (e) {
     error.value = true
     status.value = e instanceof Error ? e.message : String(e)
@@ -248,6 +270,14 @@ onMounted(async () => {
       @click="exportAll"
     >
       {{ busy ? '导出中…' : '一键导出全部对话' }}
+    </button>
+    <button
+      class="mt-2 w-full rounded-lg border border-orange-600/60 text-orange-400 hover:bg-orange-600/10 transition py-2 text-sm font-medium disabled:opacity-40"
+      :disabled="!canExport || busy"
+      title="打开预览页：可改文件名/标题/前言/时间戳，确认后导出"
+      @click="previewAll"
+    >
+      预览并编辑后导出
     </button>
     <button
       class="mt-2 w-full rounded-lg border border-orange-600/60 text-orange-400 hover:bg-orange-600/10 transition py-2 text-sm font-medium disabled:opacity-40"

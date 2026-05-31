@@ -20,7 +20,13 @@ export type ContentRequest =
 // ── 请求：Popup / Content → Service Worker ────────────────────
 export type BackgroundRequest =
   | { type: 'GET_VERSION' }
-  | { type: 'EXPORT'; conversation: Conversation; format: ExportFormat }
+  | {
+      type: 'EXPORT'
+      conversation: Conversation
+      format: ExportFormat
+      /** 预览页（M11）覆盖文件名主干；省略则用设置模板 buildNameBase 生成。 */
+      filenameBase?: string
+    }
 
 // ── 响应 ──────────────────────────────────────────────────────
 export interface PongResponse {
