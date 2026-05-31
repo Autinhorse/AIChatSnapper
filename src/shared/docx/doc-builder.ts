@@ -41,6 +41,7 @@ import { platformName, roleLabel } from '@/shared/serializers/common'
 import { parseInline } from '@/shared/inline'
 import { highlightToRuns, type ColorRun } from '@/shared/highlight'
 import { latexToUnicode } from '@/shared/latex-unicode'
+import { conversationHasArabic } from '@/shared/cjk'
 
 /** 块级公式 PNG（由 offscreen 的 SVG→canvas 光栅化产出；width/height 为显示像素）。 */
 export interface MathPng {
@@ -283,6 +284,9 @@ function messageToParas(m: Message, env: ListEnv, render?: MathPngRenderer): (Pa
 
 export function buildDocx(conv: Conversation, opts: DocxOptions = {}): Document {
   const env: ListEnv = { numbering: [], counter: 0 }
+  // 阿语内容 → 整篇 RTL（M12）。Word 原生整形阿语字形；这里只需让默认 run 走 RTL、段落右对齐，
+  // 即得正确的连写 + 方向 + 对齐（纯阿语对话的常见情形）。混排段落的 bidi 基方向细节留待逐段精修。
+  const rtl = conversationHasArabic(conv)
   const header: (Paragraph | Table)[] = [
     new Paragraph({ children: [new TextRun({ text: conv.title, bold: true, size: 36 })], spacing: { after: 40 } }),
     new Paragraph({ children: [new TextRun({ text: `${platformName(conv.platform)} · ${conv.url}`, color: C_MUTED, size: SZ_META })], spacing: { after: 20 } }),
@@ -316,7 +320,14 @@ export function buildDocx(conv: Conversation, opts: DocxOptions = {}): Document 
     creator: 'AI Chat Snapper',
     title: conv.title,
     numbering: { config: env.numbering },
-    styles: { default: { document: { run: { font: FONT_BODY, size: SZ_BODY } } } },
+    styles: {
+      default: {
+        document: {
+          run: { font: FONT_BODY, size: SZ_BODY, ...(rtl ? { rightToLeft: true } : {}) },
+          ...(rtl ? { paragraph: { alignment: AlignmentType.RIGHT } } : {}),
+        },
+      },
+    },
     sections: [
       {
         properties: { page: { margin: { top: 720, bottom: 720, left: 900, right: 900 } } },

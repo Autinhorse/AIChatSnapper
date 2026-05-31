@@ -1,42 +1,54 @@
-// 判断对话是否含 CJK 字符——决定 PDF 是否需要按需加载中文字体（方案 A）。
-// 纯函数、无 DOM，可 vitest 测。Latin-only 对话永不触发字体下载。
+// 文字种类检测：对话是否含 CJK（决定 PDF 是否按需加载中文字体）/ 阿拉伯文（决定 Word RTL bidi、
+// 后续 PDF 阿语整形按需加载）。纯函数、无 DOM，可 vitest 测。Latin-only 对话不触发任何按需资源。
 
 import type { ContentBlock, Conversation, ListBlock } from '@/shared/conversation'
 
 // CJK 标点、日文假名、Han（含扩展 A）、谚文、CJK 兼容。覆盖中日韩常见文本。
-const CJK_RE = /[　-〿぀-ヿ㐀-䶿一-鿿가-힯豈-﫿]/
+const CJK_RE = /[　-〿぀-ヿ㐀-䶿一-鿿가-힯豈-﫿]/
+// 阿拉伯文 + 补充 + 扩展 A + presentation forms A/B。
+const ARABIC_RE = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/
 
 export function hasCJK(text: string): boolean {
   return CJK_RE.test(text)
 }
-
-function listHasCJK(list: ListBlock): boolean {
-  return list.items.some((it) => hasCJK(it.text) || (it.sublist ? listHasCJK(it.sublist) : false))
+export function hasArabic(text: string): boolean {
+  return ARABIC_RE.test(text)
 }
 
-function blockHasCJK(b: ContentBlock): boolean {
+function listMatches(list: ListBlock, re: RegExp): boolean {
+  return list.items.some((it) => re.test(it.text) || (it.sublist ? listMatches(it.sublist, re) : false))
+}
+
+function blockMatches(b: ContentBlock, re: RegExp): boolean {
   switch (b.type) {
     case 'paragraph':
     case 'heading':
-      return hasCJK(b.text)
+      return re.test(b.text)
     case 'code':
-      return hasCJK(b.code)
+      return re.test(b.code)
     case 'list':
-      return listHasCJK(b)
+      return listMatches(b, re)
     case 'table':
-      return b.headers.some(hasCJK) || b.rows.some((r) => r.some(hasCJK))
+      return b.headers.some((h) => re.test(h)) || b.rows.some((r) => r.some((c) => re.test(c)))
     case 'quote':
     case 'thinking':
-      return b.blocks.some(blockHasCJK)
+      return b.blocks.some((x) => blockMatches(x, re))
     case 'image':
-      return hasCJK(b.alt)
+      return re.test(b.alt)
     case 'math':
     case 'html':
       return false // LaTeX 多为拉丁；html 兜底罕见，不触发
   }
 }
 
+function conversationMatches(conv: Conversation, re: RegExp): boolean {
+  if (re.test(conv.title) || (conv.preface ? re.test(conv.preface) : false)) return true
+  return conv.messages.some((m) => m.content.some((b) => blockMatches(b, re)))
+}
+
 export function conversationHasCJK(conv: Conversation): boolean {
-  if (hasCJK(conv.title)) return true
-  return conv.messages.some((m) => m.content.some(blockHasCJK))
+  return conversationMatches(conv, CJK_RE)
+}
+export function conversationHasArabic(conv: Conversation): boolean {
+  return conversationMatches(conv, ARABIC_RE)
 }
