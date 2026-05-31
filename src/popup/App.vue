@@ -6,6 +6,7 @@ import type { DetectedPlatform } from '@/shared/messages'
 import type { ExportFormat } from '@/shared/serializers'
 import type { Conversation } from '@/shared/conversation'
 import { loadSettings, saveSettings } from '@/shared/settings'
+import { conversationHasArabic } from '@/shared/cjk'
 
 const { t } = useI18n()
 
@@ -124,6 +125,8 @@ async function exportAll(): Promise<void> {
   canDiagnose.value = false
   try {
     const conv = await extractActive()
+    // 阿语 PDF 暂不支持（pdfmake 无法整形阿语）→ 友好拦截，建议 Word/Markdown。
+    if (format.value === 'pdf' && conversationHasArabic(conv)) throw new Error(t('common.arabicPdfUnsupported'))
     const exported = await sendToBackground({ type: 'EXPORT', conversation: conv, format: format.value })
     if (exported.type !== 'EXPORTED') {
       throw new Error(exported.type === 'ERROR' ? exported.message : t('popup.exportFailed'))

@@ -10,6 +10,7 @@ const en = {
     platformUnknown: 'Unknown platform',
     noActiveTab: 'No active tab',
     scriptNotReady: 'Page script not ready (restricted page or just-updated extension) — reload the page and retry',
+    arabicPdfUnsupported: 'Arabic conversations aren’t supported for PDF yet — please use Word or Markdown.',
   },
   popup: {
     currentPlatform: 'Current platform',
@@ -114,6 +115,7 @@ const zh: MessageSchema = {
     platformUnknown: '未识别平台',
     noActiveTab: '无活动标签页',
     scriptNotReady: '页面脚本未就绪（可能是受限页面或刚更新扩展），请刷新页面后重试',
+    arabicPdfUnsupported: '阿拉伯语对话暂不支持 PDF 导出，请改用 Word 或 Markdown。',
   },
   popup: {
     currentPlatform: '当前平台',
@@ -216,6 +218,7 @@ const ar: MessageSchema = {
     platformUnknown: 'منصة غير معروفة',
     noActiveTab: 'لا توجد علامة تبويب نشطة',
     scriptNotReady: 'برنامج الصفحة غير جاهز (صفحة مقيّدة أو امتداد محدَّث حديثًا) — أعد تحميل الصفحة وحاول مجددًا',
+    arabicPdfUnsupported: 'تصدير المحادثات العربية إلى PDF غير مدعوم بعد — يرجى استخدام Word أو Markdown.',
   },
   popup: {
     currentPlatform: 'المنصة الحالية',
@@ -318,6 +321,7 @@ const ja: MessageSchema = {
     platformUnknown: '不明なプラットフォーム',
     noActiveTab: 'アクティブなタブがありません',
     scriptNotReady: 'ページスクリプトが未準備です（制限ページ、または更新直後）。ページを再読み込みして再試行してください',
+    arabicPdfUnsupported: 'アラビア語の会話はまだ PDF に対応していません。Word または Markdown をご利用ください。',
   },
   popup: {
     currentPlatform: '現在のプラットフォーム',
@@ -420,6 +424,7 @@ const ko: MessageSchema = {
     platformUnknown: '알 수 없는 플랫폼',
     noActiveTab: '활성 탭이 없습니다',
     scriptNotReady: '페이지 스크립트가 준비되지 않았습니다(제한된 페이지 또는 방금 업데이트됨). 페이지를 새로고침한 뒤 다시 시도하세요',
+    arabicPdfUnsupported: '아랍어 대화는 아직 PDF를 지원하지 않습니다. Word 또는 Markdown을 사용하세요.',
   },
   popup: {
     currentPlatform: '현재 플랫폼',
@@ -522,6 +527,7 @@ const es: MessageSchema = {
     platformUnknown: 'Plataforma desconocida',
     noActiveTab: 'No hay pestaña activa',
     scriptNotReady: 'El script de la página no está listo (página restringida o extensión recién actualizada). Recarga la página e inténtalo de nuevo',
+    arabicPdfUnsupported: 'Las conversaciones en árabe aún no se admiten en PDF: usa Word o Markdown.',
   },
   popup: {
     currentPlatform: 'Plataforma actual',
@@ -624,6 +630,7 @@ const fr: MessageSchema = {
     platformUnknown: 'Plateforme inconnue',
     noActiveTab: 'Aucun onglet actif',
     scriptNotReady: 'Le script de la page n’est pas prêt (page restreinte ou extension mise à jour). Rechargez la page et réessayez',
+    arabicPdfUnsupported: 'Les conversations en arabe ne sont pas encore prises en charge en PDF — utilisez Word ou Markdown.',
   },
   popup: {
     currentPlatform: 'Plateforme actuelle',
@@ -726,6 +733,7 @@ const de: MessageSchema = {
     platformUnknown: 'Unbekannte Plattform',
     noActiveTab: 'Kein aktiver Tab',
     scriptNotReady: 'Seiten-Skript nicht bereit (eingeschränkte Seite oder gerade aktualisierte Erweiterung). Seite neu laden und erneut versuchen',
+    arabicPdfUnsupported: 'Arabische Unterhaltungen werden für PDF noch nicht unterstützt – bitte Word oder Markdown verwenden.',
   },
   popup: {
     currentPlatform: 'Aktuelle Plattform',
@@ -828,6 +836,7 @@ const pt: MessageSchema = {
     platformUnknown: 'Plataforma desconhecida',
     noActiveTab: 'Nenhuma aba ativa',
     scriptNotReady: 'Script da página não está pronto (página restrita ou extensão recém-atualizada). Recarregue a página e tente novamente',
+    arabicPdfUnsupported: 'Conversas em árabe ainda não têm suporte em PDF — use Word ou Markdown.',
   },
   popup: {
     currentPlatform: 'Plataforma atual',
@@ -930,6 +939,7 @@ const ru: MessageSchema = {
     platformUnknown: 'Неизвестная платформа',
     noActiveTab: 'Нет активной вкладки',
     scriptNotReady: 'Скрипт страницы не готов (ограниченная страница или только что обновлённое расширение). Перезагрузите страницу и повторите',
+    arabicPdfUnsupported: 'Экспорт арабских диалогов в PDF пока не поддерживается — используйте Word или Markdown.',
   },
   popup: {
     currentPlatform: 'Текущая платформа',

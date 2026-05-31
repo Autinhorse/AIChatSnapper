@@ -7,6 +7,7 @@ import { sendToBackground } from '@/shared/messages'
 import { buildBase, loadSettings } from '@/shared/settings'
 import { esc, previewBodyHtml } from '@/shared/preview'
 import { platformName } from '@/shared/serializers/common'
+import { conversationHasArabic } from '@/shared/cjk'
 
 const { t } = useI18n()
 
@@ -82,6 +83,12 @@ onMounted(async () => {
 
 async function doExport(): Promise<void> {
   if (!conv.value || busy.value) return
+  // 阿语 PDF 暂不支持 → 友好拦截。
+  if (format.value === 'pdf' && conversationHasArabic(conv.value)) {
+    error.value = true
+    status.value = t('common.arabicPdfUnsupported')
+    return
+  }
   busy.value = true
   status.value = ''
   error.value = false

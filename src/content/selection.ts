@@ -12,6 +12,7 @@ import { messageKey } from './adapters/shared'
 import type { ExportFormat } from '@/shared/serializers'
 import { loadSettings, saveSettings } from '@/shared/settings'
 import { t } from '@/shared/i18n'
+import { conversationHasArabic } from '@/shared/cjk'
 
 const TOOLBAR_TAG = 'aichatsnapper-toolbar'
 const CHECKBOX_TAG = 'aichatsnapper-check'
@@ -334,6 +335,12 @@ class SelectionController {
       if (conv.messages.length === 0) {
         this.busy = false
         this.setStatus(t('panel.noSelection'))
+        return
+      }
+      // 阿语 PDF 暂不支持 → 友好拦截。
+      if (this.format === 'pdf' && conversationHasArabic(conv)) {
+        this.busy = false
+        this.setStatus(t('common.arabicPdfUnsupported'))
         return
       }
       this.setStatus(t('panel.exportingN', { n: conv.messages.length }))
