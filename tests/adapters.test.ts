@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { chatgptAdapter } from '@/content/adapters/chatgpt'
 import { claudeAdapter } from '@/content/adapters/claude'
 import { geminiAdapter } from '@/content/adapters/gemini'
+import { deepseekAdapter } from '@/content/adapters/deepseek'
 import { serialize } from '@/shared/serializers'
-import { CHATGPT_HTML, CLAUDE_HTML, GEMINI_HTML } from './fixtures'
+import { CHATGPT_HTML, CLAUDE_HTML, GEMINI_HTML, DEEPSEEK_HTML } from './fixtures'
 
 // jsdom 环境下滚动退化为一遍采集；fixture 全部挂载 → 等价完整抽取。
 
@@ -102,5 +103,30 @@ describe('Gemini adapter', () => {
     expect(paras.some((t) => t.includes('$E$'))).toBe(true)
     // 不应混入拍扁的视觉文本 E=mc2
     expect(JSON.stringify(blocks)).not.toContain('E=mc2')
+  })
+})
+
+describe('DeepSeek adapter', () => {
+  beforeEach(() => {
+    document.body.innerHTML = DEEPSEEK_HTML
+    document.title = '慕尼黑协定简介及背景 - DeepSeek'
+  })
+
+  it('extracts user + assistant by content container (not fragile hash class)', async () => {
+    const conv = await deepseekAdapter.extract()
+    expect(conv.platform).toBe('deepseek')
+    expect(conv.title).toBe('慕尼黑协定简介及背景') // 去掉 “- DeepSeek” 后缀
+    expect(conv.messages.map((m) => m.role)).toEqual(['user', 'assistant'])
+    expect(JSON.stringify(conv.messages[0].content)).toContain('DeepSeek 的问题')
+  })
+
+  it('extracts assistant code block + display formula (KaTeX annotation) + trailing text', async () => {
+    const conv = await deepseekAdapter.extract()
+    const md = serialize(conv, 'markdown').content
+    expect(md).toContain('```') // 代码围栏
+    expect(md).toContain('print("hi")')
+    expect(md).toContain('$$\nE = mc^2\n$$') // 块公式取原文 LaTeX
+    expect(md).toContain('公式后面还有正文，不能被吞掉')
+    expect(md).not.toMatch(/^\s*python\s*$/m) // 代码 banner 不应变游离段落
   })
 })

@@ -20,7 +20,7 @@ const busy = ref(false)
 const canDiagnose = ref(false)
 
 function platformLabel(p: DetectedPlatform): string {
-  return p === 'unknown' ? t('common.platformUnknown') : { chatgpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini' }[p]
+  return p === 'unknown' ? t('common.platformUnknown') : { chatgpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini', deepseek: 'DeepSeek' }[p]
 }
 
 // PDF(M5) / Word(M6) / Markdown / TXT / JSON。M8 接入「记住上次格式」与设置页。
@@ -44,8 +44,8 @@ function openSettings(): void {
   chrome.runtime.openOptionsPage()
 }
 
-// 三大平台统一适配。
-const SUPPORTED: DetectedPlatform[] = ['chatgpt', 'claude', 'gemini']
+// 多平台统一适配。
+const SUPPORTED: DetectedPlatform[] = ['chatgpt', 'claude', 'gemini', 'deepseek']
 const canExport = computed(() => SUPPORTED.includes(platform.value as DetectedPlatform))
 
 async function activeTab(): Promise<chrome.tabs.Tab | undefined> {

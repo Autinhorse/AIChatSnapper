@@ -16,6 +16,7 @@ const PLATFORM_NAME: Record<Platform, string> = {
   chatgpt: 'ChatGPT',
   claude: 'Claude',
   gemini: 'Gemini',
+  deepseek: 'DeepSeek',
 }
 export function platformName(platform: Platform): string {
   return PLATFORM_NAME[platform]

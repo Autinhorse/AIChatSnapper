@@ -68,3 +68,16 @@ export const GEMINI_HTML = `
   </div></message-content>
 </model-response>
 `
+
+// DeepSeek：每条 `.ds-message`；助手含 `.ds-assistant-message-main-content`(=.ds-markdown)，用户文本在 `.fbb737a4`。
+// 角色靠「是否含助手正文容器」判，不靠哈希类。代码块 md-code-block 含 banner+pre，块公式 katex-display 带 annotation。
+export const DEEPSEEK_HTML = `
+<div class="d29f3d7d ds-message _63c77b1"><div class="fbb737a4">DeepSeek 的问题</div></div>
+<div class="ds-message _63c77b1"><div class="ds-markdown ds-assistant-message-main-content">
+  <p class="ds-markdown-paragraph">回答里有 <code>代码</code>。</p>
+  <div class="md-code-block md-code-block-dark"><div class="md-code-block-banner-wrap"><div class="md-code-block-banner">python</div></div><pre><span>print("hi")</span></pre></div>
+  <p class="ds-markdown-paragraph">独立成行的公式：</p>
+  <div class="katex-display ds-markdown-math"><span class="katex"><span class="katex-mathml"><math><semantics><annotation encoding="application/x-tex">E = mc^2</annotation></semantics></math></span><span class="katex-html">E=mc2</span></span></div>
+  <p class="ds-markdown-paragraph">公式后面还有正文，不能被吞掉。</p>
+</div></div>
+`

@@ -18,4 +18,5 @@
 - [M13 图片/长图分享卡片](m13-image-card.md) — buildCardHtml 自包含卡片、offscreen html2canvas 渲自有干净 HTML、跨插件复用决策
 - [M14 Notion 原生块集成](m14-notion.md) — BYOK Token、block→Notion 映射、SW 限速队列、host_permissions 绕 CORS、parsePageId 移位坑
 - [M15 Google Docs 一键上传](m15-gdocs.md) — chrome.identity OAuth(drive.file) + Drive multipart 上传转 Google 文档、docx base64 跨上下文、M0–M15 P0+P1 全完成
+- [DeepSeek 适配器](deepseek-adapter.md) — 第 4 平台、选择器、角色按内容容器判（不靠哈希类）、代码块语言取不到的边界、加平台 checklist
 - [每次改动 bump patch 版本号](bump-patch-every-change.md) — 用户偏好：每次代码改动都把 patch 位 +1，便于看出扩展已更新

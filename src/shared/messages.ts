@@ -145,6 +145,7 @@ export function detectPlatform(url: string): DetectedPlatform {
     if (host === 'chatgpt.com' || host === 'chat.openai.com') return 'chatgpt'
     if (host === 'claude.ai') return 'claude'
     if (host === 'gemini.google.com') return 'gemini'
+    if (host === 'chat.deepseek.com') return 'deepseek'
   } catch {
     /* 非法 URL → unknown */
   }

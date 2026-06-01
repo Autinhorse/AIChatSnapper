@@ -139,6 +139,7 @@ const TITLE_SUFFIX: Record<Platform, RegExp> = {
   chatgpt: /\s*[-–|]\s*ChatGPT\s*$/i,
   claude: /\s*[-–|]\s*Claude(\.ai)?\s*$/i,
   gemini: /\s*[-–|]\s*(Google\s*)?Gemini\s*$/i,
+  deepseek: /\s*[-–|]\s*DeepSeek\s*$/i,
 }
 
 /** 去掉页面标题里的站点后缀，得到对话标题。 */
