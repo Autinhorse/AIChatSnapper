@@ -16,7 +16,7 @@ metadata:
 - **❌ 红线**：诊断绝不走 URL 参数或 POST（那就成「扩展传输数据」要披露）。走剪贴板让用户可编辑/删敏感内容再贴。
 
 ## 实现
-- `shared/feedback.ts`（纯函数，可测）：`buildFeedbackUrl('feature'|'bug', {version,platform,locale})` → `browserextensions.co/aichatsnapper/feedback?type=&app=aichatsnapper&v=&platform=&lang=`。只带非敏感上下文；`platform='unknown'` 与空值省略。
+- `shared/feedback.ts`（纯函数，可测）：`buildFeedbackUrl('feature'|'bug', {version,platform,locale})` → **共享入口** `browserextensions.co/feedback?type=&app=aichatsnapper&v=&platform=&lang=`。**所有扩展共用同一 `/feedback` 入口，靠 `app=aichatsnapper` 参数区分来源**（不放路径里），改址只动 `FEEDBACK_BASE_URL`。只带非敏感上下文；`platform='unknown'` 与空值省略。
 - Popup：`suggestFeature()`（直接开 URL）；`reportBug()`（canExport 时先 `collectAndCopyDiagnostics()` best-effort 复制匿名诊断，再开 bug URL）。底部加反馈行。
 - 重构：抽 `collectAndCopyDiagnostics(): 'copied'|'downloaded'|null`（静默、不设 status），现有「复制诊断」按钮 + reportBug 共用。
 - Options：反馈卡片两个按钮（`openFeedback('feature'|'bug')`）。
@@ -24,7 +24,7 @@ metadata:
 - `tests/feedback.test.ts`(4)：URL 构造、上下文、unknown 省略、**参数集固定（永不夹带对话内容）**。
 
 ## 边界
-- 官网反馈页 `browserextensions.co/aichatsnapper/feedback` 待建（URL 占位，改址只动 FEEDBACK_BASE_URL）。
+- 官网**共享**反馈页 `browserextensions.co/feedback` 待建（URL 占位，改址只动 FEEDBACK_BASE_URL）。所有扩展（含 Web Snapper）共用此入口，网站按 `app` 参数路由/归类。
 - 诊断复制依赖剪贴板手势（popup 点击是手势；失败降级下载 .txt，沿用 collectDiagnostics 的 CLAUDE.md §四 手势坑对策）。
 
 ## 相关

@@ -3,8 +3,9 @@
 //    —— 不破「零上传我方」核心承诺，扩展隐私政策零负担。URL 只带非敏感上下文（版本/平台/语言）。
 // 纯函数、可测。
 
-/** 官网反馈页基址（待官网上线；改址只动此处）。 */
-export const FEEDBACK_BASE_URL = 'https://browserextensions.co/aichatsnapper/feedback'
+// 官网【共享】反馈页基址：所有扩展共用同一入口，靠 `app` 参数（=aichatsnapper）区分来源。
+// 改址只动此处。`app` 由 buildFeedbackUrl 注入。
+export const FEEDBACK_BASE_URL = 'https://browserextensions.co/feedback'
 
 export interface FeedbackContext {
   /** 扩展版本（帮归类，非敏感）。 */
