@@ -3,8 +3,9 @@ import { chatgptAdapter } from '@/content/adapters/chatgpt'
 import { claudeAdapter } from '@/content/adapters/claude'
 import { geminiAdapter } from '@/content/adapters/gemini'
 import { deepseekAdapter } from '@/content/adapters/deepseek'
+import { grokAdapter } from '@/content/adapters/grok'
 import { serialize } from '@/shared/serializers'
-import { CHATGPT_HTML, CLAUDE_HTML, GEMINI_HTML, DEEPSEEK_HTML } from './fixtures'
+import { CHATGPT_HTML, CLAUDE_HTML, GEMINI_HTML, DEEPSEEK_HTML, GROK_HTML } from './fixtures'
 
 // jsdom 环境下滚动退化为一遍采集；fixture 全部挂载 → 等价完整抽取。
 
@@ -128,5 +129,35 @@ describe('DeepSeek adapter', () => {
     expect(md).toContain('$$\nE = mc^2\n$$') // 块公式取原文 LaTeX
     expect(md).toContain('公式后面还有正文，不能被吞掉')
     expect(md).not.toMatch(/^\s*python\s*$/m) // 代码 banner 不应变游离段落
+  })
+})
+
+describe('Grok adapter', () => {
+  beforeEach(() => {
+    document.body.innerHTML = GROK_HTML
+    document.title = '慕尼黑协定：绥靖政策与二战爆发 - Grok'
+  })
+
+  it('extracts user/assistant by bg-surface-l1 bubble class', async () => {
+    const conv = await grokAdapter.extract()
+    expect(conv.platform).toBe('grok')
+    expect(conv.title).toBe('慕尼黑协定：绥靖政策与二战爆发')
+    expect(conv.messages.map((m) => m.role)).toEqual(['user', 'assistant'])
+    expect(JSON.stringify(conv.messages[0].content)).toContain('Grok 的问题')
+  })
+
+  it('excludes "Thought for" reasoning from the default export; includes it when opted in', async () => {
+    const md = serialize(await grokAdapter.extract(), 'markdown').content
+    expect(md).not.toContain('Thought for') // 思考默认排除
+    expect(md).toContain('```')
+    expect(md).toContain('print("hi")')
+    expect(md).toContain('### 小标题')
+    expect(md).toContain('$a^2+b^2=c^2$') // 行内公式取原文 LaTeX
+    expect(md).not.toContain('a2+b2=c2') // 不混入拍扁视觉文本
+
+    const withThinking = await grokAdapter.extract({ includeThinking: true })
+    const thinking = withThinking.messages[1].content.find((b) => b.type === 'thinking')
+    expect(thinking).toBeTruthy()
+    expect(JSON.stringify(thinking)).toContain('Thought for')
   })
 })

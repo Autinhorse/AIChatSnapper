@@ -34,6 +34,7 @@ export default defineManifest({
         'https://claude.ai/*',
         'https://gemini.google.com/*',
         'https://chat.deepseek.com/*',
+        'https://grok.com/*',
       ],
       js: ['src/content/index.ts'],
       run_at: 'document_idle',

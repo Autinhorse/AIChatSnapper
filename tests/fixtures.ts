@@ -81,3 +81,19 @@ export const DEEPSEEK_HTML = `
   <p class="ds-markdown-paragraph">公式后面还有正文，不能被吞掉。</p>
 </div></div>
 `
+
+// Grok：每条 `.message-bubble`；用户气泡带 `bg-surface-l1` 背景类（判角色靠它，正文容器两者同名）；
+// 正文 `.response-content-markdown`；助手「Thought for Xs」推理在外层 `.thinking-container`（不在正文内）。
+// 块公式无 .katex-display，是 <p> 内嵌 .katex（annotation 原文 LaTeX）→ walker 当行内 $..$。
+export const GROK_HTML = `
+<div class="message-bubble bg-surface-l1 border prose"><div class="response-content-markdown markdown"><p>Grok 的问题</p></div></div>
+<div class="message-bubble prose w-full max-w-none">
+  <div class="thinking-container mb-3"><p>Thought for 5s 这段思考过程不应进默认导出</p></div>
+  <div class="response-content-markdown markdown">
+    <p>回答里有 <code>代码</code>。</p>
+    <pre><code>print("hi")</code></pre>
+    <h3>小标题</h3>
+    <p>行内公式 <span class="katex"><span class="katex-mathml"><math><semantics><annotation encoding="application/x-tex">a^2+b^2=c^2</annotation></semantics></math></span><span class="katex-html">a2+b2=c2</span></span> 在此。</p>
+  </div>
+</div>
+`
