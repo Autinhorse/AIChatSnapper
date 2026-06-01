@@ -109,3 +109,15 @@ export const PERPLEXITY_HTML = `
   <div class="katex-display"><span class="katex"><span class="katex-mathml"><math><semantics><annotation encoding="application/x-tex">E=mc^2</annotation></semantics></math></span><span class="katex-html">E=mc2</span></span></div>
 </div>
 `
+
+// 豆包：每条 `[data-message-id]`；用户含 `.whitespace-pre-wrap`（判角色），助手正文在 `[data-render-engine]`。
+// （豆包 KaTeX 无 annotation/无 katex-display → 公式 LaTeX 不可还原，fixture 不测公式，只测非公式内容。）
+export const DOUBAO_HTML = `
+<div data-message-id="u1" class="flex-row flex"><div class="whitespace-pre-wrap">豆包 的问题</div></div>
+<div data-message-id="a1" class="relative flex-row"><div data-render-engine="md"><div class="container">
+  <p>这是一段足够长的助手回答正文，里面有 <code>代码</code>，确保 pre 之外的文本不算短，避免代码块塌缩启发式误吞标题与列表。</p>
+  <pre><code>print("hi")</code></pre>
+  <h3>小标题</h3>
+  <ul><li>项一</li><li>项二</li></ul>
+</div></div></div>
+`

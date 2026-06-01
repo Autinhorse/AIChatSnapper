@@ -14,7 +14,7 @@
 /** ConversationModel 结构版本。破坏性结构调整时 +1。 */
 export const SCHEMA_VERSION = 1
 
-export type Platform = 'chatgpt' | 'claude' | 'gemini' | 'deepseek' | 'grok' | 'perplexity'
+export type Platform = 'chatgpt' | 'claude' | 'gemini' | 'deepseek' | 'grok' | 'perplexity' | 'doubao'
 
 export type Role = 'user' | 'assistant' | 'system' | 'tool'
 

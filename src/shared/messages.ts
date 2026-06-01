@@ -148,6 +148,7 @@ export function detectPlatform(url: string): DetectedPlatform {
     if (host === 'chat.deepseek.com') return 'deepseek'
     if (host === 'grok.com') return 'grok'
     if (host === 'www.perplexity.ai' || host === 'perplexity.ai') return 'perplexity'
+    if (host === 'www.doubao.com' || host === 'doubao.com') return 'doubao'
   } catch {
     /* 非法 URL → unknown */
   }

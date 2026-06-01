@@ -21,4 +21,5 @@
 - [DeepSeek 适配器](deepseek-adapter.md) — 第 4 平台、选择器、角色按内容容器判（不靠哈希类）、代码块语言取不到的边界、加平台 checklist
 - [Grok 适配器](grok-adapter.md) — 第 5 平台、角色靠 bg-surface-l1 背景类、思考在 .thinking-container 外层、公式无 katex-display、各平台角色判据不同
 - [Perplexity 适配器](perplexity-adapter.md) — 第 6 平台、答案引擎 query/prose 混合选择器、块公式 katex-display、引用源内联文本、.prose 误命中风险
+- [豆包适配器](doubao-adapter.md) — 第 7 平台（字节）、data-message-id、角色靠 whitespace-pre-wrap、公式 LaTeX 不可还原硬伤、代码塌缩 fixture 坑
 - [每次改动 bump patch 版本号](bump-patch-every-change.md) — 用户偏好：每次代码改动都把 patch 位 +1，便于看出扩展已更新

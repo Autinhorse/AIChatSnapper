@@ -5,6 +5,7 @@ import { geminiAdapter } from './gemini'
 import { deepseekAdapter } from './deepseek'
 import { grokAdapter } from './grok'
 import { perplexityAdapter } from './perplexity'
+import { doubaoAdapter } from './doubao'
 import type { DOMAdapter } from './types'
 
 // 平台 → 适配器。各平台统一适配（导出层对其无感知）。
@@ -15,6 +16,7 @@ const ADAPTERS: Partial<Record<DetectedPlatform, DOMAdapter>> = {
   deepseek: deepseekAdapter,
   grok: grokAdapter,
   perplexity: perplexityAdapter,
+  doubao: doubaoAdapter,
 }
 
 export function getAdapter(platform: DetectedPlatform): DOMAdapter | null {

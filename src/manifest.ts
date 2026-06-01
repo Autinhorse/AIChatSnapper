@@ -36,6 +36,7 @@ export default defineManifest({
         'https://chat.deepseek.com/*',
         'https://grok.com/*',
         'https://www.perplexity.ai/*',
+        'https://www.doubao.com/*',
       ],
       js: ['src/content/index.ts'],
       run_at: 'document_idle',
