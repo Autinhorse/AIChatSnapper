@@ -8,8 +8,13 @@ import { buildNameBase, loadSettings, saveSettings, TEMPLATE_VARS, type Settings
 import { SUPPORTED_LOCALES, applyLocaleSetting, type LocaleCode } from '@/shared/i18n'
 import { sendToBackground } from '@/shared/messages'
 import { parsePageId } from '@/shared/notion/client'
+import { buildFeedbackUrl } from '@/shared/feedback'
 
-const { t } = useI18n()
+const { t, locale: uiLocale } = useI18n()
+
+function openFeedback(type: 'feature' | 'bug'): void {
+  void chrome.tabs.create({ url: buildFeedbackUrl(type, { locale: String(uiLocale.value) }) })
+}
 
 const FORMATS: { value: ExportFormat; label: string; ext: string }[] = [
   { value: 'pdf', label: 'PDF', ext: 'pdf' },
@@ -424,6 +429,25 @@ function resetDefaults(): void {
           placeholder="My Vault"
           class="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
         />
+      </section>
+
+      <section class="bg-white rounded-xl border border-neutral-200 p-5 mb-4">
+        <h2 class="text-sm font-semibold mb-1">{{ t('feedback.title') }}</h2>
+        <p class="text-xs text-neutral-500 mb-3">{{ t('feedback.hint') }}</p>
+        <div class="flex flex-wrap gap-2">
+          <button
+            class="rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-50 transition"
+            @click="openFeedback('feature')"
+          >
+            {{ t('feedback.suggest') }}
+          </button>
+          <button
+            class="rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-50 transition"
+            @click="openFeedback('bug')"
+          >
+            {{ t('feedback.reportBug') }}
+          </button>
+        </div>
       </section>
 
       <button class="text-xs text-neutral-500 hover:text-neutral-700 transition" @click="resetDefaults">

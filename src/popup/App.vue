@@ -8,8 +8,9 @@ import type { Conversation } from '@/shared/conversation'
 import { loadSettings, saveSettings, sanitizeFilename } from '@/shared/settings'
 import { conversationHasArabic } from '@/shared/cjk'
 import { buildObsidianUri, obsidianUriFits } from '@/shared/obsidian'
+import { buildFeedbackUrl } from '@/shared/feedback'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const swVersion = ref('…')
 const platform = ref<DetectedPlatform | ''>('')
@@ -265,26 +266,16 @@ async function startSelection(): Promise<void> {
   }
 }
 
-// 收集匿名诊断信息（无对话正文）→ 复制到剪贴板，失败则下载文件。供用户手动反馈。
-async function copyDiagnostics(): Promise<void> {
+// 收集匿名诊断（无对话正文）→ 复制到剪贴板，失败则下载文件。返回 'copied'|'downloaded'|null（静默，不设 status）。
+async function collectAndCopyDiagnostics(): Promise<'copied' | 'downloaded' | null> {
   const tab = await activeTab()
-  if (!tab?.id) return
-  const tabId = tab.id
-  if (!(await ensureContentScript(tabId))) {
-    error.value = true
-    status.value = t('common.scriptNotReady')
-    return
-  }
-  const res = await sendToTab(tabId, { type: 'COLLECT_DIAGNOSTICS' })
-  if (res.type !== 'DIAGNOSTICS') {
-    error.value = true
-    status.value = t('popup.collectDiagFailed')
-    return
-  }
+  if (!tab?.id) return null
+  if (!(await ensureContentScript(tab.id))) return null
+  const res = await sendToTab(tab.id, { type: 'COLLECT_DIAGNOSTICS' })
+  if (res.type !== 'DIAGNOSTICS') return null
   try {
     await navigator.clipboard.writeText(res.snippet)
-    error.value = false
-    status.value = t('popup.diagCopied')
+    return 'copied'
   } catch {
     const blob = new Blob([res.snippet], { type: 'text/plain' })
     const url = URL.createObjectURL(blob)
@@ -293,9 +284,33 @@ async function copyDiagnostics(): Promise<void> {
     a.download = 'aichatsnapper-diagnostics.txt'
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-    error.value = false
-    status.value = t('popup.diagDownloaded')
+    return 'downloaded'
   }
+}
+
+// 「复制诊断信息」按钮（抽取失败时显示）。
+async function copyDiagnostics(): Promise<void> {
+  const r = await collectAndCopyDiagnostics()
+  error.value = r === null
+  status.value = r === 'copied' ? t('popup.diagCopied') : r === 'downloaded' ? t('popup.diagDownloaded') : t('popup.collectDiagFailed')
+}
+
+// 反馈（导向官网表单；扩展零传输、不破隐私承诺）。
+function suggestFeature(): void {
+  void chrome.tabs.create({ url: buildFeedbackUrl('feature', { version: swVersion.value, platform: platform.value || undefined, locale: locale.value }) })
+  window.close()
+}
+// 报告问题：在支持平台页 best-effort 复制匿名诊断到剪贴板（供用户在表单粘贴+自查），再开反馈页。
+async function reportBug(): Promise<void> {
+  if (canExport.value) {
+    try {
+      await collectAndCopyDiagnostics()
+    } catch {
+      /* 诊断 best-effort，失败不阻塞 */
+    }
+  }
+  await chrome.tabs.create({ url: buildFeedbackUrl('bug', { version: swVersion.value, platform: platform.value || undefined, locale: locale.value }) })
+  window.close()
 }
 
 onMounted(async () => {
@@ -398,6 +413,11 @@ onMounted(async () => {
         {{ t('common.redetect') }}
       </button>
       <button class="text-neutral-400 hover:text-neutral-200 transition" @click="openSettings">{{ t('common.settings') }}</button>
+    </div>
+    <div class="mt-2 pt-2 border-t border-neutral-800 flex items-center justify-center gap-3 text-xs text-neutral-500">
+      <button class="hover:text-neutral-300 transition" @click="suggestFeature">{{ t('feedback.suggest') }}</button>
+      <span>·</span>
+      <button class="hover:text-neutral-300 transition" @click="reportBug">{{ t('feedback.reportBug') }}</button>
     </div>
   </div>
 </template>

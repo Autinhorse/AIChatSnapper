@@ -109,6 +109,12 @@ const en = {
     vaultLabel: 'Obsidian vault name (optional)',
     vaultHint: 'Notes are created locally via the obsidian:// link — no upload, no login. Leave blank to use your last-opened vault.',
   },
+  feedback: {
+    title: 'Feedback & help',
+    suggest: '💡 Suggest a feature',
+    reportBug: '🐛 Report a problem',
+    hint: 'Opens our feedback page in a new tab. We don’t upload your conversations. For problem reports, an anonymized diagnostic (no chat content) is copied to your clipboard — review it and paste it into the form if you wish.',
+  },
 }
 
 export type MessageSchema = typeof en
@@ -221,6 +227,12 @@ const zh: MessageSchema = {
     vaultLabel: 'Obsidian 仓库名（可选）',
     vaultHint: '通过 obsidian:// 链接在本地创建笔记——不上传、不登录。留空则用最后打开的仓库。',
   },
+  feedback: {
+    title: '反馈与帮助',
+    suggest: '💡 提个功能建议',
+    reportBug: '🐛 报告问题',
+    hint: '在新标签页打开我们的反馈页。我们不会上传你的对话。报告问题时，会把一段已匿名的诊断信息（无对话正文）复制到剪贴板——请你检查后，如愿意再粘贴到表单。',
+  },
 }
 
 const ar: MessageSchema = {
@@ -330,6 +342,12 @@ const ar: MessageSchema = {
     savedAsFile: 'محادثة طويلة — حُفظت كملف Markdown لإضافته إلى مخزنك ← {file}',
     vaultLabel: 'اسم مخزن Obsidian (اختياري)',
     vaultHint: 'تُنشأ الملاحظات محليًا عبر رابط ‎obsidian://‎ — دون رفع ودون تسجيل دخول. اتركه فارغًا لاستخدام آخر مخزن مفتوح.',
+  },
+  feedback: {
+    title: 'الملاحظات والمساعدة',
+    suggest: '💡 اقترح ميزة',
+    reportBug: '🐛 الإبلاغ عن مشكلة',
+    hint: 'يفتح صفحة الملاحظات في تبويب جديد. لا نرفع محادثاتك. عند الإبلاغ عن مشكلة، تُنسخ معلومات تشخيص مجهولة (دون محتوى المحادثة) إلى الحافظة — راجعها والصقها في النموذج إن رغبت.',
   },
 }
 
@@ -441,6 +459,12 @@ const ja: MessageSchema = {
     vaultLabel: 'Obsidian Vault 名（任意）',
     vaultHint: 'obsidian:// リンクでローカルにノートを作成します（アップロード・ログイン不要）。空欄なら最後に開いた Vault を使用します。',
   },
+  feedback: {
+    title: 'フィードバックとヘルプ',
+    suggest: '💡 機能を提案',
+    reportBug: '🐛 問題を報告',
+    hint: 'フィードバックページを新しいタブで開きます。会話はアップロードしません。問題報告時は、匿名化された診断情報（会話本文なし）がクリップボードにコピーされます。内容を確認し、よろしければフォームに貼り付けてください。',
+  },
 }
 
 const ko: MessageSchema = {
@@ -550,6 +574,12 @@ const ko: MessageSchema = {
     savedAsFile: '대화가 길어 Markdown 파일로 저장했습니다. 보관함에 추가하세요 → {file}',
     vaultLabel: 'Obsidian 보관함 이름(선택)',
     vaultHint: 'obsidian:// 링크로 로컬에 노트를 만듭니다(업로드·로그인 없음). 비우면 마지막으로 연 보관함을 사용합니다.',
+  },
+  feedback: {
+    title: '피드백 및 도움말',
+    suggest: '💡 기능 제안',
+    reportBug: '🐛 문제 신고',
+    hint: '피드백 페이지를 새 탭에서 엽니다. 대화는 업로드하지 않습니다. 문제 신고 시 익명화된 진단 정보(대화 내용 없음)가 클립보드에 복사됩니다. 확인 후 원하시면 양식에 붙여넣으세요.',
   },
 }
 
@@ -661,6 +691,12 @@ const es: MessageSchema = {
     vaultLabel: 'Nombre de la bóveda de Obsidian (opcional)',
     vaultHint: 'Las notas se crean localmente mediante el enlace obsidian://, sin subida ni inicio de sesión. Déjalo vacío para usar la última bóveda abierta.',
   },
+  feedback: {
+    title: 'Comentarios y ayuda',
+    suggest: '💡 Sugerir una función',
+    reportBug: '🐛 Informar de un problema',
+    hint: 'Abre nuestra página de comentarios en una pestaña nueva. No subimos tus conversaciones. Al informar de un problema, se copia un diagnóstico anonimizado (sin contenido del chat) al portapapeles: revísalo y pégalo en el formulario si quieres.',
+  },
 }
 
 const fr: MessageSchema = {
@@ -770,6 +806,12 @@ const fr: MessageSchema = {
     savedAsFile: 'Conversation longue : enregistrée en Markdown à ajouter à votre coffre → {file}',
     vaultLabel: 'Nom du coffre Obsidian (facultatif)',
     vaultHint: 'Les notes sont créées localement via le lien obsidian://, sans envoi ni connexion. Laissez vide pour utiliser le dernier coffre ouvert.',
+  },
+  feedback: {
+    title: 'Retours et aide',
+    suggest: '💡 Proposer une fonctionnalité',
+    reportBug: '🐛 Signaler un problème',
+    hint: 'Ouvre notre page de retours dans un nouvel onglet. Nous n’envoyons pas vos conversations. Pour un signalement, un diagnostic anonymisé (sans contenu de discussion) est copié dans le presse‑papiers : relisez‑le et collez‑le dans le formulaire si vous le souhaitez.',
   },
 }
 
@@ -881,6 +923,12 @@ const de: MessageSchema = {
     vaultLabel: 'Name des Obsidian-Vaults (optional)',
     vaultHint: 'Notizen werden lokal über den obsidian://-Link erstellt – kein Upload, kein Login. Leer lassen, um den zuletzt geöffneten Vault zu verwenden.',
   },
+  feedback: {
+    title: 'Feedback & Hilfe',
+    suggest: '💡 Funktion vorschlagen',
+    reportBug: '🐛 Problem melden',
+    hint: 'Öffnet unsere Feedback-Seite in einem neuen Tab. Wir laden deine Unterhaltungen nicht hoch. Beim Melden eines Problems wird eine anonymisierte Diagnose (ohne Chatinhalt) in die Zwischenablage kopiert – prüfe sie und füge sie bei Bedarf ins Formular ein.',
+  },
 }
 
 const pt: MessageSchema = {
@@ -991,6 +1039,12 @@ const pt: MessageSchema = {
     vaultLabel: 'Nome do cofre do Obsidian (opcional)',
     vaultHint: 'As notas são criadas localmente pelo link obsidian://, sem envio nem login. Deixe em branco para usar o último cofre aberto.',
   },
+  feedback: {
+    title: 'Feedback e ajuda',
+    suggest: '💡 Sugerir um recurso',
+    reportBug: '🐛 Relatar um problema',
+    hint: 'Abre nossa página de feedback em uma nova aba. Não enviamos suas conversas. Ao relatar um problema, um diagnóstico anonimizado (sem conteúdo da conversa) é copiado para a área de transferência — revise e cole no formulário se quiser.',
+  },
 }
 
 const ru: MessageSchema = {
@@ -1100,6 +1154,12 @@ const ru: MessageSchema = {
     savedAsFile: 'Длинный диалог — сохранён как Markdown для добавления в хранилище → {file}',
     vaultLabel: 'Имя хранилища Obsidian (необязательно)',
     vaultHint: 'Заметки создаются локально через ссылку obsidian:// — без загрузки и входа. Оставьте пустым, чтобы использовать последнее открытое хранилище.',
+  },
+  feedback: {
+    title: 'Обратная связь и помощь',
+    suggest: '💡 Предложить функцию',
+    reportBug: '🐛 Сообщить о проблеме',
+    hint: 'Открывает страницу обратной связи в новой вкладке. Мы не загружаем ваши диалоги. При сообщении о проблеме анонимная диагностика (без содержимого чата) копируется в буфер обмена — проверьте её и при желании вставьте в форму.',
   },
 }
 
