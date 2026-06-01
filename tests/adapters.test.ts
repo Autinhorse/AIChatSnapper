@@ -7,8 +7,9 @@ import { grokAdapter } from '@/content/adapters/grok'
 import { perplexityAdapter } from '@/content/adapters/perplexity'
 import { doubaoAdapter } from '@/content/adapters/doubao'
 import { kimiAdapter } from '@/content/adapters/kimi'
+import { mistralAdapter } from '@/content/adapters/mistral'
 import { serialize } from '@/shared/serializers'
-import { CHATGPT_HTML, CLAUDE_HTML, GEMINI_HTML, DEEPSEEK_HTML, GROK_HTML, PERPLEXITY_HTML, DOUBAO_HTML, KIMI_HTML } from './fixtures'
+import { CHATGPT_HTML, CLAUDE_HTML, GEMINI_HTML, DEEPSEEK_HTML, GROK_HTML, PERPLEXITY_HTML, DOUBAO_HTML, KIMI_HTML, MISTRAL_HTML } from './fixtures'
 
 // jsdom 环境下滚动退化为一遍采集；fixture 全部挂载 → 等价完整抽取。
 
@@ -208,6 +209,31 @@ describe('Doubao adapter', () => {
     expect(md).toContain('print("hi")')
     expect(md).toContain('### 小标题')
     expect(md).toContain('- 项一')
+  })
+})
+
+describe('Mistral adapter', () => {
+  beforeEach(() => {
+    document.body.innerHTML = MISTRAL_HTML
+    document.title = 'New chat'
+  })
+
+  it('extracts roles via data-message-author-role; user text excludes timestamp', async () => {
+    const conv = await mistralAdapter.extract()
+    expect(conv.platform).toBe('mistral')
+    expect(conv.messages.map((m) => m.role)).toEqual(['user', 'assistant'])
+    const userText = JSON.stringify(conv.messages[0].content)
+    expect(userText).toContain('Mistral 的问题')
+    expect(userText).not.toContain('4:47pm') // 时间戳兄弟不混入
+  })
+
+  it('extracts code(with language) + display formula (KaTeX annotation)', async () => {
+    const md = serialize(await mistralAdapter.extract(), 'markdown').content
+    expect(md).toContain('```js')
+    expect(md).toContain('const a = 1')
+    expect(md).toContain('### 小标题')
+    expect(md).toContain('$$\nE=mc^2\n$$')
+    expect(md).not.toContain('E=mc2')
   })
 })
 

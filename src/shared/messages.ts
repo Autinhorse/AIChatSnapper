@@ -150,6 +150,7 @@ export function detectPlatform(url: string): DetectedPlatform {
     if (host === 'www.perplexity.ai' || host === 'perplexity.ai') return 'perplexity'
     if (host === 'www.doubao.com' || host === 'doubao.com') return 'doubao'
     if (host === 'www.kimi.com' || host === 'kimi.com' || host === 'kimi.moonshot.cn') return 'kimi'
+    if (host === 'chat.mistral.ai') return 'mistral'
   } catch {
     /* 非法 URL → unknown */
   }

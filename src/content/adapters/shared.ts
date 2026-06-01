@@ -144,6 +144,7 @@ const TITLE_SUFFIX: Record<Platform, RegExp> = {
   perplexity: /\s*[-–|]\s*Perplexity\s*$/i,
   doubao: /\s*[-–|]\s*豆包\s*$/i,
   kimi: /\s*[-–|]\s*Kimi\s*$/i,
+  mistral: /\s*[-–|]\s*(Le Chat|Mistral)\s*$/i,
 }
 
 /** 去掉页面标题里的站点后缀，得到对话标题。 */

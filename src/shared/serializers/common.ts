@@ -21,6 +21,7 @@ const PLATFORM_NAME: Record<Platform, string> = {
   perplexity: 'Perplexity',
   doubao: '豆包',
   kimi: 'Kimi',
+  mistral: 'Mistral',
 }
 export function platformName(platform: Platform): string {
   return PLATFORM_NAME[platform]

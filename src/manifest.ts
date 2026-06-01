@@ -39,6 +39,7 @@ export default defineManifest({
         'https://www.doubao.com/*',
         'https://www.kimi.com/*',
         'https://kimi.moonshot.cn/*',
+        'https://chat.mistral.ai/*',
       ],
       js: ['src/content/index.ts'],
       run_at: 'document_idle',

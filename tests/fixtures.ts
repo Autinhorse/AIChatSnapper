@@ -133,3 +133,15 @@ export const KIMI_HTML = `
   <ul><li>项一</li></ul>
 </div></div>
 `
+
+// Mistral Le Chat：每条 `[data-message-author-role]`（同 ChatGPT 约定）；助手正文 `[class*="markdown"]`，
+// 用户 `.whitespace-pre-wrap`（旁有时间戳兄弟 → 从此容器抽取排除）。KaTeX 带 annotation + katex-display（公式完整）。
+export const MISTRAL_HTML = `
+<div data-message-author-role="user"><div class="whitespace-pre-wrap">Mistral 的问题</div><span class="text-xs">4:47pm</span></div>
+<div data-message-author-role="assistant"><div class="prose-markdown">
+  <p>这是一段足够长的助手回答正文，里面有 <code>代码</code>，确保 pre 之外文本不算短、不触发代码塌缩启发式。</p>
+  <pre><code class="language-js">const a = 1</code></pre>
+  <h3>小标题</h3>
+  <div class="katex-display"><span class="katex"><span class="katex-mathml"><math><semantics><annotation encoding="application/x-tex">E=mc^2</annotation></semantics></math></span><span class="katex-html">E=mc2</span></span></div>
+</div></div>
+`
