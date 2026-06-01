@@ -121,3 +121,15 @@ export const DOUBAO_HTML = `
   <ul><li>项一</li><li>项二</li></ul>
 </div></div></div>
 `
+
+// Kimi：每条 `.segment-container`；用户含 `.user-content`（判角色），助手正文 `.markdown`。
+// 用户气泡旁有 .segment-user-actions（Edit/Copy/Share）→ 从 .user-content 抽取排除按钮噪声。
+export const KIMI_HTML = `
+<div class="segment-container"><div class="user-content">Kimi 的问题</div><div class="segment-user-actions">Edit Copy Share</div></div>
+<div class="segment-container"><div class="segment-assistant-actions-content"></div><div class="markdown">
+  <p>这是一段足够长的助手回答正文，里面有 <code>代码</code>，确保 pre 之外文本不算短、不触发代码塌缩。</p>
+  <pre><code class="language-python">print("hi")</code></pre>
+  <h3>小标题</h3>
+  <ul><li>项一</li></ul>
+</div></div>
+`

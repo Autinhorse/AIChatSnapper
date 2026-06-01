@@ -6,8 +6,9 @@ import { deepseekAdapter } from '@/content/adapters/deepseek'
 import { grokAdapter } from '@/content/adapters/grok'
 import { perplexityAdapter } from '@/content/adapters/perplexity'
 import { doubaoAdapter } from '@/content/adapters/doubao'
+import { kimiAdapter } from '@/content/adapters/kimi'
 import { serialize } from '@/shared/serializers'
-import { CHATGPT_HTML, CLAUDE_HTML, GEMINI_HTML, DEEPSEEK_HTML, GROK_HTML, PERPLEXITY_HTML, DOUBAO_HTML } from './fixtures'
+import { CHATGPT_HTML, CLAUDE_HTML, GEMINI_HTML, DEEPSEEK_HTML, GROK_HTML, PERPLEXITY_HTML, DOUBAO_HTML, KIMI_HTML } from './fixtures'
 
 // jsdom 环境下滚动退化为一遍采集；fixture 全部挂载 → 等价完整抽取。
 
@@ -204,6 +205,31 @@ describe('Doubao adapter', () => {
   it('extracts assistant code / heading / list (non-formula content)', async () => {
     const md = serialize(await doubaoAdapter.extract(), 'markdown').content
     expect(md).toContain('```')
+    expect(md).toContain('print("hi")')
+    expect(md).toContain('### 小标题')
+    expect(md).toContain('- 项一')
+  })
+})
+
+describe('Kimi adapter', () => {
+  beforeEach(() => {
+    document.body.innerHTML = KIMI_HTML
+    document.title = '慕尼黑协定与模块错误 - Kimi'
+  })
+
+  it('extracts user(.user-content, no action-button noise) + assistant(.markdown)', async () => {
+    const conv = await kimiAdapter.extract()
+    expect(conv.platform).toBe('kimi')
+    expect(conv.title).toBe('慕尼黑协定与模块错误')
+    expect(conv.messages.map((m) => m.role)).toEqual(['user', 'assistant'])
+    const userText = JSON.stringify(conv.messages[0].content)
+    expect(userText).toContain('Kimi 的问题')
+    expect(userText).not.toContain('Edit Copy Share') // 按钮噪声不混入
+  })
+
+  it('extracts assistant code(with language) / heading / list', async () => {
+    const md = serialize(await kimiAdapter.extract(), 'markdown').content
+    expect(md).toContain('```python')
     expect(md).toContain('print("hi")')
     expect(md).toContain('### 小标题')
     expect(md).toContain('- 项一')

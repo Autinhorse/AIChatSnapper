@@ -37,6 +37,8 @@ export default defineManifest({
         'https://grok.com/*',
         'https://www.perplexity.ai/*',
         'https://www.doubao.com/*',
+        'https://www.kimi.com/*',
+        'https://kimi.moonshot.cn/*',
       ],
       js: ['src/content/index.ts'],
       run_at: 'document_idle',
