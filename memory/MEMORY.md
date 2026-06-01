@@ -24,4 +24,5 @@
 - [豆包适配器](doubao-adapter.md) — 第 7 平台（字节）、data-message-id、角色靠 whitespace-pre-wrap、公式 LaTeX 不可还原硬伤、代码塌缩 fixture 坑
 - [Kimi 适配器](kimi-adapter.md) — 第 8 平台（月之暗面）、segment-container、角色靠 user-content、用户排除 action 按钮、代码有语言、公式同豆包硬伤
 - [Mistral 适配器](mistral-adapter.md) — 第 9 平台、用 data-message-author-role（同 ChatGPT）、[class*=markdown] 正文、公式完整（annotation+katex-display）
+- [通义千问适配器](qwen-adapter.md) — 第 10 平台（阿里）、question/answer 混合选择器、哈希类属性子串匹配、data-role 是诱饵不可用、站点名标题回退
 - [每次改动 bump patch 版本号](bump-patch-every-change.md) — 用户偏好：每次代码改动都把 patch 位 +1，便于看出扩展已更新

@@ -8,8 +8,9 @@ import { perplexityAdapter } from '@/content/adapters/perplexity'
 import { doubaoAdapter } from '@/content/adapters/doubao'
 import { kimiAdapter } from '@/content/adapters/kimi'
 import { mistralAdapter } from '@/content/adapters/mistral'
+import { qwenAdapter } from '@/content/adapters/qwen'
 import { serialize } from '@/shared/serializers'
-import { CHATGPT_HTML, CLAUDE_HTML, GEMINI_HTML, DEEPSEEK_HTML, GROK_HTML, PERPLEXITY_HTML, DOUBAO_HTML, KIMI_HTML, MISTRAL_HTML } from './fixtures'
+import { CHATGPT_HTML, CLAUDE_HTML, GEMINI_HTML, DEEPSEEK_HTML, GROK_HTML, PERPLEXITY_HTML, DOUBAO_HTML, KIMI_HTML, MISTRAL_HTML, QWEN_HTML } from './fixtures'
 
 // jsdom 环境下滚动退化为一遍采集；fixture 全部挂载 → 等价完整抽取。
 
@@ -255,6 +256,29 @@ describe('Kimi adapter', () => {
 
   it('extracts assistant code(with language) / heading / list', async () => {
     const md = serialize(await kimiAdapter.extract(), 'markdown').content
+    expect(md).toContain('```python')
+    expect(md).toContain('print("hi")')
+    expect(md).toContain('### 小标题')
+    expect(md).toContain('- 项一')
+  })
+})
+
+describe('Qwen (通义千问) adapter', () => {
+  beforeEach(() => {
+    document.body.innerHTML = QWEN_HTML
+    document.title = '千问-阿里 AI 助手'
+  })
+
+  it('extracts question(user) + answer(assistant); generic site title falls back to first question', async () => {
+    const conv = await qwenAdapter.extract()
+    expect(conv.platform).toBe('qwen')
+    expect(conv.messages.map((m) => m.role)).toEqual(['user', 'assistant'])
+    expect(JSON.stringify(conv.messages[0].content)).toContain('通义 的问题')
+    expect(conv.title).toBe('通义 的问题') // 「千问-阿里 AI 助手」是站点名 → 回退首条提问
+  })
+
+  it('extracts answer code(with language) / heading / list', async () => {
+    const md = serialize(await qwenAdapter.extract(), 'markdown').content
     expect(md).toContain('```python')
     expect(md).toContain('print("hi")')
     expect(md).toContain('### 小标题')

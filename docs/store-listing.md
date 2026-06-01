@@ -6,7 +6,7 @@ Copy for the Chrome Web Store submission. English is the canonical version for r
 
 ## Single purpose (required by the dashboard)
 
-> AI Chat Snapper exports your AI chat conversations from ChatGPT, Claude, and Gemini into portable, high‑fidelity documents (PDF, Word, Markdown, plain text, JSON, image) and, optionally, into your own Notion or Google Docs.
+> AI Chat Snapper exports your AI chat conversations from 10 platforms (ChatGPT, Claude, Gemini, DeepSeek, Grok, Perplexity, Doubao, Kimi, Mistral, Qwen) into portable, high‑fidelity documents (PDF, Word, Markdown, plain text, JSON, image) and, optionally, into your own Notion or Google Docs.
 
 ---
 
@@ -14,13 +14,13 @@ Copy for the Chrome Web Store submission. English is the canonical version for r
 
 ### Short description (≤132 characters)
 
-> Export ChatGPT, Claude & Gemini chats to vector PDF, Word, Markdown, images, Notion & Google Docs — privately, on your device.
+> Export chats from 10 AI platforms to vector PDF, Word, Markdown, images, Notion & Google Docs — privately, on your device.
 
 ### Detailed description
 
 **Save your AI conversations the way you actually want them — beautifully formatted, searchable, and 100% private.**
 
-AI Chat Snapper turns your chats with ChatGPT, Claude, and Gemini into clean, professional documents in one click. Unlike tools that upload your chats to a server, **all core exporting happens locally on your device** — your conversations never touch our servers (we don't even run any).
+AI Chat Snapper turns your chats with ChatGPT, Claude, Gemini, DeepSeek, Grok, Perplexity, Doubao, Kimi, Mistral, and Qwen into clean, professional documents in one click. Unlike tools that upload your chats to a server, **all core exporting happens locally on your device** — your conversations never touch our servers (we don't even run any).
 
 **One extension, three platforms, every format you need:**
 
@@ -34,7 +34,7 @@ AI Chat Snapper turns your chats with ChatGPT, Claude, and Gemini into clean, pr
 
 **Built for real use:**
 
-- ✅ **ChatGPT, Claude, and Gemini** — one tool instead of three.
+- ✅ **10 platforms** — ChatGPT, Claude, Gemini, DeepSeek, Grok, Perplexity, Doubao, Kimi, Mistral, Qwen — one tool instead of ten.
 - ✅ **Selective export** — tick the messages you want (Shift‑click for ranges).
 - ✅ **Export preview & edit** — fix the title, add a preface, change the timestamp and filename before exporting.
 - ✅ **Custom filenames** — templates with `{title}`, `{date}`, `{time}`, `{platform}`.
@@ -66,15 +66,15 @@ Productivity
 
 ### 简短描述（≤132 字符）
 
-> 一键把 ChatGPT、Claude、Gemini 对话导出为矢量 PDF / Word / Markdown / 图片，或直传 Notion、Google Docs——本地处理、隐私优先。
+> 一键把 10 大 AI 平台对话导出为矢量 PDF / Word / Markdown / 图片，或直传 Notion、Google Docs——本地处理、隐私优先。
 
 ### 详细描述
 
 **把你的 AI 对话，存成你真正想要的样子——排版精美、可搜索、100% 隐私。**
 
-AI Chat Snapper 一键把你与 ChatGPT、Claude、Gemini 的对话变成干净专业的文档。和那些「把你的对话上传到服务器」的工具不同——**所有核心导出都在你本地完成**，你的对话**绝不经过我们的服务器**（我们根本不运营接收内容的服务器）。
+AI Chat Snapper 一键把你与 ChatGPT、Claude、Gemini、DeepSeek、Grok、Perplexity、豆包、Kimi、Mistral、通义千问 的对话变成干净专业的文档。和那些「把你的对话上传到服务器」的工具不同——**所有核心导出都在你本地完成**，你的对话**绝不经过我们的服务器**（我们根本不运营接收内容的服务器）。
 
-**一个扩展，三大平台，你需要的每种格式：**
+**一个扩展，10 大平台，你需要的每种格式：**
 
 🗎 **矢量 PDF（杀手功能）**——真正可选中、可搜索的文字（不是截图）。代码语法高亮、公式渲染、表格、列表，并内嵌 CJK 字体让中日韩文字正常显示且可复制。完全离线。
 
@@ -86,7 +86,7 @@ AI Chat Snapper 一键把你与 ChatGPT、Claude、Gemini 的对话变成干净�
 
 **为真实使用打磨：**
 
-- ✅ **ChatGPT、Claude、Gemini 三平台统一**——一个工具搞定，不用装三个。
+- ✅ **10 平台统一**——ChatGPT、Claude、Gemini、DeepSeek、Grok、Perplexity、豆包、Kimi、Mistral、通义千问，一个工具搞定。
 - ✅ **选择性导出**——勾选你要的消息（Shift 点击选范围）。
 - ✅ **导出预览与编辑**——导出前改标题、加前言、改时间戳和文件名。
 - ✅ **自定义文件名**——模板支持 `{title}` `{date}` `{time}` `{platform}`。

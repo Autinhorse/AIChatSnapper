@@ -145,3 +145,15 @@ export const MISTRAL_HTML = `
   <div class="katex-display"><span class="katex"><span class="katex-mathml"><math><semantics><annotation encoding="application/x-tex">E=mc^2</annotation></semantics></math></span><span class="katex-html">E=mc2</span></span></div>
 </div></div>
 `
+
+// 通义千问：混合选择器，用户 message-select-wrapper-question(正文 question-text-card)、
+// 助手 message-select-wrapper-answer(正文 markdown-pc-special-class，KaTeX 带 annotation)。哈希类用属性子串匹配。
+export const QWEN_HTML = `
+<div class="message-select-wrapper-question-oonUAN"><div class="question-text-card">通义 的问题</div></div>
+<div class="message-select-wrapper-answer-rqWekn"><div class="markdown-pc-special-class">
+  <p>这是一段足够长的助手回答正文，里面有 <code>代码</code>，确保 pre 之外文本不算短、不触发代码塌缩启发式。</p>
+  <pre><code class="language-python">print("hi")</code></pre>
+  <h3>小标题</h3>
+  <ul><li>项一</li></ul>
+</div></div>
+`

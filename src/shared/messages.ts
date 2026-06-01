@@ -151,6 +151,7 @@ export function detectPlatform(url: string): DetectedPlatform {
     if (host === 'www.doubao.com' || host === 'doubao.com') return 'doubao'
     if (host === 'www.kimi.com' || host === 'kimi.com' || host === 'kimi.moonshot.cn') return 'kimi'
     if (host === 'chat.mistral.ai') return 'mistral'
+    if (host === 'www.tongyi.com' || host === 'tongyi.com' || host === 'chat.qwen.ai' || host === 'qwen.ai') return 'qwen'
   } catch {
     /* 非法 URL → unknown */
   }

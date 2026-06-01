@@ -93,7 +93,7 @@ export async function extractConversation(
 }
 
 // 标题为空 / 通用占位（新对话、Untitled、ChatGPT…）时，回退用首条用户消息。
-const GENERIC_TITLE = /^(新对话|无标题|untitled|new chat|chatgpt|claude|gemini)\b/i
+const GENERIC_TITLE = /^(新对话|无标题|untitled|new chat|chatgpt|claude|gemini|千问|通义)/i
 function resolveTitle(rawDocTitle: string, platform: Platform, messages: Message[]): string {
   const title = cleanTitle(rawDocTitle, platform)
   if (title && !GENERIC_TITLE.test(title)) return title
@@ -145,6 +145,7 @@ const TITLE_SUFFIX: Record<Platform, RegExp> = {
   doubao: /\s*[-–|]\s*豆包\s*$/i,
   kimi: /\s*[-–|]\s*Kimi\s*$/i,
   mistral: /\s*[-–|]\s*(Le Chat|Mistral)\s*$/i,
+  qwen: /\s*[-–|]\s*(千问.*|通义.*|Qwen)\s*$/i,
 }
 
 /** 去掉页面标题里的站点后缀，得到对话标题。 */
