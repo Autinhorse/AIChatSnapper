@@ -41,6 +41,7 @@ const notionManual = ref('')
 const notionStatus = ref('')
 const notionError = ref(false)
 const notionBusy = ref(false)
+const obsidianVault = ref('')
 const saved = ref(false)
 const loaded = ref(false)
 
@@ -96,6 +97,7 @@ onMounted(async () => {
   notionToken.value = s.notion.token
   notionParentId.value = s.notion.parentPageId
   notionParentTitle.value = s.notion.parentTitle
+  obsidianVault.value = s.obsidianVault
   loaded.value = true
 })
 
@@ -151,7 +153,7 @@ watch(locale, (l) => {
 
 // 加载完成后任意改动自动保存（防抖），显示「已保存」。
 watch(
-  [filenameTemplate, lastFormat, subdir, includeThinking, locale, pdfPageSize, pdfMargin, pdfFontSize, pdfTheme, pdfToc, pdfHeaderMeta, notionToken, notionParentId, notionParentTitle],
+  [filenameTemplate, lastFormat, subdir, includeThinking, locale, pdfPageSize, pdfMargin, pdfFontSize, pdfTheme, pdfToc, pdfHeaderMeta, notionToken, notionParentId, notionParentTitle, obsidianVault],
   () => {
     if (!loaded.value) return
     if (saveTimer) clearTimeout(saveTimer)
@@ -175,6 +177,7 @@ watch(
           parentPageId: notionParentId.value.trim(),
           parentTitle: notionParentTitle.value,
         },
+        obsidianVault: obsidianVault.value.trim(),
       }
       await saveSettings(patch)
       saved.value = true
@@ -211,6 +214,7 @@ function resetDefaults(): void {
   pdfTheme.value = 'light'
   pdfToc.value = false
   pdfHeaderMeta.value = true
+  obsidianVault.value = ''
 }
 </script>
 
@@ -409,6 +413,17 @@ function resetDefaults(): void {
         </div>
 
         <p v-if="notionStatus" class="mt-2 text-xs" :class="notionError ? 'text-red-500' : 'text-green-600'">{{ notionStatus }}</p>
+      </section>
+
+      <section class="bg-white rounded-xl border border-neutral-200 p-5 mb-4">
+        <h2 class="text-sm font-semibold mb-1">{{ t('obsidian.vaultLabel') }}</h2>
+        <p class="text-xs text-neutral-500 mb-3">{{ t('obsidian.vaultHint') }}</p>
+        <input
+          v-model="obsidianVault"
+          type="text"
+          placeholder="My Vault"
+          class="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
+        />
       </section>
 
       <button class="text-xs text-neutral-500 hover:text-neutral-700 transition" @click="resetDefaults">

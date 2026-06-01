@@ -45,6 +45,8 @@ export interface Settings {
   locale: 'auto' | LocaleCode
   /** Notion 集成（M14）。 */
   notion: NotionSettings
+  /** Obsidian 目标仓库名（可选）。空则用 Obsidian 最后打开的仓库。 */
+  obsidianVault: string
 }
 
 export const DEFAULT_NOTION_SETTINGS: NotionSettings = {
@@ -70,6 +72,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pdf: DEFAULT_PDF_SETTINGS,
   locale: 'auto',
   notion: DEFAULT_NOTION_SETTINGS,
+  obsidianVault: '',
 }
 
 /** 可用模板变量（Options 页插入按钮 + 帮助）。 */

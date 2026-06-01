@@ -102,6 +102,13 @@ const en = {
     uploading: 'Creating a Google Doc…',
     uploaded: 'Google Doc created',
   },
+  obsidian: {
+    exportTo: 'Export to Obsidian',
+    created: 'Note created in Obsidian',
+    savedAsFile: 'Long conversation — saved as Markdown to add to your vault → {file}',
+    vaultLabel: 'Obsidian vault name (optional)',
+    vaultHint: 'Notes are created locally via the obsidian:// link — no upload, no login. Leave blank to use your last-opened vault.',
+  },
 }
 
 export type MessageSchema = typeof en
@@ -207,6 +214,13 @@ const zh: MessageSchema = {
     uploading: '正在创建 Google 文档…',
     uploaded: '已创建 Google 文档',
   },
+  obsidian: {
+    exportTo: '导出到 Obsidian',
+    created: '已在 Obsidian 中创建笔记',
+    savedAsFile: '对话较长，已导出为 Markdown 文件，请放入你的仓库 → {file}',
+    vaultLabel: 'Obsidian 仓库名（可选）',
+    vaultHint: '通过 obsidian:// 链接在本地创建笔记——不上传、不登录。留空则用最后打开的仓库。',
+  },
 }
 
 const ar: MessageSchema = {
@@ -309,6 +323,13 @@ const ar: MessageSchema = {
     exportTo: 'تصدير إلى Google Docs',
     uploading: 'جارٍ إنشاء مستند Google…',
     uploaded: 'تم إنشاء مستند Google',
+  },
+  obsidian: {
+    exportTo: 'تصدير إلى Obsidian',
+    created: 'تم إنشاء ملاحظة في Obsidian',
+    savedAsFile: 'محادثة طويلة — حُفظت كملف Markdown لإضافته إلى مخزنك ← {file}',
+    vaultLabel: 'اسم مخزن Obsidian (اختياري)',
+    vaultHint: 'تُنشأ الملاحظات محليًا عبر رابط ‎obsidian://‎ — دون رفع ودون تسجيل دخول. اتركه فارغًا لاستخدام آخر مخزن مفتوح.',
   },
 }
 
@@ -413,6 +434,13 @@ const ja: MessageSchema = {
     uploading: 'Google ドキュメントを作成中…',
     uploaded: 'Google ドキュメントを作成しました',
   },
+  obsidian: {
+    exportTo: 'Obsidian に書き出す',
+    created: 'Obsidian にノートを作成しました',
+    savedAsFile: '長い会話のため Markdown ファイルとして保存しました。Vault に追加してください → {file}',
+    vaultLabel: 'Obsidian Vault 名（任意）',
+    vaultHint: 'obsidian:// リンクでローカルにノートを作成します（アップロード・ログイン不要）。空欄なら最後に開いた Vault を使用します。',
+  },
 }
 
 const ko: MessageSchema = {
@@ -515,6 +543,13 @@ const ko: MessageSchema = {
     exportTo: 'Google Docs로 내보내기',
     uploading: 'Google 문서 만드는 중…',
     uploaded: 'Google 문서가 생성됨',
+  },
+  obsidian: {
+    exportTo: 'Obsidian으로 내보내기',
+    created: 'Obsidian에 노트를 만들었습니다',
+    savedAsFile: '대화가 길어 Markdown 파일로 저장했습니다. 보관함에 추가하세요 → {file}',
+    vaultLabel: 'Obsidian 보관함 이름(선택)',
+    vaultHint: 'obsidian:// 링크로 로컬에 노트를 만듭니다(업로드·로그인 없음). 비우면 마지막으로 연 보관함을 사용합니다.',
   },
 }
 
@@ -619,6 +654,13 @@ const es: MessageSchema = {
     uploading: 'Creando un documento de Google…',
     uploaded: 'Documento de Google creado',
   },
+  obsidian: {
+    exportTo: 'Exportar a Obsidian',
+    created: 'Nota creada en Obsidian',
+    savedAsFile: 'Conversación larga: se guardó como Markdown para añadir a tu bóveda → {file}',
+    vaultLabel: 'Nombre de la bóveda de Obsidian (opcional)',
+    vaultHint: 'Las notas se crean localmente mediante el enlace obsidian://, sin subida ni inicio de sesión. Déjalo vacío para usar la última bóveda abierta.',
+  },
 }
 
 const fr: MessageSchema = {
@@ -721,6 +763,13 @@ const fr: MessageSchema = {
     exportTo: 'Exporter vers Google Docs',
     uploading: 'Création d’un Google Doc…',
     uploaded: 'Google Doc créé',
+  },
+  obsidian: {
+    exportTo: 'Exporter vers Obsidian',
+    created: 'Note créée dans Obsidian',
+    savedAsFile: 'Conversation longue : enregistrée en Markdown à ajouter à votre coffre → {file}',
+    vaultLabel: 'Nom du coffre Obsidian (facultatif)',
+    vaultHint: 'Les notes sont créées localement via le lien obsidian://, sans envoi ni connexion. Laissez vide pour utiliser le dernier coffre ouvert.',
   },
 }
 
@@ -825,6 +874,13 @@ const de: MessageSchema = {
     uploading: 'Google-Dokument wird erstellt…',
     uploaded: 'Google-Dokument erstellt',
   },
+  obsidian: {
+    exportTo: 'Nach Obsidian exportieren',
+    created: 'Notiz in Obsidian erstellt',
+    savedAsFile: 'Lange Unterhaltung – als Markdown gespeichert, füge sie deinem Vault hinzu → {file}',
+    vaultLabel: 'Name des Obsidian-Vaults (optional)',
+    vaultHint: 'Notizen werden lokal über den obsidian://-Link erstellt – kein Upload, kein Login. Leer lassen, um den zuletzt geöffneten Vault zu verwenden.',
+  },
 }
 
 const pt: MessageSchema = {
@@ -928,6 +984,13 @@ const pt: MessageSchema = {
     uploading: 'Criando um documento Google…',
     uploaded: 'Documento Google criado',
   },
+  obsidian: {
+    exportTo: 'Exportar para o Obsidian',
+    created: 'Nota criada no Obsidian',
+    savedAsFile: 'Conversa longa — salva como Markdown para adicionar ao seu cofre → {file}',
+    vaultLabel: 'Nome do cofre do Obsidian (opcional)',
+    vaultHint: 'As notas são criadas localmente pelo link obsidian://, sem envio nem login. Deixe em branco para usar o último cofre aberto.',
+  },
 }
 
 const ru: MessageSchema = {
@@ -1030,6 +1093,13 @@ const ru: MessageSchema = {
     exportTo: 'Экспорт в Google Docs',
     uploading: 'Создание Google Документа…',
     uploaded: 'Google Документ создан',
+  },
+  obsidian: {
+    exportTo: 'Экспорт в Obsidian',
+    created: 'Заметка создана в Obsidian',
+    savedAsFile: 'Длинный диалог — сохранён как Markdown для добавления в хранилище → {file}',
+    vaultLabel: 'Имя хранилища Obsidian (необязательно)',
+    vaultHint: 'Заметки создаются локально через ссылку obsidian:// — без загрузки и входа. Оставьте пустым, чтобы использовать последнее открытое хранилище.',
   },
 }
 

@@ -3,10 +3,11 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { sendToBackground, sendToTab, detectPlatform } from '@/shared/messages'
 import type { DetectedPlatform } from '@/shared/messages'
-import type { ExportFormat } from '@/shared/serializers'
+import { serialize, type ExportFormat } from '@/shared/serializers'
 import type { Conversation } from '@/shared/conversation'
-import { loadSettings, saveSettings } from '@/shared/settings'
+import { loadSettings, saveSettings, sanitizeFilename } from '@/shared/settings'
 import { conversationHasArabic } from '@/shared/cjk'
+import { buildObsidianUri, obsidianUriFits } from '@/shared/obsidian'
 
 const { t } = useI18n()
 
@@ -36,6 +37,7 @@ const FORMATS: { value: ExportFormat; label: string }[] = [
 ]
 const format = ref<ExportFormat>('pdf')
 const notionConfigured = ref(false)
+const obsidianVault = ref('')
 
 // 记忆上次格式（M8）：选择即存，下次打开恢复。
 async function setFormat(f: ExportFormat): Promise<void> {
@@ -162,6 +164,35 @@ async function previewAll(): Promise<void> {
   }
 }
 
+// 导出到 Obsidian（本地优先，零 OAuth/联网）：obsidian://new URI 直接建笔记；超长对话降级下载 .md。
+async function exportObsidian(): Promise<void> {
+  if (busy.value) return
+  busy.value = true
+  status.value = ''
+  error.value = false
+  canDiagnose.value = false
+  try {
+    const conv = await extractActive()
+    const md = serialize(conv, 'markdown').content
+    const uri = buildObsidianUri({ vault: obsidianVault.value, name: sanitizeFilename(conv.title), content: md })
+    if (obsidianUriFits(uri)) {
+      await chrome.tabs.create({ url: uri }) // 触发 obsidian:// 协议，在 Obsidian 里创建笔记
+      status.value = t('obsidian.created')
+      window.close()
+    } else {
+      // 对话过长，URI 超协议长度上限 → 降级下载 .md（放入 vault 同样可用）。
+      const res = await sendToBackground({ type: 'EXPORT', conversation: conv, format: 'markdown' })
+      if (res.type !== 'EXPORTED') throw new Error(res.type === 'ERROR' ? res.message : t('popup.exportFailed'))
+      status.value = t('obsidian.savedAsFile', { file: res.filename })
+    }
+  } catch (e) {
+    error.value = true
+    status.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    busy.value = false
+  }
+}
+
 // 导出到 Google Docs（M15，一键）：抽取 → SW 取 OAuth token → 离屏渲 docx → 上传 Drive 转 Google 文档。
 async function exportGoogleDocs(): Promise<void> {
   if (busy.value) return
@@ -271,6 +302,7 @@ onMounted(async () => {
   const s = await loadSettings()
   format.value = s.lastFormat
   notionConfigured.value = Boolean(s.notion.token && s.notion.parentPageId)
+  obsidianVault.value = s.obsidianVault
   await probe()
 })
 </script>
@@ -353,6 +385,13 @@ onMounted(async () => {
       @click="exportGoogleDocs"
     >
       {{ t('gdocs.exportTo') }}
+    </button>
+    <button
+      class="mt-2 w-full rounded-lg border border-neutral-600 text-neutral-200 hover:bg-neutral-800 transition py-2 text-sm font-medium disabled:opacity-40"
+      :disabled="!canExport || busy"
+      @click="exportObsidian"
+    >
+      {{ t('obsidian.exportTo') }}
     </button>
     <div class="mt-2 flex items-center justify-between text-xs">
       <button class="text-neutral-400 hover:text-neutral-200 transition disabled:opacity-40" :disabled="busy" @click="probe">

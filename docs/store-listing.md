@@ -6,7 +6,7 @@ Copy for the Chrome Web Store submission. English is the canonical version for r
 
 ## Single purpose (required by the dashboard)
 
-> AI Chat Snapper exports your AI chat conversations from 10 platforms (ChatGPT, Claude, Gemini, DeepSeek, Grok, Perplexity, Doubao, Kimi, Mistral, Qwen) into portable, high‑fidelity documents (PDF, Word, Markdown, plain text, JSON, image) and, optionally, into your own Notion or Google Docs.
+> AI Chat Snapper exports your AI chat conversations from 10 platforms (ChatGPT, Claude, Gemini, DeepSeek, Grok, Perplexity, Doubao, Kimi, Mistral, Qwen) into portable, high‑fidelity documents (PDF, Word, Markdown, plain text, JSON, image) and, optionally, into your own Notion, Google Docs, or Obsidian.
 
 ---
 
