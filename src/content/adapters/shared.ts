@@ -141,6 +141,7 @@ const TITLE_SUFFIX: Record<Platform, RegExp> = {
   gemini: /\s*[-–|]\s*(Google\s*)?Gemini\s*$/i,
   deepseek: /\s*[-–|]\s*DeepSeek\s*$/i,
   grok: /\s*[-–|]\s*Grok\s*$/i,
+  perplexity: /\s*[-–|]\s*Perplexity\s*$/i,
 }
 
 /** 去掉页面标题里的站点后缀，得到对话标题。 */

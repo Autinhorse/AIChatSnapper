@@ -35,6 +35,7 @@ export default defineManifest({
         'https://gemini.google.com/*',
         'https://chat.deepseek.com/*',
         'https://grok.com/*',
+        'https://www.perplexity.ai/*',
       ],
       js: ['src/content/index.ts'],
       run_at: 'document_idle',

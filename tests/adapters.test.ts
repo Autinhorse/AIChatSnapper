@@ -4,8 +4,9 @@ import { claudeAdapter } from '@/content/adapters/claude'
 import { geminiAdapter } from '@/content/adapters/gemini'
 import { deepseekAdapter } from '@/content/adapters/deepseek'
 import { grokAdapter } from '@/content/adapters/grok'
+import { perplexityAdapter } from '@/content/adapters/perplexity'
 import { serialize } from '@/shared/serializers'
-import { CHATGPT_HTML, CLAUDE_HTML, GEMINI_HTML, DEEPSEEK_HTML, GROK_HTML } from './fixtures'
+import { CHATGPT_HTML, CLAUDE_HTML, GEMINI_HTML, DEEPSEEK_HTML, GROK_HTML, PERPLEXITY_HTML } from './fixtures'
 
 // jsdom 环境下滚动退化为一遍采集；fixture 全部挂载 → 等价完整抽取。
 
@@ -159,5 +160,28 @@ describe('Grok adapter', () => {
     const thinking = withThinking.messages[1].content.find((b) => b.type === 'thinking')
     expect(thinking).toBeTruthy()
     expect(JSON.stringify(thinking)).toContain('Thought for')
+  })
+})
+
+describe('Perplexity adapter', () => {
+  beforeEach(() => {
+    document.body.innerHTML = PERPLEXITY_HTML
+    document.title = 'My question - Perplexity'
+  })
+
+  it('extracts query(user) + answer(assistant) in order', async () => {
+    const conv = await perplexityAdapter.extract()
+    expect(conv.platform).toBe('perplexity')
+    expect(conv.messages.map((m) => m.role)).toEqual(['user', 'assistant'])
+    expect(JSON.stringify(conv.messages[0].content)).toContain('Perplexity 的问题')
+  })
+
+  it('extracts answer code block + display formula (KaTeX annotation)', async () => {
+    const md = serialize(await perplexityAdapter.extract(), 'markdown').content
+    expect(md).toContain('```')
+    expect(md).toContain('print("hi")')
+    expect(md).toContain('## 小标题')
+    expect(md).toContain('$$\nE=mc^2\n$$') // .katex-display → 块公式
+    expect(md).not.toContain('E=mc2') // 不混入拍扁视觉文本
   })
 })

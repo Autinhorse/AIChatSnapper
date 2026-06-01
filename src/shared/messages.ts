@@ -147,6 +147,7 @@ export function detectPlatform(url: string): DetectedPlatform {
     if (host === 'gemini.google.com') return 'gemini'
     if (host === 'chat.deepseek.com') return 'deepseek'
     if (host === 'grok.com') return 'grok'
+    if (host === 'www.perplexity.ai' || host === 'perplexity.ai') return 'perplexity'
   } catch {
     /* 非法 URL → unknown */
   }

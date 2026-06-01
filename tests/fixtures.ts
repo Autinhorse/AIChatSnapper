@@ -97,3 +97,15 @@ export const GROK_HTML = `
   </div>
 </div>
 `
+
+// Perplexity：答案引擎。用户提问 `.group/query`、答案 `.prose`（块公式 .katex-display 带 annotation）。
+// 两者 DOM 顺序交替，混合选择器 + roleOf(.group/query→user) 判别。
+export const PERPLEXITY_HTML = `
+<div class="group/query"><span class="whitespace-pre-wrap">Perplexity 的问题</span></div>
+<div class="prose dark:prose-invert">
+  <p>回答里有 <code>代码</code>。</p>
+  <pre><code>print("hi")</code></pre>
+  <h2>小标题</h2>
+  <div class="katex-display"><span class="katex"><span class="katex-mathml"><math><semantics><annotation encoding="application/x-tex">E=mc^2</annotation></semantics></math></span><span class="katex-html">E=mc2</span></span></div>
+</div>
+`
