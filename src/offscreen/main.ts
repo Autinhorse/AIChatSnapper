@@ -220,31 +220,46 @@ async function renderImage(msg: Extract<OffscreenRequest, { type: 'RENDER_IMAGE'
   document.body.appendChild(host)
   try {
     const card = host.firstElementChild as HTMLElement
-    // ❌ 长对话坑：卡片高度 × scale 超过浏览器 canvas 单边上限（Chrome ~32767px）时，html2canvas
-    // 产出的 canvas 无效 → toBlob 返回 null（用户实测「canvas.toBlob 返回空」）。
-    // 对策：按卡片实际高度自动算 scale，把 canvas 高度压在安全上限内——优先 2x 超采样，
-    // 太高则逐步降到 1x、再不够则 <1（降采样，画质降但出图，胜过失败）。
-    const MAX_DIM = 32000 // 安全上限（< Chrome 32767，留余量）
+    // ❌ 长对话坑：卡片高度 × scale 超 canvas 单边上限（Chrome ~32767px）→ canvas 无效、toBlob 返回 null。
+    // 旧版「按高度压 scale」会把宽度也压没（720×0.14≈102px，全糊）。
+    // 对策：保持清晰（固定 2x 超采样、正常宽度），把过高的卡片【按高度切成多张 PNG】——
+    // 每片高度 ≤ MAX_DIM；切片超过上限则截断并提示用户改用 PDF/Word（长图本不适合超长对话）。
+    const SCALE = 2 // 固定 2x 超采样，保证清晰（不再据高度压缩）
+    const MAX_DIM = 30000 // 单张 PNG 像素高度上限（< Chrome 32767，留余量）
+    const MAX_SLICES = 10 // 最多切几张，超出则截断（避免超长对话产出几十张巨图）
+    const sliceCss = Math.floor(MAX_DIM / SCALE) // 每片对应的 CSS 高度（15000）
     const cardHeight = card.scrollHeight || card.offsetHeight || host.scrollHeight || 1
-    const scale = Math.min(2, MAX_DIM / cardHeight, MAX_DIM / width)
-    const canvas = await html2canvas(card, {
-      backgroundColor: msg.options?.theme === 'dark' ? '#0b1220' : '#ffffff',
-      scale, // 据高度自适应（≤2x），保证不超 canvas 上限
-      useCORS: true,
-      logging: false,
-      windowWidth: width,
-    })
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-    if (!blob) {
-      throw new Error(
-        `图片导出失败：对话过长，渲染尺寸 ${canvas.width}×${canvas.height}px 超出浏览器画布上限。` +
-          `建议改用 PDF / Word 导出，或用「选择导出」只导部分消息。`,
-      )
+    const totalSlices = Math.ceil(cardHeight / sliceCss)
+    const slices = Math.min(totalSlices, MAX_SLICES)
+    const truncated = totalSlices > MAX_SLICES
+
+    const urls: string[] = []
+    for (let i = 0; i < slices; i++) {
+      const y = i * sliceCss
+      const h = Math.min(sliceCss, cardHeight - y)
+      // 按纵向条带裁切：html2canvas 用 y/height 只渲该区段 → 每张 canvas 尺寸 = width×h（×SCALE），不超上限。
+      const canvas = await html2canvas(card, {
+        backgroundColor: msg.options?.theme === 'dark' ? '#0b1220' : '#ffffff',
+        scale: SCALE,
+        useCORS: true,
+        logging: false,
+        width,
+        height: h,
+        y,
+        windowWidth: width,
+        windowHeight: cardHeight,
+      })
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+      if (!blob) {
+        throw new Error(
+          `图片导出失败：渲染尺寸 ${canvas.width}×${canvas.height}px 超出浏览器画布上限。` +
+            `建议改用 PDF / Word 导出，或用「选择导出」只导部分消息。`,
+        )
+      }
+      urls.push(URL.createObjectURL(blob))
+      console.log(`[AIChatSnapper] 图片分片 ${i + 1}/${slices}：${(blob.size / 1024).toFixed(0)} KB, ${canvas.width}×${canvas.height}`)
     }
-    console.log(
-      `[AIChatSnapper] 图片完成：${(blob.size / 1024).toFixed(0)} KB, ${canvas.width}×${canvas.height} (scale ${scale.toFixed(2)})`,
-    )
-    return { type: 'IMAGE_RENDERED', url: URL.createObjectURL(blob) }
+    return { type: 'IMAGE_RENDERED', urls, truncated }
   } finally {
     host.remove()
   }

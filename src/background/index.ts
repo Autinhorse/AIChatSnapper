@@ -73,9 +73,16 @@ async function doExportImage(conv: Conversation, subdir: string, base: string, t
   if (res.type !== 'IMAGE_RENDERED') {
     return { type: 'ERROR', message: res.type === 'ERROR' ? res.message : '图片渲染失败' }
   }
-  const filename = `${subdir}/${base}.png`
-  const downloadId = await chrome.downloads.download({ url: res.url, filename, saveAs: false })
-  return { type: 'EXPORTED', filename, downloadId }
+  // 长对话切成多张：单张用 base.png，多张用 base-1.png / base-2.png …
+  const multi = res.urls.length > 1
+  let firstId = -1
+  for (let i = 0; i < res.urls.length; i++) {
+    const filename = multi ? `${subdir}/${base}-${i + 1}.png` : `${subdir}/${base}.png`
+    const id = await chrome.downloads.download({ url: res.urls[i], filename, saveAs: false })
+    if (i === 0) firstId = id
+  }
+  const filename = multi ? `${subdir}/${base}-1.png（共 ${res.urls.length} 张${res.truncated ? '，对话过长已截断，余下请用 PDF/Word' : ''}）` : `${subdir}/${base}.png`
+  return { type: 'EXPORTED', filename, downloadId: firstId }
 }
 
 async function handle(msg: BackgroundRequest): Promise<BackgroundResponse> {

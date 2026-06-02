@@ -123,8 +123,10 @@ export interface DocxRenderedResponse {
 }
 export interface ImageRenderedResponse {
   type: 'IMAGE_RENDERED'
-  /** offscreen 上下文创建的 blob: URL，由 SW 交给 chrome.downloads 下载。 */
-  url: string
+  /** offscreen 创建的 blob: URL 列表，由 SW 逐个交给 chrome.downloads。长对话按 canvas 高度上限切成多张。 */
+  urls: string[]
+  /** 内容超出最大分片数被截断（仅导出了前 N 张）→ SW 据此提示用户改用 PDF/Word。 */
+  truncated?: boolean
 }
 export interface DocxB64Response {
   type: 'DOCX_B64'
