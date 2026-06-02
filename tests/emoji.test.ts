@@ -35,6 +35,10 @@ describe('degradeEmoji (PDF 字体缺 emoji 字形降级)', () => {
     expect(degradeEmoji('✅ ok', 'SomeFont')).toBe('v ok')
   })
 
+  it('Mono（DejaVu Sans Mono，代码块）：✅ → ✓（该字体有对号）', () => {
+    expect(degradeEmoji('✅ done', 'Mono')).toBe('✓ done')
+  })
+
   it('纯文本 / 常见 CJK 标点不被改动', () => {
     expect(degradeEmoji('这是一段普通中文——带“引号”和…省略号。', 'NotoSansSC')).toBe(
       '这是一段普通中文——带“引号”和…省略号。',

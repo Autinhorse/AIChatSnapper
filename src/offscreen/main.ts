@@ -27,11 +27,14 @@ const CJK_FILES: Record<string, string> = {
 }
 let cjkReady = false
 
-// ── 按需等宽字体（代码块 / ASCII 框线表对齐用）────────────────────────────────
-// JetBrains Mono：真等宽 + 含框线字形（单/双线 U+2500–257F），112KB，同 @expo-google-fonts CDN。
-// 仅当对话含代码块才下载；与 CJK 不同，这是「锦上添花」——下载失败则代码回退比例字体，不中断导出（不破离线承诺）。
-const MONO_FILE = 'JetBrainsMono-Regular.ttf'
-const MONO_URL = 'https://cdn.jsdelivr.net/npm/@expo-google-fonts/jetbrains-mono/JetBrainsMono_400Regular.ttf'
+// ── 按需等宽字体（代码块 / ASCII 框线表 / 美术字对齐用）──────────────────────────
+// DejaVu Sans Mono：真等宽 + 符号覆盖极广（框线单/双线、块 █▀▄、阴影 ░▒▓、圆角 ╭╮╰╯、
+// 四分弧 ◜◝◟◞、● ○、✓✔⚠★→√ 等，fontkit 实测），333KB TTF（jsDelivr 的 dejavu-fonts-ttf）。
+// 选它而非 JetBrains Mono（112KB）：后者缺四分弧 ◜◝◟◞ 等几何符，AI 美术字会缺字（用户实测）。
+// 许可证为 Bitstream Vera/Arev 自由许可，可随扩展分发。仅当对话含代码块才下载；
+// 与 CJK 不同这是「锦上添花」——下载失败则代码回退比例字体、不中断导出（不破离线承诺）。
+const MONO_FILE = 'DejaVuSansMono.ttf'
+const MONO_URL = 'https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSansMono.ttf'
 let monoReady = false
 
 function abToBase64(buf: ArrayBuffer): string {
