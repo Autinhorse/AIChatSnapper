@@ -6,6 +6,7 @@ import { serialize, type TextFormat } from '@/shared/serializers'
 import { buildNameBase, loadSettings, sanitizeFilename, type PdfSettings } from '@/shared/settings'
 import { exportToNotion, notionSearch, notionTest } from '@/shared/notion/client'
 import { isGoogleConfigured, uploadDocxAsGoogleDoc } from '@/shared/gdocs/client'
+import { inlineImages } from './inline-images'
 
 const OFFSCREEN_URL = 'src/offscreen/index.html'
 
@@ -90,6 +91,8 @@ async function handle(msg: BackgroundRequest): Promise<BackgroundResponse> {
     case 'GET_VERSION':
       return { type: 'VERSION', version: chrome.runtime.getManifest().version }
     case 'EXPORT': {
+      // 图片字节在 SW 取（host_permissions 绕 CORS，content script 不行）→ 各格式据此真正嵌图。
+      await inlineImages(msg.conversation)
       // 文件名按用户设置的模板生成；一次导出共用同一 {subdir, base}（多文件场景不漂移）。
       // 预览页（M11）可传 filenameBase 覆盖（已清洗）。
       const settings = await loadSettings()

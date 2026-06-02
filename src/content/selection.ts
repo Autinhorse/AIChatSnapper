@@ -13,7 +13,6 @@ import type { ExportFormat } from '@/shared/serializers'
 import { loadSettings, saveSettings } from '@/shared/settings'
 import { t } from '@/shared/i18n'
 import { conversationHasArabic } from '@/shared/cjk'
-import { inlineImages } from './inline-images'
 
 const TOOLBAR_TAG = 'aichatsnapper-toolbar'
 const CHECKBOX_TAG = 'aichatsnapper-check'
@@ -338,7 +337,7 @@ class SelectionController {
         this.setStatus(t('panel.noSelection'))
         return
       }
-      await inlineImages(conv) // 同 Popup 路径：页面上下文把图片抓成 data URL，导出能嵌入图片
+      // 图片内联在 SW（EXPORT 处理时统一做）——content fetch 受 CORS 限制，见 background/inline-images。
       // 阿语 PDF 暂不支持 → 友好拦截。
       if (this.format === 'pdf' && conversationHasArabic(conv)) {
         this.busy = false

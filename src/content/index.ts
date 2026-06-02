@@ -3,7 +3,6 @@
 import { detectPlatform } from '@/shared/messages'
 import type { ContentRequest, ContentResponse } from '@/shared/messages'
 import { getAdapter } from './adapters'
-import { inlineImages } from './inline-images'
 import { collectDiagnostics } from './diagnostics'
 import { initSelectionUI, setSelectionMode } from './selection'
 import { loadSettings } from '@/shared/settings'
@@ -25,7 +24,7 @@ async function handle(msg: ContentRequest): Promise<ContentResponse> {
       if (!adapter.canExtract()) return { type: 'ERROR', message: '未在页面找到对话内容（请确认已打开对话页）' }
       const { includeThinking } = await loadSettings()
       const conversation = await adapter.extract({ includeThinking })
-      await inlineImages(conversation) // 页面上下文把图片抓成 data URL，使导出能真正嵌入图片
+      // 图片内联（抓字节嵌入导出）移到 SW（host_permissions 绕 CORS；content fetch 受 CORS 限制取不到）。
       return { type: 'CONVERSATION', conversation }
     }
     case 'COLLECT_DIAGNOSTICS': {

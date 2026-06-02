@@ -70,7 +70,24 @@ export default defineManifest({
   // offscreen：离屏渲染 PDF/Word；identity：Google OAuth（M15 一键上传 Google Docs）。
   permissions: ['activeTab', 'scripting', 'downloads', 'storage', 'offscreen', 'identity'],
   // Notion API（M14）+ Google Drive API（M15）：SW 直连（host_permissions → 扩展请求绕过 CORS）。
-  host_permissions: ['https://api.notion.com/*', 'https://www.googleapis.com/*'],
+  // 图片 CDN 白名单：SW 抓对话图片字节嵌入导出（PDF/Word/MD）；这些图床多不返回 CORS 头，
+  // 唯有 SW + host_permissions 能取到（content fetch 受 CORS 限制）。未列入的图床退回链接占位，按需扩充。
+  host_permissions: [
+    'https://api.notion.com/*',
+    'https://www.googleapis.com/*',
+    'https://*.oaiusercontent.com/*', // ChatGPT（生成图/上传图）
+    'https://*.googleusercontent.com/*', // Gemini
+    'https://*.gstatic.com/*',
+    'https://pplx-res.cloudinary.com/*', // Perplexity（Cloudinary）
+    'https://*.byteimg.com/*', // 豆包（字节 CDN）
+    'https://*.aliyuncs.com/*', // 通义千问（阿里 OSS）
+    'https://*.alicdn.com/*',
+    'https://*.anthropic.com/*', // Claude
+    'https://*.x.ai/*', // Grok
+    'https://*.deepseek.com/*', // DeepSeek
+    'https://*.moonshot.cn/*', // Kimi
+    'https://*.mistral.ai/*', // Mistral
+  ],
   // Google Docs 一键上传（M15）：chrome.identity.getAuthToken 据此发起 OAuth；client_id 见文件顶部。
   oauth2: {
     client_id: GOOGLE_OAUTH_CLIENT_ID,
