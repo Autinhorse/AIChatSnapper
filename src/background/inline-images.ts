@@ -28,7 +28,8 @@ function abToBase64(buf: ArrayBuffer): string {
 /** SW fetch 图片 → data URL。host_permissions 覆盖的图床绕过 CORS；其余被拦 → null。 */
 async function fetchAsDataUrl(url: string): Promise<{ dataUrl: string; bytes: number } | null> {
   try {
-    const res = await fetch(url, { cache: 'no-store' })
+    // credentials:'include' → 对 host_permissions 覆盖的域带上 cookie（同源 backend-api 签名图常需登录态）。
+    const res = await fetch(url, { cache: 'no-store', credentials: 'include' })
     if (!res.ok) return null
     const blob = await res.blob()
     const type = blob.type || 'image/png'

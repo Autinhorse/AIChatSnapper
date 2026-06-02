@@ -45,8 +45,9 @@ describe('selective export filtering (adapter.extract keep)', () => {
   })
 
   it('adapter exposes the message selector used by the selection UI', () => {
-    expect(chatgptAdapter.messageSelector).toBe('[data-message-author-role]')
+    // 选择器含 role 节点 + imagegen 容器（[id^="image-"]），后者纳入纯图回合。
+    expect(chatgptAdapter.messageSelector).toBe('[data-message-author-role], [id^="image-"]')
     const els = document.querySelectorAll(chatgptAdapter.messageSelector)
-    expect(els.length).toBe(4)
+    expect(els.length).toBe(4) // 该 fixture 无 imagegen 容器 → 仍 4 条
   })
 })

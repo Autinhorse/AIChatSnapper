@@ -75,6 +75,22 @@ export default defineManifest({
   host_permissions: [
     'https://api.notion.com/*',
     'https://www.googleapis.com/*',
+    // 平台页面源：很多对话图是【与页面同源的 backend-api】（如 chatgpt.com/backend-api/estuary/content?sig=…，
+    // 实测 ChatGPT 生成图即此）→ SW 取需对应 host 权限 + 凭据（cookie）。这些域本就在 content_scripts 注入范围。
+    'https://chatgpt.com/*',
+    'https://chat.openai.com/*',
+    'https://claude.ai/*',
+    'https://gemini.google.com/*',
+    'https://chat.deepseek.com/*',
+    'https://grok.com/*',
+    'https://www.perplexity.ai/*',
+    'https://www.doubao.com/*',
+    'https://www.kimi.com/*',
+    'https://kimi.moonshot.cn/*',
+    'https://chat.mistral.ai/*',
+    'https://www.tongyi.com/*',
+    'https://chat.qwen.ai/*',
+    // 跨域图床（CDN）：
     'https://*.oaiusercontent.com/*', // ChatGPT（生成图/上传图）
     'https://*.googleusercontent.com/*', // Gemini
     'https://*.gstatic.com/*',

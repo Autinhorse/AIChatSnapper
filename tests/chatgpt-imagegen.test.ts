@@ -2,40 +2,50 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { chatgptAdapter } from '@/content/adapters/chatgpt'
 import type { ImageBlock } from '@/shared/conversation'
 
-// ChatGPT 生成图（DALL·E）在 .markdown 之外的 imagegen 组件里 → contentOf 须额外补抓，
-// 否则整张图丢失（用户实测 PDF 无图）。jsdom 下 extract 退化为一遍采集。
-describe('ChatGPT 生成图抽取（.markdown 之外）', () => {
+// ❌ 真实结构：ChatGPT 生成图回合【没有 data-message-author-role 节点】，图在独立
+// <div id="image-…">（imagegen 组件）里，与 role 节点同属一个 conversation-turn。
+// 旧选择器 [data-message-author-role] 漏掉整个图回合 → PDF 无图无占位。
+// 新选择器额外纳入 [id^="image-"]，把纯图回合也抽成 assistant 的 image 消息。
+describe('ChatGPT 生成图抽取（无 role 节点的纯图回合）', () => {
   beforeEach(() => {
     document.title = '生成办公室风格 - ChatGPT'
     document.body.innerHTML = `
-      <div data-message-author-role="user" data-message-id="u1">
-        <div class="whitespace-pre-wrap">画一张办公室</div>
-      </div>
-      <div data-message-author-role="assistant" data-message-id="a1">
-        <div class="markdown"><p>给你生成了一张：</p></div>
+      <section data-testid="conversation-turn-1" data-turn="user">
+        <div data-message-author-role="user" data-message-id="u1">
+          <div class="whitespace-pre-wrap">画一张办公室</div>
+        </div>
+      </section>
+      <section data-testid="conversation-turn-2" data-turn="assistant">
         <div class="group/imagegen-image" id="image-df98772e">
           <div role="button"><div><div>
-            <img alt="Generated image: Kawaii pastel office" src="https://files.oaiusercontent.com/gen-office.png">
+            <img alt="Generated image: Kawaii pastel office" src="https://chatgpt.com/backend-api/estuary/content?id=file_abc&sig=xyz">
           </div></div></div>
         </div>
-      </div>`
+      </section>`
   })
 
-  it('生成图作为 image 块被抽到（含正确 src/alt），追加在说明文字之后', async () => {
+  it('纯图回合（无 role 节点）被抽成 assistant 的 image 消息', async () => {
     const conv = await chatgptAdapter.extract()
-    const assistant = conv.messages.find((m) => m.role === 'assistant')!
-    const img = assistant.content.find((b): b is ImageBlock => b.type === 'image')
-    expect(img).toBeTruthy()
-    expect(img!.src).toBe('https://files.oaiusercontent.com/gen-office.png')
-    expect(img!.alt).toContain('Generated image')
-    // 说明文字仍在
-    expect(assistant.content.some((b) => b.type === 'paragraph' && b.text.includes('生成了一张'))).toBe(true)
+    const imgMsg = conv.messages.find((m) => m.role === 'assistant' && m.content.some((b) => b.type === 'image'))
+    expect(imgMsg).toBeTruthy()
+    const img = imgMsg!.content.find((b): b is ImageBlock => b.type === 'image')!
+    expect(img.src).toBe('https://chatgpt.com/backend-api/estuary/content?id=file_abc&sig=xyz')
+    expect(img.alt).toContain('Generated image')
   })
 
-  it('不重复抽取同一张图', async () => {
+  it('用户提问与图各成一条消息（共 2 条）', async () => {
     const conv = await chatgptAdapter.extract()
-    const assistant = conv.messages.find((m) => m.role === 'assistant')!
-    const imgs = assistant.content.filter((b) => b.type === 'image')
-    expect(imgs.length).toBe(1)
+    expect(conv.messages.length).toBe(2)
+    expect(conv.messages.some((m) => m.role === 'user' && m.content.some((b) => b.type === 'paragraph'))).toBe(true)
+  })
+
+  it('id^="image-" 误命中的无图元素被过滤（空内容不留消息）', async () => {
+    document.body.innerHTML = `
+      <div id="image-toolbar-xyz"><button>编辑</button></div>
+      <section data-testid="conversation-turn-1" data-turn="user">
+        <div data-message-author-role="user"><div class="whitespace-pre-wrap">你好</div></div>
+      </section>`
+    const conv = await chatgptAdapter.extract()
+    expect(conv.messages.length).toBe(1) // 只有用户消息，空的 image-toolbar 被滤掉
   })
 })
