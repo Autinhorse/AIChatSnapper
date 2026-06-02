@@ -35,7 +35,18 @@ function toRole(attr: string | null): Role {
 function contentOf(node: HTMLElement): ContentBlock[] {
   // 助手：渲染后的 Markdown 容器
   const markdown = node.querySelector<HTMLElement>('.markdown')
-  if (markdown) return domToBlocks(markdown)
+  const blocks: ContentBlock[] = markdown ? domToBlocks(markdown) : []
+
+  // ❌ 生成图（DALL·E / 图片生成）在 .markdown 之外的 imagegen 组件里（<div id="image-…"
+  //    class="…imagegen-image">），只抽 .markdown 会整张丢失（用户实测 PDF 无图）→ 单独补抓追加。
+  node.querySelectorAll<HTMLImageElement>('img[alt^="Generated image" i], [id^="image-"] img').forEach((img) => {
+    if (markdown?.contains(img)) return // 已在正文内则跳过（理论上不会）
+    const src = img.getAttribute('src') ?? ''
+    if (src && !blocks.some((b) => b.type === 'image' && b.src === src)) {
+      blocks.push({ type: 'image', src, alt: img.getAttribute('alt') ?? '' })
+    }
+  })
+  if (blocks.length) return blocks
 
   // 用户/纯文本：保留换行拆成段落
   const plain = node.querySelector<HTMLElement>('.whitespace-pre-wrap') ?? node
