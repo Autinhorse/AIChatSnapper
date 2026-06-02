@@ -198,9 +198,39 @@ function tableBlock(table: HTMLElement): TableBlock {
   return { type: 'table', headers, rows }
 }
 
+// 取代码文本并【还原换行】。坑：ChatGPT 用 CodeMirror 渲染代码块，每行是 `<span>…</span><br>`
+// （行间换行是 <br> 元素，不是 \n 文本节点）；其它编辑器用 `<div class="cm-line">…</div>` 按行成块。
+// 这两种结构下 `textContent` 都不含 \n → 多行代码 / ASCII 框线表会被拼成一行（用户实测乱码）。
+// 故按结构补换行：<br> → \n；块级行容器（div/p/.cm-line）结尾补 \n。无这些结构时退化为纯 textContent。
+function codeTextOf(el: Element): string {
+  let out = ''
+  const walk = (node: Node): void => {
+    node.childNodes.forEach((child) => {
+      if (child.nodeType === Node.TEXT_NODE) {
+        out += child.nodeValue ?? ''
+        return
+      }
+      if (child.nodeType !== Node.ELEMENT_NODE) return
+      const e = child as HTMLElement
+      const tag = e.tagName.toLowerCase()
+      if (tag === 'br') {
+        out += '\n'
+        return
+      }
+      walk(e)
+      // 块级行容器结尾补换行（CodeMirror 的 .cm-line / 通用 div/p），避免相邻行黏连。
+      if ((tag === 'div' || tag === 'p' || e.classList.contains('cm-line')) && !out.endsWith('\n')) {
+        out += '\n'
+      }
+    })
+  }
+  walk(el)
+  return out
+}
+
 function emitCode(out: ContentBlock[], pre: Element): void {
   const code = pre.querySelector('code')
-  const text = (code ?? pre).textContent ?? ''
+  const text = codeTextOf(code ?? pre)
   out.push({ type: 'code', language: codeLang(code), code: text.replace(/\n$/, '') })
 }
 

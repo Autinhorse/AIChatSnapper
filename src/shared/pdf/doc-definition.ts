@@ -143,8 +143,10 @@ function codeToContent(b: CodeBlock): Content {
   const stack: Content[] = []
   if (b.language) stack.push({ text: b.language, color: pal.muted, fontSize: 8, margin: [0, 0, 0, 2] })
   // 语法高亮 → 着色 run。未知语言降级为无色单 run（用正文色）。
+  // 代码里的 emoji（如 ASCII 框线表中的国旗 🇦🇷）同样缺字形 → 过 degradeEmoji 剔除/替换，避免方框。
+  // 不调 degradeScripts：代码语义里的上下标极罕见，保留原文更稳。
   const runs: Content[] = highlightToRuns(b.code, b.language).map((r) => ({
-    text: r.text,
+    text: degradeEmoji(r.text, currentFont),
     color: r.color ?? pal.codeFg,
     preserveLeadingSpaces: true,
   }))

@@ -96,6 +96,8 @@
 
 * **❌ ChatGPT 虚拟滚动：一次性 querySelectorAll 只拿到可见窗口**：ChatGPT 卸载滚出视口的助手消息（实测整段对话的 DOM 里只剩 **1 条 assistant**，但 7 条 user 气泡全留——用户气泡轻、留着，助手长消息重、卸载）。**且页面 HTML 里没有内嵌完整对话 JSON**（无 `mapping`/`author`/`parts`，靠 API 加载）。故抽取必须【异步逐屏滚动挂载 + 边滚边采集去重】（`shared.ts` `extractConversation`），复用旧项目「逐屏同步采集」思想。**坑中坑**：用户气泡常驻挂载、助手随滚动才挂载 → 按「首次采集顺序」组装会变成「所有 user 在前、assistant 在后」，**必须按文档 Y 坐标（`rect.top + scrollTop`）排序**还原对话顺序。去重 key 优先 `data-message-id`，缺失退化为「角色+长度+文本前缀」内容指纹。**此滚动逻辑 jsdom/静态 HTML 测不了（无布局、scrollHeight=0，退化为一遍采集），只能真实页面验证。**
 
+* **❌ 代码块 `textContent` 丢换行 → 多行代码/ASCII 框线表拼成一行（CodeMirror 结构）**：ChatGPT 现用 **CodeMirror** 渲染代码块（`<pre>` 内 `cm-editor`/`id=code-block-viewer`），实测 `<code>` 里是 **`<span>行内容</span><br>`** 逐行（换行是 `<br>` 元素），有的编辑器则用 **`<div class="cm-line">`** 按行成块——两种结构下 **`<br>`/块边界都不贡献 `\n`**，`emitCode` 原先用 `(code??pre).textContent` → 所有行黏成一长串，PDF 再按页宽自动折行 → 框线表彻底乱（用户实测「┌──┐│ Matches │…」挤一行）。**根因**：`textContent` 只拼文本节点，不补块级/`<br>` 换行。**修复**（`dom-to-blocks.ts` `codeTextOf`）：遍历 code/pre，`<br>→\n`、块级行容器（`div`/`p`/`.cm-line`）结尾补 `\n`，无这些结构时退化为纯 `textContent`（传统单文本节点 `<pre>` 不受影响、不重复加换行）。**真实 ChatGPT 文件经 jsdom 验证 + 合成 `<span><br>`/`.cm-line` 回归**（`tests/code-newline.test.ts`）。**另**：代码块里的 emoji（如框线表里的国旗 🇦🇷）同样缺字形 → `codeToContent` 的高亮 run 也过 `degradeEmoji`（不调 `degradeScripts`）。**已知边界**：换行修好后 PDF 代码块仍是**比例字体**（非等宽，M5 边界），框线不会逐列严丝合缝对齐；要完全对齐需按需引入含框线字形的等宽字体给代码块（同 CJK 按需下载思路，待做）。**教训**：凡从 DOM 取「需保留换行的纯文本」（代码/pre），别直接 `textContent`——先确认平台是否用 `<br>`/行 `<div>` 渲染，按结构补换行。
+
 
 ## 本项目实战避坑（矢量 PDF / pdfmake / offscreen）
 
