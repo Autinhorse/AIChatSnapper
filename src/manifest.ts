@@ -10,11 +10,29 @@ const GOOGLE_OAUTH_CLIENT_ID = '138929723206-f0l9dedj7t2kuu21sqnk386lcr050vb5.ap
 export default defineManifest({
   manifest_version: 3,
   name: 'AI Chat Snapper',
-  description: pkg.description,
+  // description 走 Chrome 原生 i18n（public/_locales/<lang>/messages.json + __MSG__ 占位符 + default_locale），
+  // 与 UI 的 vue-i18n 是两套机制：chrome://extensions 与商店据浏览器语言显示对应译文，找不到则回退 default_locale。
+  // 英文原文仍记在 package.json.description（供构建/文档参考），本地化文案改这里的 _locales。
+  description: '__MSG_extDescription__',
+  default_locale: 'en',
   version: pkg.version,
+  // 图标由 scripts/gen-icons.mjs 从根目录 AIChatSnapper.png 重采样生成，落在 public/icons/（Vite 拷到 dist 根）。
+  // 换图标：替换源 PNG → npm run icons → npm run build。
+  icons: {
+    16: 'icons/icon-16.png',
+    32: 'icons/icon-32.png',
+    48: 'icons/icon-48.png',
+    128: 'icons/icon-128.png',
+  },
   action: {
     default_popup: 'src/popup/index.html',
     default_title: 'AI Chat Snapper',
+    default_icon: {
+      16: 'icons/icon-16.png',
+      32: 'icons/icon-32.png',
+      48: 'icons/icon-48.png',
+      128: 'icons/icon-128.png',
+    },
   },
   // 设置页（M8）：独立全屏页，open_in_tab。@crxjs 自动发现 manifest 内页面（同 popup），无需 vite 显式登记。
   options_ui: {

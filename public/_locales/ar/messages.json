@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "AI Chat Snapper",
+    "description": "Extension name shown in Chrome (brand, not translated)."
+  },
+  "extDescription": {
+    "message": "صدِّر محادثات ChatGPT وClaude وGemini وDeepSeek إلى PDF وWord وMarkdown وصورة محليًا 100%. أو إلى Obsidian وNotion وGoogle Docs.",
+    "description": "Extension description shown in chrome://extensions and the Web Store."
+  }
+}

@@ -15,5 +15,6 @@ stats.html
 !/package.json
 !/package-lock.json
 !/tsconfig.json
+!/AIChatSnapper.png
 tmp/
 verify-*.mts

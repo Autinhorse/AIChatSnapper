@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "AI Chat Snapper",
+    "description": "Extension name shown in Chrome (brand, not translated)."
+  },
+  "extDescription": {
+    "message": "ChatGPT, Claude, Gemini, DeepSeek 등의 대화를 PDF, Word, Markdown, 이미지로 100% 로컬 내보내기. Obsidian, Notion, Google 문서로도.",
+    "description": "Extension description shown in chrome://extensions and the Web Store."
+  }
+}
