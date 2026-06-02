@@ -17,6 +17,7 @@ import { platformName, roleLabel } from '@/shared/serializers/common'
 import { parseInline } from '@/shared/inline'
 import { highlightToRuns } from '@/shared/highlight'
 import { latexToUnicode, degradeScripts } from '@/shared/latex-unicode'
+import { degradeEmoji } from '@/shared/emoji'
 
 /** LaTeX → SVG 渲染器（由 offscreen 注入 MathJax 实现；不传则公式降级为文本）。 */
 export type MathRenderer = (latex: string, display: boolean) => { svg: string; width: number } | null
@@ -82,15 +83,21 @@ let pal: Palette = LIGHT
 let contentWidth = 515
 let currentToc = false
 
+// 原文文本 → PDF 文本层：先按字体降级 emoji（✅→✓、剔除 astral emoji），再降级字面上下标。
+// 两者都是「字体缺字形 → 方框」的护栏，凡对话原文进入 PDF 文本层都要过一遍。
+function pdfSafe(text: string): string {
+  return degradeScripts(degradeEmoji(text, currentFont), currentFont)
+}
+
 /** 内联 Markdown → pdfmake 文本 run 数组。 */
 function inline(text: string): Content[] {
   return parseInline(text).map((r): Content => {
-    if (r.link) return { text: degradeScripts(r.text, currentFont), link: r.link, color: pal.link, decoration: 'underline' }
+    if (r.link) return { text: pdfSafe(r.text), link: r.link, color: pal.link, decoration: 'underline' }
     // 行内公式：pdfmake 无法在文本流中嵌 SVG → LaTeX 转 Unicode 近似（ℏ/Ψ/Ĥ/²…）+ 斜体（保留粗体）。
     if (r.math) return { text: latexToUnicode(r.text, currentFont), italics: true, bold: r.bold }
     return {
       // 对话原文里字面书写的 Unicode 上下标（如 ChatGPT 写的 m₁/H₂O）按字体降级，免缺字形方框。
-      text: degradeScripts(r.text, currentFont),
+      text: pdfSafe(r.text),
       bold: r.bold,
       italics: r.italic,
       color: r.code ? pal.code : undefined,
@@ -176,7 +183,8 @@ function blockToContent(b: ContentBlock): Content {
     case 'table':
       return tableToContent(b)
     case 'image':
-      return { text: `🖼 ${b.alt || '图片'}`, link: b.src, color: pal.link, style: 'paragraph' }
+      // 🖼 是 astral emoji，PDF 文本字体没有 → 经 degradeEmoji 剔除后 trimStart 去掉残留前导空格。
+      return { text: pdfSafe(`🖼 ${b.alt || '图片'}`).trimStart() || '图片', link: b.src, color: pal.link, style: 'paragraph' }
     case 'math': {
       const r = currentMath?.(b.latex, true)
       if (r) return { svg: r.svg, width: r.width, margin: [0, 6, 0, 8] }
@@ -188,7 +196,7 @@ function blockToContent(b: ContentBlock): Content {
         margin: [0, 2, 0, 6],
       }
     case 'html':
-      return { text: stripTags(b.html), style: 'paragraph' }
+      return { text: pdfSafe(stripTags(b.html)), style: 'paragraph' }
   }
 }
 
@@ -200,7 +208,7 @@ function blocksToContent(blocks: ContentBlock[]): Content[] {
 function snippet(m: Message): string {
   for (const b of m.content) {
     const t = 'text' in b ? b.text : b.type === 'code' ? b.code : ''
-    const s = t.replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim()
+    const s = pdfSafe(t.replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim())
     if (s) return s.length > 40 ? `${s.slice(0, 40)}…` : s
   }
   return ''
@@ -248,7 +256,7 @@ export function buildDocDefinition(conv: Conversation, opts: PdfOptions = {}): T
   const margins = MARGINS[opts.margin ?? 'normal']
   contentWidth = PAGE_WIDTH[pageSize] - margins[0] - margins[2]
 
-  const header: Content[] = [{ text: conv.title, style: 'title' }]
+  const header: Content[] = [{ text: pdfSafe(conv.title), style: 'title' }]
   if (opts.headerMeta !== false) {
     header.push({ text: `${platformName(conv.platform)} · ${conv.url}`, style: 'meta' })
     header.push({ text: `导出时间 ${conv.capturedAt}${conv.model ? ` · 模型 ${conv.model}` : ''}`, style: 'meta' })
