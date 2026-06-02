@@ -20,6 +20,15 @@ describe('buildObsidianUri', () => {
     expect(uri).not.toContain('a & b') // 已编码
     expect(uri).toContain('%0A') // 换行编码
   })
+
+  it('clipboard 模式：带 clipboard=true、不带 content（绕过 URL 长度墙）', () => {
+    const uri = buildObsidianUri({ vault: 'V', name: 'My Note', clipboard: true })
+    expect(uri).toContain('clipboard=true')
+    expect(uri).not.toContain('content=')
+    expect(uri).toContain('name=My+Note')
+    // 剪贴板模式的 URI 恒短，长对话也能直接进库。
+    expect(obsidianUriFits(uri)).toBe(true)
+  })
 })
 
 describe('obsidianUriFits', () => {

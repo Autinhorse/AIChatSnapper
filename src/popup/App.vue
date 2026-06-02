@@ -175,13 +175,24 @@ async function exportObsidian(): Promise<void> {
   try {
     const conv = await extractActive()
     const md = serialize(conv, 'markdown').content
-    const uri = buildObsidianUri({ vault: obsidianVault.value, name: sanitizeFilename(conv.title), content: md })
+    const name = sanitizeFilename(conv.title)
+    const uri = buildObsidianUri({ vault: obsidianVault.value, name, content: md })
     if (obsidianUriFits(uri)) {
       await chrome.tabs.create({ url: uri }) // 触发 obsidian:// 协议，在 Obsidian 里创建笔记
       status.value = t('obsidian.created')
       window.close()
-    } else {
-      // 对话过长，URI 超协议长度上限 → 降级下载 .md（放入 vault 同样可用）。
+      return
+    }
+    // 对话过长，content 超 URL 长度上限 → 用 Obsidian 剪贴板模式：正文放系统剪贴板，
+    // obsidian://new?clipboard=true 让 Obsidian 从剪贴板取正文，绕过长度墙、仍直接进库。
+    try {
+      await navigator.clipboard.writeText(md)
+      const clipUri = buildObsidianUri({ vault: obsidianVault.value, name, clipboard: true })
+      await chrome.tabs.create({ url: clipUri })
+      status.value = t('obsidian.createdFromClipboard')
+      window.close()
+    } catch {
+      // 剪贴板写入失败（手势失效/权限）→ 最后降级下载 .md（放入 vault 同样可用）。
       const res = await sendToBackground({ type: 'EXPORT', conversation: conv, format: 'markdown' })
       if (res.type !== 'EXPORTED') throw new Error(res.type === 'ERROR' ? res.message : t('popup.exportFailed'))
       status.value = t('obsidian.savedAsFile', { file: res.filename })

@@ -12,9 +12,16 @@ stats.html
 /*.json
 /*.png
 /*.docx
+/*.md
+/*.txt
+/*.csv
 !/package.json
 !/package-lock.json
 !/tsconfig.json
 !/AIChatSnapper.png
+# 根目录仅这几个 .md 是项目文档，需提交；其余根 .md（导出的对话样例）一律忽略防泄漏
+!/CLAUDE.md
+!/DEV-HISTORY.md
+!/dev-ref.md
 tmp/
 verify-*.mts
