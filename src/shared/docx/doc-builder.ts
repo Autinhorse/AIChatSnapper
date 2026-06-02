@@ -239,8 +239,11 @@ function blockToParas(b: ContentBlock, env: ListEnv, ctx: Ctx, render?: MathPngR
     case 'table':
       return [renderTable(b), new Paragraph({ text: '', spacing: { after: 80 } })]
     case 'image':
-      // M6 暂以链接占位（真实内嵌需取跨域字节，受 offscreen 权限限制，后续切片）。
-      return [new Paragraph(decorate({ children: [new ExternalHyperlink({ link: b.src, children: [new TextRun({ text: `🖼 ${b.alt || '图片'}`, color: C_LINK, underline: {} })] })], spacing: { after: 120 } }, ctx))]
+      // data URL（content script 内联的图片字节）→ 纯文本占位：真正内嵌 Word 图需解析尺寸，留后续；
+      //   绝不把巨长 data: 串塞进 ExternalHyperlink（会撑爆 docx）。http 链接 → 可点超链接占位。
+      return b.src.startsWith('data:')
+        ? [new Paragraph(decorate({ children: [new TextRun({ text: `🖼 ${b.alt || '图片'}`, color: C_MUTED })], spacing: { after: 120 } }, ctx))]
+        : [new Paragraph(decorate({ children: [new ExternalHyperlink({ link: b.src, children: [new TextRun({ text: `🖼 ${b.alt || '图片'}`, color: C_LINK, underline: {} })] })], spacing: { after: 120 } }, ctx))]
     case 'math': {
       const png = render?.(b.latex)
       if (png) {

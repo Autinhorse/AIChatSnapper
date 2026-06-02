@@ -1,7 +1,7 @@
 {
   "name": "AIChat-snapper",
   "private": true,
-  "version": "0.17.13",
+  "version": "0.17.14",
   "type": "module",
   "description": "Export ChatGPT, Claude, Gemini, DeepSeek & more to PDF, Word, Markdown & image — 100% locally. Or to Obsidian, Notion, Google Docs.",
   "scripts": {

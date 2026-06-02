@@ -122,6 +122,10 @@
 
 * **doc-definition 保持纯函数**：MathJax（重、有状态）经 `opts.renderMath` 回调注入（offscreen 提供），不被 doc-definition 静态 import → vitest 不拉 MathJax。同理高亮/字体逻辑分层。
 
+* **❌ 深色主题块公式黑底黑字几乎不可见（SVG currentColor）→ 注入主题色**：MathJax SVG 默认黑色填充（`fill="currentColor"`，而 **svg-to-pdfkit 不解析 currentColor、默认黑**）→ 浅色主题正常、**深色主题（深底）上公式几乎看不见**（用户实测）。**修复**（`doc-definition` `colorizeSvg`）：把 SVG 的 `currentColor` 替换为 `pal.text` + 给根 `<svg>` 加 `fill="<pal.text>"`（子 path 无显式 fill 时继承），公式跟随正文色（浅色≈黑、深色≈浅）。**教训**：往 PDF 嵌的 SVG 不会自动跟随主题，凡有主题色的 SVG（公式等）都要显式注入 fill，别依赖 currentColor。
+
+* **✅ 图片真正嵌入 PDF（原 M5/M6「图片以链接占位」边界已解）**：图片字节**必须在页面上下文取**（跨域 CORS，SW/offscreen 无任意跨域权限）→ `content/inline-images.ts inlineImages(conv)` 在抽取后、发给 SW 前，把 http(s) 图片 `fetch(url,{mode:'cors',cache:'no-store'})`→`FileReader` data URL **就地写回 `block.src`**（best-effort，取不到/超限保留原 URL）。容量上限防膨胀：≤30 张、单图 ≤2MB、总 ≤6MB（保 preview 的 `chrome.storage.local` 不超额）。两个抽取入口都接（`content/index` EXTRACT + `selection.ts` 选择导出）。下游：**PDF** `data:image/*` → `{image, fit:[contentWidth,600]}` 等比嵌入，非 data → 链接占位；**MD/预览**天然支持 data URL（`![](src)`/`<img>`）；**docx** 对 data URL 退纯文本占位（真内嵌需解析尺寸，未做——绝不把 data: 串塞 `ExternalHyperlink` 会撑爆）。**教训**：跨域图字节只能页面上下文取；data URL 内联是让「一处取、各格式都能嵌」的统一手段，但要卡容量上限（messaging/storage 配额）。**已知边界**：跨域无 CORS 头的图取不到（退链接）；docx 暂不内嵌图。
+
 * **性能**：520 条消息（含 260 代码块高亮 + CJK + 表格）buildDocDefinition 37ms + pdfmake 渲染 560ms ≈ 0.6s。pdfkit 渲染是瓶颈但 sub-second，达标。
 
 

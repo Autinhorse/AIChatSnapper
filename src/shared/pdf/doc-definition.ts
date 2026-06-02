@@ -109,6 +109,12 @@ function inline(text: string): Content[] {
   })
 }
 
+// 给 MathJax SVG 注入填充色：根 <svg> 加 fill（子 path 无显式 fill 时继承）+ 把 currentColor 替换为该色。
+// svg-to-pdfkit 不解析 currentColor（默认黑）→ 深色主题公式黑底黑字几乎看不见，故按主题文字色着色。
+function colorizeSvg(svg: string, color: string): string {
+  return svg.replace(/currentColor/g, color).replace(/<svg\b/, `<svg fill="${color}"`)
+}
+
 function stripTags(html: string): string {
   return html
     .replace(/<[^>]+>/g, '')
@@ -192,11 +198,17 @@ function blockToContent(b: ContentBlock): Content {
     case 'table':
       return tableToContent(b)
     case 'image':
-      // 🖼 是 astral emoji，PDF 文本字体没有 → 经 degradeEmoji 剔除后 trimStart 去掉残留前导空格。
+      // content script 已把可取到的图片抓成 data URL（inline-images）→ 直接嵌入，fit 等比缩放至页宽内。
+      if (/^data:image\//i.test(b.src)) {
+        return { image: b.src, fit: [contentWidth, 600], margin: [0, 6, 0, 8] }
+      }
+      // 取不到字节（跨域无 CORS / blob / 超限）→ 退回链接占位。🖼 astral emoji 经 degradeEmoji 剔除。
       return { text: pdfSafe(`🖼 ${b.alt || '图片'}`).trimStart() || '图片', link: b.src, color: pal.link, style: 'paragraph' }
     case 'math': {
       const r = currentMath?.(b.latex, true)
-      if (r) return { svg: r.svg, width: r.width, margin: [0, 6, 0, 8] }
+      // ❌ MathJax SVG 默认黑色填充（currentColor 在 svg-to-pdfkit 里解析为黑）→ 深色主题上几乎不可见。
+      // 注入主题文字色（浅色主题≈黑、深色主题≈浅），公式跟随正文颜色。
+      if (r) return { svg: colorizeSvg(r.svg, pal.text), width: r.width, margin: [0, 6, 0, 8] }
       return { text: latexToUnicode(b.latex, currentFont), italics: true, color: pal.muted, style: 'paragraph' }
     }
     case 'thinking':

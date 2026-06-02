@@ -101,10 +101,11 @@ describe('math rendering', () => {
     expect(json).not.toContain('$E$')
     expect(json).toContain('"italics":true')
   })
-  it('uses the injected renderer to emit an svg block', () => {
+  it('uses the injected renderer to emit an svg block (注入主题色 fill)', () => {
     const dd = buildDocDefinition(mathConv, { renderMath: () => ({ svg: '<svg id="x"/>', width: 42 }) })
     const json = JSON.stringify(dd)
-    expect(json).toContain('<svg id=\\"x\\"/>')
+    // colorizeSvg 给根 svg 注入主题文字色 fill（浅色主题 #111827），其余原样保留。
+    expect(json).toContain('<svg fill=\\"#111827\\" id=\\"x\\"/>')
     expect(json).toContain('"width":42')
   })
 
