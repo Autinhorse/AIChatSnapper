@@ -220,16 +220,30 @@ async function renderImage(msg: Extract<OffscreenRequest, { type: 'RENDER_IMAGE'
   document.body.appendChild(host)
   try {
     const card = host.firstElementChild as HTMLElement
+    // ❌ 长对话坑：卡片高度 × scale 超过浏览器 canvas 单边上限（Chrome ~32767px）时，html2canvas
+    // 产出的 canvas 无效 → toBlob 返回 null（用户实测「canvas.toBlob 返回空」）。
+    // 对策：按卡片实际高度自动算 scale，把 canvas 高度压在安全上限内——优先 2x 超采样，
+    // 太高则逐步降到 1x、再不够则 <1（降采样，画质降但出图，胜过失败）。
+    const MAX_DIM = 32000 // 安全上限（< Chrome 32767，留余量）
+    const cardHeight = card.scrollHeight || card.offsetHeight || host.scrollHeight || 1
+    const scale = Math.min(2, MAX_DIM / cardHeight, MAX_DIM / width)
     const canvas = await html2canvas(card, {
       backgroundColor: msg.options?.theme === 'dark' ? '#0b1220' : '#ffffff',
-      scale: 2, // 2x 超采样，分享图清晰
+      scale, // 据高度自适应（≤2x），保证不超 canvas 上限
       useCORS: true,
       logging: false,
       windowWidth: width,
     })
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-    if (!blob) throw new Error('canvas.toBlob 返回空')
-    console.log(`[AIChatSnapper] 图片完成：${(blob.size / 1024).toFixed(0)} KB, ${canvas.width}×${canvas.height}`)
+    if (!blob) {
+      throw new Error(
+        `图片导出失败：对话过长，渲染尺寸 ${canvas.width}×${canvas.height}px 超出浏览器画布上限。` +
+          `建议改用 PDF / Word 导出，或用「选择导出」只导部分消息。`,
+      )
+    }
+    console.log(
+      `[AIChatSnapper] 图片完成：${(blob.size / 1024).toFixed(0)} KB, ${canvas.width}×${canvas.height} (scale ${scale.toFixed(2)})`,
+    )
     return { type: 'IMAGE_RENDERED', url: URL.createObjectURL(blob) }
   } finally {
     host.remove()

@@ -196,6 +196,10 @@
 
 * **❌ 反馈/报错功能绝不能让扩展自动上传对话内容/诊断到我方服务器**：那会**直接打脸「零上传我方」核心卖点 + 隐私政策第 1 条**，且要重写隐私政策、商店审核重新解释数据流。**正解**：扩展只做两件无害的事——①`chrome.tabs.create` 打开官网反馈表单 URL（只带非敏感上下文：版本/平台/语言）②best-effort 把**已匿名**诊断（`collectDiagnostics`，无对话正文）复制到剪贴板。真正的数据收集发生在**网站表单**（归网站隐私政策管，与扩展隐私政策分开），用户**自查后主动粘贴**。**合规逻辑**：扩展零传输 → 扩展隐私政策零负担、商店审核无新增；网站收集 → 网站隐私政策覆盖。**教训**：「导向网站提交」能避开扩展隐私合规负担，但前提是扩展本身不碰数据传输——一旦扩展把内容塞进 URL 参数或 POST 出去，就变成「扩展在传输数据」要披露，红线就破了。诊断走剪贴板（用户可编辑/删敏感内容再贴）而非 URL 参数，正是为此。
 
+## 本项目实战避坑（图片/长图分享 / M13）
+
+* **❌ 长对话导出 PNG：`canvas.toBlob` 返回 null（canvas 超浏览器单边上限）**：分享卡片走 `buildCardHtml → html2canvas → toBlob`。长对话卡片很高，`scale:2` 超采样后 **canvas 高度超过 Chrome 单边 ~32767px 上限** → html2canvas 产出的 canvas 无效 → `toBlob` 回调收到 **null**（用户实测「canvas.toBlob 返回空」，非跨域污染——那会抛 SecurityError）。**修复**（`offscreen/main.ts renderImage`）：渲染前量 `card.scrollHeight`，`scale = min(2, MAX_DIM/cardHeight, MAX_DIM/width)`（`MAX_DIM=32000` 留余量）——常规对话仍 2x 清晰，超长则自动降到 1x 乃至 <1（降采样、画质降但**能出图**胜过失败）；仍为 null 则抛**可操作错误**（提示改用 PDF/Word 或「选择导出」部分消息）。**教训**：凡 html2canvas/canvas 出图，输出尺寸 = 内容高 × scale，必须先按内容高夹住 scale 到 canvas 上限内，别写死 `scale:2`。**已知边界**：极长对话降采样后文字会糊，长图本就不适合超长对话（引导用 PDF/Word/选择导出）。
+
 * **错误处理**：所有的 `chrome.runtime.sendMessage` 或存储操作，必须包裹 `try-catch`，并且在 catch 中检查 `chrome.runtime.lastError`，防止插件崩溃。
 * **安全审计红线**：**严禁生成任何带有 `eval()` 或 `new Function()` 的动态执行代码**。MV3 的 CSP（内容安全策略）极为严格，商店会自动扫描此类安全漏洞并直接拒绝上架。
 * **AI 响应缩减指令**：
