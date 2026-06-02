@@ -18,6 +18,7 @@ import { parseInline } from '@/shared/inline'
 import { highlightToRuns } from '@/shared/highlight'
 import { latexToUnicode, degradeScripts } from '@/shared/latex-unicode'
 import { degradeEmoji } from '@/shared/emoji'
+import { hasCJK } from '@/shared/cjk'
 
 /** LaTeX → SVG 渲染器（由 offscreen 注入 MathJax 实现；不传则公式降级为文本）。 */
 export type MathRenderer = (latex: string, display: boolean) => { svg: string; width: number } | null
@@ -41,6 +42,8 @@ export interface PdfOptions {
   headerMeta?: boolean
   /** 默认字体名（pdfmake fonts 中已注册的）。含 CJK 时 offscreen 传 'NotoSansSC'，否则 'Roboto'。 */
   font?: string
+  /** 等宽字体（'Mono'=JetBrainsMono）是否已注册。true 时纯 ASCII 代码块用等宽，框线表/缩进对齐。 */
+  monoFont?: boolean
   /** 公式渲染器。offscreen 注入 MathJax；省略则 math 块降级为 LaTeX 文本。 */
   renderMath?: MathRenderer
   /** 扩展版本号，打进页脚便于确认渲染所用代码版本（诊断用）。 */
@@ -79,6 +82,7 @@ const MARGINS: Record<MarginPreset, [number, number, number, number]> = {
 // buildDocDefinition 同步执行、单线程；用模块级变量在块构建期传递状态，避免逐层穿参。
 let currentMath: MathRenderer | undefined
 let currentFont: string | undefined
+let currentMono = false // 'Mono'（等宽）字体是否已注册可用
 let pal: Palette = LIGHT
 let contentWidth = 515
 let currentToc = false
@@ -142,15 +146,18 @@ function tableToContent(t: TableBlock): Content {
 function codeToContent(b: CodeBlock): Content {
   const stack: Content[] = []
   if (b.language) stack.push({ text: b.language, color: pal.muted, fontSize: 8, margin: [0, 0, 0, 2] })
+  // 等宽字体（含框线字形）让代码缩进 / ASCII 框线表逐列对齐。但 JetBrainsMono 无 CJK 字形 →
+  // 含中文的代码块仍用默认字体（NotoSansSC，比例但能渲染中文）；纯 ASCII 代码才切等宽。
+  const codeFont = currentMono && !hasCJK(b.code) ? 'Mono' : currentFont
   // 语法高亮 → 着色 run。未知语言降级为无色单 run（用正文色）。
-  // 代码里的 emoji（如 ASCII 框线表中的国旗 🇦🇷）同样缺字形 → 过 degradeEmoji 剔除/替换，避免方框。
+  // 代码里的 emoji（如 ASCII 框线表中的国旗 🇦🇷）同样缺字形 → 按代码字体过 degradeEmoji，避免方框。
   // 不调 degradeScripts：代码语义里的上下标极罕见，保留原文更稳。
   const runs: Content[] = highlightToRuns(b.code, b.language).map((r) => ({
-    text: degradeEmoji(r.text, currentFont),
+    text: degradeEmoji(r.text, codeFont),
     color: r.color ?? pal.codeFg,
     preserveLeadingSpaces: true,
   }))
-  stack.push({ text: runs, fontSize: 9, lineHeight: 1.2 })
+  stack.push({ text: runs, fontSize: 9, lineHeight: 1.2, font: codeFont })
   return {
     table: { widths: ['*'], body: [[{ stack, margin: [6, 6, 6, 6] }]] },
     layout: { fillColor: () => pal.codeBg, hLineWidth: () => 0, vLineWidth: () => 0 },
@@ -251,6 +258,7 @@ function buildStyles(base: number): StyleDictionary {
 export function buildDocDefinition(conv: Conversation, opts: PdfOptions = {}): TDocumentDefinitions {
   currentMath = opts.renderMath
   currentFont = opts.font
+  currentMono = opts.monoFont ?? false
   pal = opts.theme === 'dark' ? DARK : LIGHT
   currentToc = opts.toc ?? false
   const base = opts.fontSize ?? 10

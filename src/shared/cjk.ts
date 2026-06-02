@@ -52,3 +52,12 @@ export function conversationHasCJK(conv: Conversation): boolean {
 export function conversationHasArabic(conv: Conversation): boolean {
   return conversationMatches(conv, ARABIC_RE)
 }
+
+/** 对话是否含代码块（含 quote/thinking 内嵌的）→ PDF 决定是否按需下载等宽字体（JetBrains Mono）。 */
+export function conversationHasCode(conv: Conversation): boolean {
+  const walk = (blocks: ContentBlock[]): boolean =>
+    blocks.some((b) =>
+      b.type === 'code' ? true : (b.type === 'quote' || b.type === 'thinking') && walk(b.blocks),
+    )
+  return conv.messages.some((m) => walk(m.content))
+}

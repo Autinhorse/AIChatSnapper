@@ -6,7 +6,7 @@ import { Packer } from 'docx'
 import { buildDocDefinition } from '@/shared/pdf/doc-definition'
 import type { MathRenderer } from '@/shared/pdf/doc-definition'
 import { buildDocx, type MathPng } from '@/shared/docx/doc-builder'
-import { conversationHasCJK } from '@/shared/cjk'
+import { conversationHasCJK, conversationHasCode } from '@/shared/cjk'
 import type { ContentBlock, Conversation } from '@/shared/conversation'
 import type { OffscreenRequest, OffscreenResponse } from '@/shared/messages'
 
@@ -26,6 +26,13 @@ const CJK_FILES: Record<string, string> = {
   'NotoSansSC-Bold.ttf': 'https://cdn.jsdelivr.net/npm/@expo-google-fonts/noto-sans-sc/NotoSansSC_700Bold.ttf',
 }
 let cjkReady = false
+
+// ── 按需等宽字体（代码块 / ASCII 框线表对齐用）────────────────────────────────
+// JetBrains Mono：真等宽 + 含框线字形（单/双线 U+2500–257F），112KB，同 @expo-google-fonts CDN。
+// 仅当对话含代码块才下载；与 CJK 不同，这是「锦上添花」——下载失败则代码回退比例字体，不中断导出（不破离线承诺）。
+const MONO_FILE = 'JetBrainsMono-Regular.ttf'
+const MONO_URL = 'https://cdn.jsdelivr.net/npm/@expo-google-fonts/jetbrains-mono/JetBrainsMono_400Regular.ttf'
+let monoReady = false
 
 function abToBase64(buf: ArrayBuffer): string {
   const bytes = new Uint8Array(buf)
@@ -67,6 +74,18 @@ async function ensureCjkFont(): Promise<void> {
   cjkReady = true
 }
 
+/** 确保等宽字体已注册到 pdfmake。best-effort：调用方 try/catch，失败则代码块回退比例字体。 */
+async function ensureMonoFont(): Promise<void> {
+  if (monoReady) return
+  pm.vfs[MONO_FILE] = abToBase64(await loadFontBytes(MONO_URL))
+  // 仅 Regular（代码高亮 run 不用粗/斜）；4 种风格都映射到 Regular，避免多下载。
+  pm.fonts = {
+    ...pm.fonts,
+    Mono: { normal: MONO_FILE, bold: MONO_FILE, italics: MONO_FILE, bolditalics: MONO_FILE },
+  }
+  monoReady = true
+}
+
 // MathJax 隔离加载：动态 import，失败也绝不拖垮整个导出（公式降级为文本）。
 // null=未尝试；undefined=不可用；函数=可用。
 let mathRenderer: MathRenderer | null | undefined = null
@@ -87,10 +106,21 @@ async function renderPdf(msg: Extract<OffscreenRequest, { type: 'RENDER_PDF' }>)
   // 含 CJK → 用 Noto Sans SC（含 Latin，整篇统一），否则默认 Roboto。
   const cjk = conversationHasCJK(msg.conversation)
   if (cjk) await ensureCjkFont()
+  // 含代码块 → 按需下载等宽字体（代码/框线表对齐）。best-effort：失败则代码回退比例字体，不中断。
+  let mono = false
+  if (conversationHasCode(msg.conversation)) {
+    try {
+      await ensureMonoFont()
+      mono = true
+    } catch (e) {
+      console.warn('[AIChatSnapper] 等宽字体下载失败，代码块回退比例字体：', e)
+    }
+  }
   const renderMath = await getMathRenderer()
   const docDefinition = buildDocDefinition(msg.conversation, {
     ...msg.options,
     font: cjk ? 'NotoSansSC' : 'Roboto',
+    monoFont: mono,
     renderMath,
   })
   // 运行时的 pdfmake UMD getBlob 是回调式（与 @types 的 Promise 签名不符）——以运行时为准。

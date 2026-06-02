@@ -13,6 +13,8 @@
 const GLYPH_SAFE: Record<string, Set<string>> = {
   NotoSansSC: new Set(['✓', '√', '⚠', '★', '→', '•', '×', '»']),
   Roboto: new Set(['√', '•', '×', '»']),
+  // JetBrains Mono（代码块等宽字体，fontkit 实测）：有 √⚠→•×»，缺 ✓★。
+  Mono: new Set(['√', '⚠', '→', '•', '×', '»']),
 }
 
 // 常见 emoji → 候选替代符号（好看优先排序，最后一项必须是 ASCII 兜底，任何字体都能渲染）。
