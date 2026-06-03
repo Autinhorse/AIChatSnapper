@@ -54,6 +54,9 @@ function blockToMd(b: ContentBlock): string {
       return `![${b.alt}](${b.src})`
     case 'math':
       return `$$\n${b.latex}\n$$`
+    case 'svg':
+      // Markdown 支持内联 HTML → 直接保留 SVG 源（渲染器/浏览器可矢量显示）。
+      return b.svg
     case 'thinking':
       return `<details>\n<summary>思考过程</summary>\n\n${blocksToMd(b.blocks)}\n\n</details>`
     case 'html':

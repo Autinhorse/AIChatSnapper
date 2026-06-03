@@ -8,8 +8,8 @@ metadata:
 # 进度快照（截至 2026-06-03 收工）
 
 ## 当前状态
-- **版本 V0.17.31**（+ Gemini 生成图全链路修复），工作区有改动待 commit。
-- **测试 188 项全过**，`npm run build` 绿。
+- **版本 V0.18.0**（+ 内联 SVG 矢量图导出），工作区有改动待 commit。
+- **测试 197 项全过**，`npm run build` 绿。
 - **所有 P0+P1 里程碑（M0–M15）完成**；本轮主要是文档整理 + 一批用户实测出的导出质量修复。
 
 ## 本轮（2026-06-02→03）做的事（都已 commit+push）
@@ -44,6 +44,14 @@ metadata:
 - 新增 `shared/image-fetch.ts`（共用：sniffMime 魔术字节判图 + shrink 降采样 + fetchImageAsDataUrl + imageElementToDataUrl）；`messages.ts` 加 `FETCH_IMAGES`/`IMAGES_FETCHED`。
 - 公共图床（flagcdn 等）：两段式凭据 omit 免白名单（CORS `*` + 凭据是违例，omit 才取得到）。
 - **排查口诀**：图退链接=src 仍 http 没内联；content 日志在**页面控制台**不在 SW；同源签名图别 fetch、读 `<img>` 像素最稳。
+
+## 内联 SVG 矢量图导出（V0.18.0）
+- Claude 等只能输出矢量图形（正文里直接画的 `<svg>`）；新增 `SvgBlock`，全链路支持。
+- 抽取 `dom-to-blocks svgContentBlock`：walker 原跳过所有 svg → 改「内容图保留(viewBox/尺寸≥48 或形状≥4)、图标跳过」；清洗 script/foreignObject/on* + 补 xmlns。
+- PDF：pdfmake 原生 `{svg,fit}` 真矢量。Word：offscreen `svgToPng` 光栅化 PNG 经 renderSvg 注入。MD/预览留源；TXT/Notion 占位。
+- 坑：剥事件处理器要含根 `<svg>`（querySelectorAll('*') 不含根）；svgToPng 写尺寸前先剥原 width/height 防重复属性 XML 解析失败。
+- **硬边界**：Artifact（跨域沙箱 iframe）读不到、矢量路线拿不到（只能截图=栅格，非本品哲学）。
+- 测试 197 全过（+svg-export 9）。⚠ Claude 真实含 SVG 的 fixture 没有，选择器是否命中需真机验证。
 
 ## ChatGPT 用户上传图抽取（V0.17.22）
 - user 回合「纯文本」分支漏掉节点内 `<img>`（上传图在文本外附件容器）→ `chatgpt.ts attachmentImages(node)` 补抓，过滤 <40px 图标/头像 + 同 src 去重 + 仅 http(s)/blob。无 fixture、通用启发式、真机校准。

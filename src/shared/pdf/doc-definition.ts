@@ -211,6 +211,10 @@ function blockToContent(b: ContentBlock): Content {
       if (r) return { svg: colorizeSvg(r.svg, pal.text), width: r.width, margin: [0, 6, 0, 8] }
       return { text: latexToUnicode(b.latex, currentFont), italics: true, color: pal.muted, style: 'paragraph' }
     }
+    case 'svg':
+      // 内联 SVG → pdfmake 原生 svg 节点【真矢量】嵌入（同公式走 svg-to-pdfkit），fit 等比缩至页宽内。
+      // 不重着色：内容 SVG 自带配色（与公式的 currentColor 不同）。渲染失败由 offscreen getBlob 兜底报错。
+      return { svg: b.svg, fit: [contentWidth, 700], margin: [0, 6, 0, 8] }
     case 'thinking':
       return {
         stack: [{ text: '思考过程', color: pal.muted, italics: true, margin: [0, 0, 0, 2] }, ...blocksToContent(b.blocks)],

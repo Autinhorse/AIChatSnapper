@@ -88,12 +88,45 @@ function pushContentImages(out: ContentBlock[], el: HTMLElement): void {
   }
 }
 
+// 内联 SVG → svg 块（Claude 等只能输出矢量图形/代码渲染，正文里直接画的 `<svg>`）。图标（小尺寸 + 形状少）跳过。
+// 清洗：去 script/foreignObject + 事件处理器属性，补 xmlns；超大（>200KB）丢弃防膨胀。
+function svgContentBlock(el: HTMLElement): ContentBlock | null {
+  // 尺寸/复杂度启发式：内容图（图表/插画）保留；图标（≤一两个 path 且 <48px）跳过。
+  const w = parseFloat(el.getAttribute('width') ?? '0')
+  const h = parseFloat(el.getAttribute('height') ?? '0')
+  let big = w >= 48 && h >= 48
+  if (!big) {
+    const vb = (el.getAttribute('viewBox') ?? '').split(/[\s,]+/).map(Number)
+    if (vb.length === 4 && Math.max(vb[2], vb[3]) >= 48) big = true
+  }
+  const shapes = el.querySelectorAll('path,rect,circle,ellipse,line,polygon,polyline,text,image').length
+  if (!big && shapes < 4) return null // 小图标 → 跳过
+  const clone = el.cloneNode(true) as HTMLElement
+  clone.querySelectorAll('script, foreignObject').forEach((n) => n.remove())
+  const stripOn = (n: Element): void => {
+    for (const a of Array.from(n.attributes)) if (/^on/i.test(a.name)) n.removeAttribute(a.name)
+  }
+  stripOn(clone) // 含根 <svg> 自身（querySelectorAll('*') 不含根）
+  clone.querySelectorAll('*').forEach(stripOn)
+  if (!clone.getAttribute('xmlns')) clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+  const svg = clone.outerHTML
+  if (!svg || svg.length > 200000) return null
+  const alt = (el.querySelector('title')?.textContent ?? el.getAttribute('aria-label') ?? '').trim()
+  return { type: 'svg', svg, ...(alt ? { alt } : {}) }
+}
+
 function pushBlock(out: ContentBlock[], el: HTMLElement): void {
   const tag = el.tagName.toLowerCase()
-  // 纯装饰/无障碍镜像/脚本样式：整体丢弃（不救图）。
-  if (tag === 'svg' || tag === 'script' || tag === 'style' || tag === 'noscript' || tag === 'template') return
+  // 脚本/样式/模板：整体丢弃。
+  if (tag === 'script' || tag === 'style' || tag === 'noscript' || tag === 'template') return
   if (el.getAttribute('aria-hidden') === 'true') return
   if (isScreenReaderOnly(el)) return
+  // 内联 SVG：内容图保留为 svg 块、图标跳过。（KaTeX/MathJax 的 svg 在 .katex 内，由数学块路径先行截获、不会走到这。）
+  if (tag === 'svg') {
+    const blk = svgContentBlock(el)
+    if (blk) out.push(blk)
+    return
+  }
   // 交互按钮：通常是复制/工具按钮（跳过），但可能包裹内容图（lightbox）→ 先救图再跳过其余内容。
   if (tag === 'button' || el.getAttribute('role') === 'button') {
     pushContentImages(out, el)

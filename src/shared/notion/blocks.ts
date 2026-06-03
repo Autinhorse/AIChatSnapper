@@ -147,6 +147,9 @@ export function blockToNotion(b: ContentBlock): NotionBlock[] {
       ]
     case 'math':
       return [{ object: 'block', type: 'equation', equation: { expression: b.latex } }]
+    case 'svg':
+      // Notion 无内联 SVG / 矢量块 → 文本占位（核心映射不内嵌矢量图，避免外链/上传复杂度）。
+      return [{ object: 'block', type: 'paragraph', paragraph: { rich_text: plainText(b.alt ? `🖼 矢量图形: ${b.alt}` : '🖼 矢量图形') } }]
     case 'thinking':
       return [
         {

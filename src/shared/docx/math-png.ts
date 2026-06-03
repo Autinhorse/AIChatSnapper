@@ -34,6 +34,41 @@ async function rasterize(svg: string, w: number, h: number): Promise<Uint8Array>
   }
 }
 
+/** 内联 SVG（对话里直接画的矢量图）→ PNG（docx 无矢量，光栅化内嵌）。失败返回 null（上层降级为文本占位）。 */
+export async function svgToPng(svg: string): Promise<MathPng | null> {
+  // 解析固有尺寸：优先 width/height 属性，否则 viewBox 宽高，再否则给个缺省。
+  let w = parseFloat(/<svg\b[^>]*\bwidth="([\d.]+)/i.exec(svg)?.[1] ?? '0')
+  let h = parseFloat(/<svg\b[^>]*\bheight="([\d.]+)/i.exec(svg)?.[1] ?? '0')
+  if (!w || !h) {
+    const vb = /viewBox="\s*[\d.eE+-]+[\s,]+[\d.eE+-]+[\s,]+([\d.eE+-]+)[\s,]+([\d.eE+-]+)/i.exec(svg)
+    if (vb) {
+      w = parseFloat(vb[1])
+      h = parseFloat(vb[2])
+    }
+  }
+  if (!w || !h) {
+    w = 600
+    h = 400
+  }
+  const MAX_W = 600 // 显示像素上限（docx 内容区约 696px）
+  const scale = Math.min(1, MAX_W / w)
+  const dispW = Math.max(1, Math.round(w * scale))
+  const dispH = Math.max(1, Math.round(h * scale))
+  // 给根 <svg> 写显式像素尺寸（Image 光栅化需要），超采样防发虚。先剥掉原有 width/height，避免重复属性
+  // 致 SVG XML 解析失败（image/svg+xml 严格解析）。
+  const px = (n: number): number => Math.round(n * SCALE)
+  const sized = svg.replace(/<svg\b([^>]*)>/i, (_m: string, attrs: string) => {
+    const cleaned = attrs.replace(/\s(width|height)="[^"]*"/gi, '')
+    return `<svg${cleaned} width="${px(dispW)}" height="${px(dispH)}">`
+  })
+  try {
+    const data = await rasterize(sized, px(dispW), px(dispH))
+    return { data, width: dispW, height: dispH }
+  } catch {
+    return null
+  }
+}
+
 /** 块级公式 LaTeX → PNG（含显示像素尺寸）。失败返回 null（上层降级为 Unicode 文本）。 */
 export async function texToPng(latex: string): Promise<MathPng | null> {
   const r = texToSvg(latex, true)

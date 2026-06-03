@@ -61,20 +61,25 @@ export interface DocxImage {
 }
 /** data URL → DocxImage 同步查表（offscreen 预解析所有图片后注入；返回 null 则降级为文本占位）。 */
 export type ImageRenderer = (src: string) => DocxImage | null
+/** 内联 SVG → PNG 同步查表（docx 无矢量，offscreen 把 SVG 光栅化为 PNG 后注入；返回 null 则降级为文本占位）。 */
+export type SvgRenderer = (svg: string) => MathPng | null
 
 export interface DocxOptions {
   /** 块公式渲染器。offscreen 注入；省略则块公式降级为 Unicode 文本。 */
   renderMath?: MathPngRenderer
   /** 图片渲染器（data URL → 字节+尺寸）。offscreen 注入；省略则 data URL 图降级为文本占位。 */
   renderImage?: ImageRenderer
+  /** 内联 SVG 渲染器（SVG → 光栅 PNG）。offscreen 注入；省略则 SVG 降级为文本占位。 */
+  renderSvg?: SvgRenderer
   /** 扩展版本号，写进页脚（诊断用）。 */
   version?: string
 }
 
-/** 渲染器集合：贯穿块分发，把块公式 PNG / 图片字节按需查表（offscreen 注入；纯函数侧只查不算）。 */
+/** 渲染器集合：贯穿块分发，把块公式 PNG / 图片字节 / SVG 光栅按需查表（offscreen 注入；纯函数侧只查不算）。 */
 interface Renderers {
   math?: MathPngRenderer
   image?: ImageRenderer
+  svg?: SvgRenderer
 }
 
 // 颜色（docx 用无 # 的 6 位 hex）。与 PDF 配色对齐。
@@ -280,6 +285,18 @@ function blockToParas(b: ContentBlock, env: ListEnv, ctx: Ctx, r?: Renderers): (
       }
       return [new Paragraph(decorate({ children: [new TextRun({ text: latexToUnicode(b.latex), italics: true, color: C_MUTED })], spacing: { after: 120 } }, ctx))]
     }
+    case 'svg': {
+      // docx 无矢量 → offscreen 注入的 renderSvg 把 SVG 光栅化为 PNG 内嵌；失败/未注入 → 文本占位。
+      const png = r?.svg?.(b.svg)
+      if (png) {
+        const caption = b.alt?.trim()
+        return [
+          new Paragraph(decorate({ children: [new ImageRun({ type: 'png', data: png.data, transformation: { width: png.width, height: png.height } })], alignment: AlignmentType.CENTER, spacing: { before: 80, after: caption ? 20 : 120 } }, ctx)),
+          ...(caption ? [new Paragraph(decorate({ children: [new TextRun({ text: caption, italics: true, color: C_MUTED, size: SZ_META })], alignment: AlignmentType.CENTER, spacing: { after: 120 } }, ctx))] : []),
+        ]
+      }
+      return [new Paragraph(decorate({ children: [new TextRun({ text: `🖼 ${b.alt || '矢量图形'}`, color: C_MUTED })], spacing: { after: 120 } }, ctx))]
+    }
     case 'thinking':
       return [
         new Paragraph(decorate({ children: [new TextRun({ text: '思考过程', italics: true, color: C_MUTED })], spacing: { after: 40 } }, ctx)),
@@ -332,7 +349,7 @@ export function buildDocx(conv: Conversation, opts: DocxOptions = {}): Document 
       .forEach((p) => header.push(new Paragraph({ children: [new TextRun({ text: p.trim(), italics: true, color: C_MUTED })], spacing: { after: 120 } })))
     header.push(rule(120, 40))
   }
-  const renderers: Renderers = { math: opts.renderMath, image: opts.renderImage }
+  const renderers: Renderers = { math: opts.renderMath, image: opts.renderImage, svg: opts.renderSvg }
   const body = conv.messages.flatMap((m) => messageToParas(m, env, renderers))
 
   const footer = new Footer({

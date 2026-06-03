@@ -53,6 +53,8 @@ function blockToTxt(b: ContentBlock): string {
       return b.alt ? `[图片: ${b.alt}] ${b.src}` : `[图片] ${b.src}`
     case 'math':
       return latexToUnicode(b.latex)
+    case 'svg':
+      return b.alt ? `[矢量图形: ${b.alt}]` : '[矢量图形]'
     case 'thinking':
       return `[思考过程]\n${blocksToTxt(b.blocks)}`
     case 'html':

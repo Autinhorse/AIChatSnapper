@@ -216,25 +216,61 @@ async function buildMathMap(conv: Conversation): Promise<Map<string, MathPng>> {
   return map
 }
 
+/** 递归收集所有内联 SVG（含 quote/thinking 内），供 offscreen 光栅化为 PNG。 */
+function collectSvgs(conv: Conversation): string[] {
+  const out: string[] = []
+  const walk = (blocks: ContentBlock[]): void => {
+    for (const b of blocks) {
+      if (b.type === 'svg') out.push(b.svg)
+      else if (b.type === 'quote' || b.type === 'thinking') walk(b.blocks)
+    }
+  }
+  conv.messages.forEach((m) => walk(m.content))
+  return out
+}
+
+/** 预光栅化所有内联 SVG（按源去重）→ Map（docx 无矢量 → PNG），供纯函数 buildDocx 同步查表。best-effort。 */
+async function buildSvgMap(conv: Conversation): Promise<Map<string, MathPng>> {
+  const map = new Map<string, MathPng>()
+  const svgs = Array.from(new Set(collectSvgs(conv)))
+  if (!svgs.length) return map
+  try {
+    const { svgToPng } = await import('@/shared/docx/math-png')
+    for (const svg of svgs) {
+      try {
+        const png = await svgToPng(svg)
+        if (png) map.set(svg, png)
+      } catch {
+        /* 单个 SVG 光栅化失败 → 跳过，降级为文本占位 */
+      }
+    }
+  } catch (e) {
+    console.error('[AIChatSnapper] svgToPng 加载失败，SVG 降级为文本占位：', e)
+  }
+  return map
+}
+
 async function renderDocx(msg: Extract<OffscreenRequest, { type: 'RENDER_DOCX' }>): Promise<OffscreenResponse> {
   console.log(`[AIChatSnapper] 渲染 Word：${msg.conversation.messages.length} 条消息`)
-  const [mathMap, imageMap] = await Promise.all([buildMathMap(msg.conversation), buildImageMap(msg.conversation)])
+  const [mathMap, imageMap, svgMap] = await Promise.all([buildMathMap(msg.conversation), buildImageMap(msg.conversation), buildSvgMap(msg.conversation)])
   const doc = buildDocx(msg.conversation, {
     version: msg.options?.version,
     renderMath: (tex) => mathMap.get(tex) ?? null,
     renderImage: (src) => imageMap.get(src) ?? null,
+    renderSvg: (svg) => svgMap.get(svg) ?? null,
   })
   const blob = await Packer.toBlob(doc)
-  console.log(`[AIChatSnapper] Word 完成：${(blob.size / 1024).toFixed(0)} KB（内嵌图 ${imageMap.size}）`)
+  console.log(`[AIChatSnapper] Word 完成：${(blob.size / 1024).toFixed(0)} KB（内嵌图 ${imageMap.size} / SVG ${svgMap.size}）`)
   return { type: 'DOCX_RENDERED', url: URL.createObjectURL(blob) }
 }
 
 // Google Docs 上传（M15）：SW 拿不到离屏 blob URL → 离屏渲 docx 后返回 base64 字节给 SW 上传 Drive。
 async function renderDocxB64(msg: Extract<OffscreenRequest, { type: 'RENDER_DOCX_B64' }>): Promise<OffscreenResponse> {
-  const [mathMap, imageMap] = await Promise.all([buildMathMap(msg.conversation), buildImageMap(msg.conversation)])
+  const [mathMap, imageMap, svgMap] = await Promise.all([buildMathMap(msg.conversation), buildImageMap(msg.conversation), buildSvgMap(msg.conversation)])
   const doc = buildDocx(msg.conversation, {
     renderMath: (tex) => mathMap.get(tex) ?? null,
     renderImage: (src) => imageMap.get(src) ?? null,
+    renderSvg: (svg) => svgMap.get(svg) ?? null,
   })
   const b64 = await Packer.toBase64String(doc)
   return { type: 'DOCX_B64', b64 }

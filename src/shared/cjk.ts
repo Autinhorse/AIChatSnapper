@@ -35,6 +35,8 @@ function blockMatches(b: ContentBlock, re: RegExp): boolean {
       return b.blocks.some((x) => blockMatches(x, re))
     case 'image':
       return re.test(b.alt)
+    case 'svg':
+      return re.test(b.alt ?? '') // 矢量图内文本不触发字体加载（光栅化/矢量嵌入自带字形）
     case 'math':
     case 'html':
       return false // LaTeX 多为拉丁；html 兜底罕见，不触发

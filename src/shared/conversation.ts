@@ -78,6 +78,15 @@ export interface MathBlock {
   /** 块级公式的原始 LaTeX。 */
   latex: string
 }
+export interface SvgBlock {
+  type: 'svg'
+  /** 内联 SVG 源（已清洗：去 script/foreignObject/事件处理器，补 xmlns）。
+   *  Claude 等只能输出矢量图形/代码渲染——这是对话正文里直接画的 `<svg>`（非图标）。
+   *  PDF 嵌【真矢量】（pdfmake svg 节点）；Word 光栅化为 PNG 内嵌；MD/预览保留源；TXT/Notion 文本占位。 */
+  svg: string
+  /** 无障碍标题（`<title>`/aria-label），无则空。 */
+  alt?: string
+}
 export interface ThinkingBlock {
   type: 'thinking'
   /** 推理步骤 / Deep Research 折叠块的内容（M9 填充）。 */
@@ -98,6 +107,7 @@ export type ContentBlock =
   | TableBlock
   | ImageBlock
   | MathBlock
+  | SvgBlock
   | ThinkingBlock
   | HtmlBlock
 

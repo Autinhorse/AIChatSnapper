@@ -63,6 +63,9 @@ function blockHtml(b: ContentBlock): string {
       return `<figure><img src="${esc(b.src)}" alt="${esc(b.alt)}" loading="lazy"/></figure>`
     case 'math':
       return `<p class="math"><em>${esc(latexToUnicode(b.latex))}</em></p>`
+    case 'svg':
+      // 预览页直接渲染矢量（SVG 源已在抽取时清洗去 script/事件处理器）。
+      return `<figure class="svg">${b.svg}</figure>`
     case 'thinking':
       return `<details class="thinking"><summary>思考过程</summary>${b.blocks.map(blockHtml).join('')}</details>`
     case 'html':
