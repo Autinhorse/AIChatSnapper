@@ -22,6 +22,10 @@ export interface ExtractSpec {
 
 const SCROLL_DELAY_MS = 150
 const MAX_SCROLL_STEPS = 400
+// 滚动结束后的沉淀：给懒加载图片（Gemini 生成图 loading="lazy"、blob 异步就绪慢）/ 末尾流式渲染加载完成，
+// 逐轮「更新采集」补全首次采集时尚未就绪的内容。大图分批加载，单轮 catch 不全 → 多轮（共 ~SETTLE_ROUNDS×SETTLE_MS）。
+const SETTLE_MS = 500
+const SETTLE_ROUNDS = 5
 
 const tick = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
@@ -40,11 +44,26 @@ export async function extractConversation(
   const collected = new Map<string, { msg: Message; y: number }>()
   let fallbackId = 0
 
-  const collect = (): void => {
+  const imageCount = (blocks: ContentBlock[]): number => blocks.filter((b) => b.type === 'image').length
+
+  // update=false：首次采集（按 key 去重，记录文档 Y 用于排序）。
+  // update=true：对已采集且仍挂载的节点重抽内容——若新内容【更全】（块更多，或图更多）则替换。用于补全首次
+  //   采集时尚未就绪的内容（懒加载图、末尾流式渲染）。只增不减，避免覆盖虚拟滚动已卸载成空的节点。
+  const collect = (update = false): void => {
     document.querySelectorAll<HTMLElement>(spec.selector).forEach((node) => {
       const role = spec.roleOf(node)
       const key = messageKey(node, role)
-      if (collected.has(key)) return
+      const existing = collected.get(key)
+      if (existing) {
+        if (update) {
+          const fresh = spec.contentOf(node, role)
+          // 懒加载图常是「文本块数不变、只多了 image」→ 单看总长度会漏，故也比较 image 数。
+          if (fresh.length > existing.msg.content.length || imageCount(fresh) > imageCount(existing.msg.content)) {
+            existing.msg.content = fresh
+          }
+        }
+        return
+      }
       const rect = node.getBoundingClientRect()
       const y = rect.top + (container?.scrollTop ?? 0)
       collected.set(key, {
@@ -72,7 +91,15 @@ export async function extractConversation(
       await tick(SCROLL_DELAY_MS)
     }
   }
-  collect() // 末尾再扫一遍
+  // 多轮沉淀 + 更新采集：懒加载图（尤其 Gemini 生成图，大图 blob 异步就绪慢）分批加载，单次 settle catch 不全。
+  // 逐轮重抽仍挂载的节点、补上新就绪的图（只增不减）。仅在【真实可滚动页面】沉淀；jsdom（scrollHeight=0，
+  // 无布局）只扫一遍、不 tick（否则多轮 ×SETTLE_MS 拖垮单元测试）。
+  const realScroll = !!container && container.scrollHeight > container.clientHeight + 4
+  const rounds = realScroll ? SETTLE_ROUNDS : 1
+  for (let i = 0; i < rounds; i++) {
+    if (realScroll) await tick(SETTLE_MS)
+    collect(true)
+  }
 
   // 选择性导出（M7）：按 messageKey 过滤；省略 keep = 全导出。在排序前过滤，离屏消息同样受控。
   let entries = Array.from(collected.entries())
@@ -106,15 +133,28 @@ function resolveTitle(rawDocTitle: string, platform: Platform, messages: Message
   return text ? text.slice(0, 50) : title || `${platform} 对话`
 }
 
+// 无稳定 ID 的消息元素：给每个元素附一个唯一标记（WeakMap，不污染 DOM），保证内容指纹相同的不同消息不碰撞。
+// ❌❌ 重大坑：Gemini 图片生成回合的 model-response 【无 data-message-id/id】，可见文本都是 sr-only 的
+//    「Gemini said」(len=11) → 内容指纹 `assistant:11:Gemini said` 对【所有 8 个图回合完全相同】→ 去重 Map
+//    全塌成 1 条 → 只导出 1 张图（用户实测）。真正的区别在图片本身，文本指纹无力。故按【元素身份】兜底唯一化。
+const keyMarks = new WeakMap<Element, string>()
+let keyCounter = 0
+
 /**
- * 去重 / 选择对齐 key：优先稳定 ID；缺失时用「角色+长度+文本前缀」内容指纹（够稳，极少误合并）。
- * 选择性导出 UI（selection.ts）对同一消息元素调用本函数得到同一 key，与抽取期对齐。
+ * 去重 / 选择对齐 key：优先稳定 ID；缺失时用「角色+长度+文本前缀」内容指纹 + 元素身份标记。
+ * 选择性导出 UI（selection.ts）对同一消息元素调用本函数得到同一 key（同元素 → 同 WeakMap 标记），与抽取期对齐。
  */
 export function messageKey(el: HTMLElement, role: Role): string {
   const id = el.getAttribute('data-message-id') || el.id
   if (id) return id
   const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim()
-  return `${role}:${text.length}:${text.slice(0, 60)}`
+  // 元素身份标记：同一 DOM 元素每次返回同一标记，不同元素必不同 → 内容指纹相同也不会误合并。
+  let mark = keyMarks.get(el)
+  if (!mark) {
+    mark = `#${++keyCounter}`
+    keyMarks.set(el, mark)
+  }
+  return `${role}:${text.length}:${text.slice(0, 60)}${mark}`
 }
 
 /** 向上找可滚动祖先（overflow-y auto/scroll 且内容溢出）。jsdom 无布局时返回 null。 */

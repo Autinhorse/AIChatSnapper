@@ -8,8 +8,8 @@ metadata:
 # 进度快照（截至 2026-06-03 收工）
 
 ## 当前状态
-- **版本 V0.17.24**（+ Gemini 生成图抽取修复），工作区有改动待 commit。
-- **测试 186 项全过**，`npm run build` 绿。
+- **版本 V0.17.31**（+ Gemini 生成图全链路修复），工作区有改动待 commit。
+- **测试 188 项全过**，`npm run build` 绿。
 - **所有 P0+P1 里程碑（M0–M15）完成**；本轮主要是文档整理 + 一批用户实测出的导出质量修复。
 
 ## 本轮（2026-06-02→03）做的事（都已 commit+push）
@@ -48,11 +48,15 @@ metadata:
 ## ChatGPT 用户上传图抽取（V0.17.22）
 - user 回合「纯文本」分支漏掉节点内 `<img>`（上传图在文本外附件容器）→ `chatgpt.ts attachmentImages(node)` 补抓，过滤 <40px 图标/头像 + 同 src 去重 + 仅 http(s)/blob。无 fixture、通用启发式、真机校准。
 
-## Gemini 生成图抽取修复（V0.17.24）
-- **现象**：Gemini 导出完全无图、连占位都没有（≠ 退占位，是抽取层没产出 image 块）。
-- **真实 HTML 验证**：生成图在 `<single-image><button class=image-button><img src="blob:…">`——`<img>` 包在 `<button>` 里。dom-to-blocks walker 对所有 button/role=button 整块跳过 → 图丢失。
-- **修复**：跳过按钮前 `pushContentImages(el)` 救出内容图（http/blob/data 且非 svg 图标）；`inline-images` collectImageBlocks 放行 `blob:`（origin=页面源→content script 读 `<img>` 像素）。真实 HTML 抽出 8 图+5 公式；合成回归 `tests/image-in-button.test.ts`。
-- 测试 186 全过（docx +3、用户上传图 +2、button 图 +3），build 绿。
+## Gemini 生成图全链路修复（V0.17.24→.31，连环坑）
+三个独立坑叠加，逐一击破（每个都靠保存的真实 HTML jsdom 验证）：
+1. **walker 跳过 button 吞图**（.24）：生成图 `<single-image><button class=image-button><img src="blob:…">`，walker 对 button 整块跳过 → `dom-to-blocks pushContentImages` 在跳过按钮前救出内容图（http/blob/data 非 svg）。
+2. **blob: 没放行**（.24）：`inline-images collectImageBlocks` 放行 `blob:`（origin=页面源→content script 读 `<img>` 像素，同源不污染 canvas）。
+3. **懒加载大图就绪慢**（.29）：`shared.ts` 多轮沉淀 SETTLE_ROUNDS×SETTLE_MS 逐轮重抽补图（仅真实可滚动页；jsdom 跳过免拖垮测试）；更新判据加「图数变多」。
+4. **❗ messageKey 碰撞（真凶，.30）**：8 个图回合 model-response 全无 id、可见文本都是「Gemini said」(len=11) → 内容指纹 `assistant:11:Gemini said` 全同 → 去重 Map 塌成 1 条、只出 1 图。修：`messageKey` 无 id 时附 WeakMap 元素身份标记（不污染 DOM）去碰撞。
+- Gemini adapter 另加 `generatedImages(el)` 扫 `single-image img` 补抓（不依赖 .markdown 嵌套）。
+- 测试 188 全过（docx +3、用户上传图 +2、button 图 +3、gemini 图 +2），build 绿。用户实测 Word/PDF 8 图全嵌。
+- **排查教训**：「N 个里只出 1 个」第一反应应查**去重 key 碰撞**，别先怀疑加载/抽取——本坑前两版误判方向白做两版。纯媒体/低文本回合内容指纹必碰撞，须元素身份兜底。
 
 ## ⚠️ 本轮事故 + 已加防线
 - 一次 `git add -A` 误把**真实对话导出 .md** 提交并 push（隐私红线）→ 已 amend+force-push 清除，并在 `.gitignore` 加 `/*.md`（白名单放行 CLAUDE.md/DEV-HISTORY.md/dev-ref.md）。**教训：commit 前必查暂存区无对话/导出文件，`git add -A` 要警惕。**
