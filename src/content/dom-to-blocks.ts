@@ -88,9 +88,9 @@ function pushContentImages(out: ContentBlock[], el: HTMLElement): void {
   }
 }
 
-// 内联 SVG → svg 块（Claude 等只能输出矢量图形/代码渲染，正文里直接画的 `<svg>`）。图标（小尺寸 + 形状少）跳过。
+// 内联 SVG → svg 块（Claude/Gemini 等只能输出矢量图形/代码渲染，正文里画的 `<svg>`）。图标（小尺寸 + 形状少）跳过。
 // 清洗：去 script/foreignObject + 事件处理器属性，补 xmlns；超大（>200KB）丢弃防膨胀。
-function svgContentBlock(el: HTMLElement): ContentBlock | null {
+function svgContentBlock(el: Element): ContentBlock | null {
   // 尺寸/复杂度启发式：内容图（图表/插画）保留；图标（≤一两个 path 且 <48px）跳过。
   const w = parseFloat(el.getAttribute('width') ?? '0')
   const h = parseFloat(el.getAttribute('height') ?? '0')
@@ -101,7 +101,7 @@ function svgContentBlock(el: HTMLElement): ContentBlock | null {
   }
   const shapes = el.querySelectorAll('path,rect,circle,ellipse,line,polygon,polyline,text,image').length
   if (!big && shapes < 4) return null // 小图标 → 跳过
-  const clone = el.cloneNode(true) as HTMLElement
+  const clone = el.cloneNode(true) as Element
   clone.querySelectorAll('script, foreignObject').forEach((n) => n.remove())
   const stripOn = (n: Element): void => {
     for (const a of Array.from(n.attributes)) if (/^on/i.test(a.name)) n.removeAttribute(a.name)
@@ -115,6 +115,26 @@ function svgContentBlock(el: HTMLElement): ContentBlock | null {
   return { type: 'svg', svg, ...(alt ? { alt } : {}) }
 }
 
+// 同源 iframe 里渲染的矢量图：Gemini 把生成的 SVG 渲进 `<svg-code-block>` 内的
+// `<iframe sandbox="allow-same-origin …" src=…>`。allow-same-origin → iframe 保持页面源 →
+// content script 能读其 contentDocument 抽出 SVG。跨域 iframe（如 Claude artifact a.claude.ai、
+// 广告 googletagmanager）访问抛 SecurityError / 为 null → 捕获后跳过（天然区分可读/不可读）。
+function pushIframeSvg(out: ContentBlock[], el: HTMLElement): void {
+  try {
+    const doc = (el as HTMLIFrameElement).contentDocument
+    if (!doc) return
+    for (const s of Array.from(doc.querySelectorAll('svg'))) {
+      const blk = svgContentBlock(s)
+      if (blk) {
+        out.push(blk)
+        break // 一个 iframe 通常渲一张图
+      }
+    }
+  } catch {
+    /* 跨域 iframe → 读不到，跳过（Claude artifact 等硬边界） */
+  }
+}
+
 function pushBlock(out: ContentBlock[], el: HTMLElement): void {
   const tag = el.tagName.toLowerCase()
   // 脚本/样式/模板：整体丢弃。
@@ -125,6 +145,11 @@ function pushBlock(out: ContentBlock[], el: HTMLElement): void {
   if (tag === 'svg') {
     const blk = svgContentBlock(el)
     if (blk) out.push(blk)
+    return
+  }
+  // iframe：同源沙箱 iframe 里渲染的矢量图（Gemini svg-code-block）→ 读 contentDocument 抽 SVG；跨域跳过。
+  if (tag === 'iframe') {
+    pushIframeSvg(out, el)
     return
   }
   // 交互按钮：通常是复制/工具按钮（跳过），但可能包裹内容图（lightbox）→ 先救图再跳过其余内容。

@@ -8,7 +8,7 @@ metadata:
 # 进度快照（截至 2026-06-03 收工）
 
 ## 当前状态
-- **版本 V0.18.0**（+ 内联 SVG 矢量图导出），工作区有改动待 commit。
+- **版本 V0.18.1**（+ 内联 SVG 导出 + 同源 iframe SVG 抽取），工作区有改动待 commit。
 - **测试 197 项全过**，`npm run build` 绿。
 - **所有 P0+P1 里程碑（M0–M15）完成**；本轮主要是文档整理 + 一批用户实测出的导出质量修复。
 
@@ -50,8 +50,9 @@ metadata:
 - 抽取 `dom-to-blocks svgContentBlock`：walker 原跳过所有 svg → 改「内容图保留(viewBox/尺寸≥48 或形状≥4)、图标跳过」；清洗 script/foreignObject/on* + 补 xmlns。
 - PDF：pdfmake 原生 `{svg,fit}` 真矢量。Word：offscreen `svgToPng` 光栅化 PNG 经 renderSvg 注入。MD/预览留源；TXT/Notion 占位。
 - 坑：剥事件处理器要含根 `<svg>`（querySelectorAll('*') 不含根）；svgToPng 写尺寸前先剥原 width/height 防重复属性 XML 解析失败。
-- **硬边界**：Artifact（跨域沙箱 iframe）读不到、矢量路线拿不到（只能截图=栅格，非本品哲学）。
-- 测试 197 全过（+svg-export 9）。⚠ Claude 真实含 SVG 的 fixture 没有，选择器是否命中需真机验证。
+- **同源 iframe SVG（V0.18.1）**：Gemini 把生成 SVG 渲进 `<svg-code-block>` 内 `<iframe sandbox="allow-same-origin…">`（src 相对=同源）→ `pushIframeSvg` 读 `iframe.contentDocument` 抽 SVG。真实 HTML 验证：shim.html 文档内即 `<svg width=400 height=250>`。
+- **同源 vs 跨域是关键分水岭**：`allow-same-origin` 沙箱 iframe 可读（Gemini SVG ✅）；跨域子域 iframe 读不到（Claude artifact `a.claude.ai` ❌ 硬边界）。外观都是「iframe 里的图」，能否抽取看 contentDocument 是否可访问。
+- 测试 197 全过（+svg-export 9）。⚠ iframe contentDocument 路径 jsdom 测不了（无真实加载），需真机验证；Claude 正文内联 SVG 的 fixture 也暂无。
 
 ## ChatGPT 用户上传图抽取（V0.17.22）
 - user 回合「纯文本」分支漏掉节点内 `<img>`（上传图在文本外附件容器）→ `chatgpt.ts attachmentImages(node)` 补抓，过滤 <40px 图标/头像 + 同 src 去重 + 仅 http(s)/blob。无 fixture、通用启发式、真机校准。
