@@ -115,14 +115,15 @@ function svgContentBlock(el: Element): ContentBlock | null {
   return { type: 'svg', svg, ...(alt ? { alt } : {}) }
 }
 
-// 同源 iframe 里渲染的矢量图：Gemini 把生成的 SVG 渲进 `<svg-code-block>` 内的
-// `<iframe sandbox="allow-same-origin …" src=…>`。allow-same-origin → iframe 保持页面源 →
-// content script 能读其 contentDocument 抽出 SVG。跨域 iframe（如 Claude artifact a.claude.ai、
-// 广告 googletagmanager）访问抛 SecurityError / 为 null → 捕获后跳过（天然区分可读/不可读）。
+// iframe 里渲染的矢量图：best-effort 读【同源】iframe 的 contentDocument 抽 SVG。
+// ⚠ 实测：Gemini `<svg-code-block>` / Claude artifact 的 SVG 都渲在【跨域随机沙箱子域】iframe 里
+//   （保存网页会把 src 改写成相对路径误导成「同源」，但 live 实为 `https://<随机>…` 跨域）→ contentDocument
+//   不可读（`doc==null` / 抛 SecurityError）→ 跳过。这是矢量路线的硬边界（只能整屏截图=栅格，非本品哲学）。
+//   保留本逻辑仅为兜住【真正同源】iframe 的少数情形；跨域静默跳过、绝不抛。
 function pushIframeSvg(out: ContentBlock[], el: HTMLElement): void {
   try {
     const doc = (el as HTMLIFrameElement).contentDocument
-    if (!doc) return
+    if (!doc) return // 跨域 → null
     for (const s of Array.from(doc.querySelectorAll('svg'))) {
       const blk = svgContentBlock(s)
       if (blk) {
@@ -131,7 +132,7 @@ function pushIframeSvg(out: ContentBlock[], el: HTMLElement): void {
       }
     }
   } catch {
-    /* 跨域 iframe → 读不到，跳过（Claude artifact 等硬边界） */
+    /* 跨域 iframe → SecurityError，跳过 */
   }
 }
 

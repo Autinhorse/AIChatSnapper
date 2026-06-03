@@ -50,9 +50,11 @@ metadata:
 - 抽取 `dom-to-blocks svgContentBlock`：walker 原跳过所有 svg → 改「内容图保留(viewBox/尺寸≥48 或形状≥4)、图标跳过」；清洗 script/foreignObject/on* + 补 xmlns。
 - PDF：pdfmake 原生 `{svg,fit}` 真矢量。Word：offscreen `svgToPng` 光栅化 PNG 经 renderSvg 注入。MD/预览留源；TXT/Notion 占位。
 - 坑：剥事件处理器要含根 `<svg>`（querySelectorAll('*') 不含根）；svgToPng 写尺寸前先剥原 width/height 防重复属性 XML 解析失败。
-- **同源 iframe SVG（V0.18.1）**：Gemini 把生成 SVG 渲进 `<svg-code-block>` 内 `<iframe sandbox="allow-same-origin…">`（src 相对=同源）→ `pushIframeSvg` 读 `iframe.contentDocument` 抽 SVG。真实 HTML 验证：shim.html 文档内即 `<svg width=400 height=250>`。
-- **同源 vs 跨域是关键分水岭**：`allow-same-origin` 沙箱 iframe 可读（Gemini SVG ✅）；跨域子域 iframe 读不到（Claude artifact `a.claude.ai` ❌ 硬边界）。外观都是「iframe 里的图」，能否抽取看 contentDocument 是否可访问。
-- 测试 197 全过（+svg-export 9）。⚠ iframe contentDocument 路径 jsdom 测不了（无真实加载），需真机验证；Claude 正文内联 SVG 的 fixture 也暂无。
+- **❌ iframe SVG：V0.18.1 误判「同源可抽」，V0.18.2 真机推翻**：Gemini `<svg-code-block>` 把 SVG 渲进沙箱 iframe。保存网页把 src 改写成相对 `shim.html`（误导成同源），但**真机诊断**显示 live src 是 `https://<随机沙箱子域>`=**跨域**，`contentDocument` 为 null 读不到。
+- **Gemini svg-code-block ＝ Claude artifact 同一类硬边界**：AI 渲染的图都在跨域随机沙箱 iframe，矢量/DOM 拿不到（源也在 iframe/JS 内存）。`pushIframeSvg` 保留 best-effort 读同源、跨域静默跳过。
+- **教训**：①保存的网页会改写 iframe src 成相对路径 → 据此判同源必错，只能真机 contentDocument 验证；②`allow-same-origin` ≠ 与父同源（仅不 opaque），src 跨域仍读不到。
+- **能矢量导的只有「正文直接内联的块级 `<svg>`」**（主文档）；iframe 渲染的（Gemini/Claude 图）只能截图=栅格（opt-in 旁路，未做）。
+- 测试 197 全过（+svg-export 9）。⚠ 正文内联 SVG 的真实 fixture 暂无、需真机验证。
 
 ## ChatGPT 用户上传图抽取（V0.17.22）
 - user 回合「纯文本」分支漏掉节点内 `<img>`（上传图在文本外附件容器）→ `chatgpt.ts attachmentImages(node)` 补抓，过滤 <40px 图标/头像 + 同 src 去重 + 仅 http(s)/blob。无 fixture、通用启发式、真机校准。
