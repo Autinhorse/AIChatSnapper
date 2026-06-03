@@ -7,9 +7,8 @@
 // ⚠️ DeepSeek 类名多为哈希，改版风险高 → M4 监控。
 
 import type { ContentBlock, Role } from '@/shared/conversation'
-import { domToBlocks } from '../dom-to-blocks'
 import { extractThinking } from '../thinking'
-import { extractConversation } from './shared'
+import { bodyBlocks, extractConversation } from './shared'
 import type { DOMAdapter } from './types'
 
 const MESSAGE_SEL = '.ds-message'
@@ -51,8 +50,7 @@ export const deepseekAdapter: DOMAdapter = {
         roleOf,
         contentOf: (el, role) => {
           if (role === 'user') return userBlocks(el)
-          const md = el.querySelector<HTMLElement>(ASSISTANT_CONTENT)
-          const answer = md ? domToBlocks(md) : domToBlocks(el)
+          const answer = bodyBlocks(el, ASSISTANT_CONTENT) // 全取所有顶层正文容器（防多段被拆丢内容）
           if (!includeThinking) return answer
           const t = extractThinking(el, { selectors: THINKING_SEL, excludeSelector: ASSISTANT_CONTENT })
           return t ? [t, ...answer] : answer

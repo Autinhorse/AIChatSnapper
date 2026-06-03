@@ -9,8 +9,7 @@
 //    故须【全取所有顶层 markdown 段并拼接】（同 Claude 的 .standard-markdown 多段处理）。
 
 import type { ContentBlock, Role } from '@/shared/conversation'
-import { domToBlocks } from '../dom-to-blocks'
-import { extractConversation } from './shared'
+import { bodyBlocks, extractConversation } from './shared'
 import type { DOMAdapter } from './types'
 
 const MESSAGE_SEL = '[data-message-author-role]'
@@ -59,11 +58,7 @@ export const mistralAdapter: DOMAdapter = {
         roleOf,
         contentOf: (el, role) => {
           if (role === 'user') return userBlocks(el)
-          // 全取所有顶层 markdown 段（过滤嵌套），按文档序拼接；找不到则退回整条消息抽取（绝不丢内容）。
-          const mds = Array.from(el.querySelectorAll<HTMLElement>(ASSIST_CONTENT)).filter(
-            (m) => !m.parentElement?.closest(ASSIST_CONTENT),
-          )
-          return mds.length ? mds.flatMap((m) => domToBlocks(m)) : domToBlocks(el)
+          return bodyBlocks(el, ASSIST_CONTENT) // 全取所有顶层 markdown 段拼接（防多段被拆丢内容）
         },
       },
       opts,

@@ -7,7 +7,22 @@
 
 import type { Conversation, ContentBlock, Message, Platform, Role } from '@/shared/conversation'
 import { SCHEMA_VERSION } from '@/shared/conversation'
+import { domToBlocks } from '../dom-to-blocks'
 import type { ExtractOptions } from './types'
+
+/**
+ * 抽正文块：全取所有【顶层】匹配容器（过滤嵌套）按文档序拼接 → domToBlocks。
+ * ❌❌ 为什么不能 querySelector 单数：一条助手回复常被平台【拆成多个内容容器】（Claude 多 `.standard-markdown`、
+ *    Mistral 多 `markdown-container-style`，被工具块/表格/图表分段）。`el.querySelector(sel)` 只取首个 →
+ *    丢掉其余全部内容（用户实测 Mistral「GDP 表后信息全失」）。故各 Adapter 抽正文统一用本函数全取拼接。
+ * 零匹配 → 退回整体 `domToBlocks(el)`（绝不丢内容）；只有一个容器时与单数行为等价（安全无回退风险）。
+ */
+export function bodyBlocks(el: HTMLElement, selector: string): ContentBlock[] {
+  const bodies = Array.from(el.querySelectorAll<HTMLElement>(selector)).filter(
+    (b) => !b.parentElement?.closest(selector),
+  )
+  return bodies.length ? bodies.flatMap((b) => domToBlocks(b)) : domToBlocks(el)
+}
 
 export interface ExtractSpec {
   /** 选中所有消息节点（user/assistant 混合）。 */

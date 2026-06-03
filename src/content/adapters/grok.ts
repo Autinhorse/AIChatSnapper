@@ -8,9 +8,8 @@
 //             → 从正文容器抽取天然排除思考；M9 includeThinking 时单独抽回。
 // ⚠️ Grok 类名多为 Tailwind 工具类，改版风险高 → M4 监控。
 
-import { domToBlocks } from '../dom-to-blocks'
 import { extractThinking } from '../thinking'
-import { extractConversation } from './shared'
+import { bodyBlocks, extractConversation } from './shared'
 import type { DOMAdapter } from './types'
 import type { Role } from '@/shared/conversation'
 
@@ -38,8 +37,7 @@ export const grokAdapter: DOMAdapter = {
         selector: MESSAGE_SEL,
         roleOf,
         contentOf: (el, role) => {
-          const root = el.querySelector<HTMLElement>(CONTENT) ?? el
-          const answer = domToBlocks(root)
+          const answer = bodyBlocks(el, CONTENT) // 全取所有顶层正文容器（防多段被拆丢内容）
           if (!includeThinking || role !== 'assistant') return answer
           const t = extractThinking(el, { selectors: THINKING_SEL, excludeSelector: CONTENT })
           return t ? [t, ...answer] : answer

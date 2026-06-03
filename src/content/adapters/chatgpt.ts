@@ -7,9 +7,8 @@
 // 上游改版是本类长期最大风险 → M4 自动化监控 + 失败上报。
 
 import type { ContentBlock, Role } from '@/shared/conversation'
-import { domToBlocks } from '../dom-to-blocks'
 import { extractThinking } from '../thinking'
-import { extractConversation } from './shared'
+import { bodyBlocks, extractConversation } from './shared'
 import type { DOMAdapter } from './types'
 
 // ❌ 生成图（DALL·E/图片生成）的回合【没有 data-message-author-role 节点】（纯图回合，无文字）→
@@ -66,9 +65,8 @@ function contentOf(node: HTMLElement): ContentBlock[] {
     return src ? [{ type: 'image', src, alt: img!.getAttribute('alt') ?? '' }] : []
   }
 
-  // 助手：渲染后的 Markdown 容器（domToBlocks 已处理正文内的 img）
-  const markdown = node.querySelector<HTMLElement>('.markdown')
-  if (markdown) return domToBlocks(markdown)
+  // 助手：渲染后的 Markdown 容器（全取所有顶层 .markdown，防一条回复被工具块分段时丢内容；domToBlocks 处理图）
+  if (node.querySelector<HTMLElement>('.markdown')) return bodyBlocks(node, '.markdown')
 
   // 用户/纯文本：上传图（附件）置于文本前，再保留换行拆段落。
   const blocks: ContentBlock[] = attachmentImages(node)

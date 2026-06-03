@@ -8,7 +8,7 @@
 import type { ContentBlock, Role } from '@/shared/conversation'
 import { domToBlocks } from '../dom-to-blocks'
 import { extractThinking } from '../thinking'
-import { extractConversation } from './shared'
+import { bodyBlocks, extractConversation } from './shared'
 import type { DOMAdapter } from './types'
 
 const USER_SEL = 'user-query'
@@ -56,7 +56,7 @@ export const geminiAdapter: DOMAdapter = {
         if (role === 'user') {
           return domToBlocks(el.querySelector<HTMLElement>('.query-text, .user-query-bubble-with-background') ?? el)
         }
-        const answer = domToBlocks(el.querySelector<HTMLElement>('.markdown') ?? el)
+        const answer = bodyBlocks(el, '.markdown') // 全取所有顶层 .markdown（防多段被拆丢内容）
         // 生成图补抓（不依赖 .markdown 嵌套；按 src 去重）。
         answer.push(...generatedImages(el, answer))
         if (!includeThinking) return answer

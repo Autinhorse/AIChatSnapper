@@ -7,8 +7,7 @@
 //    公式无法还原为 LaTeX（块公式会丢失/降级）。多数非公式对话不受影响。改版风险高 → M4 监控。
 
 import type { ContentBlock, Role } from '@/shared/conversation'
-import { domToBlocks } from '../dom-to-blocks'
-import { extractConversation } from './shared'
+import { bodyBlocks, extractConversation } from './shared'
 import type { DOMAdapter } from './types'
 
 const MESSAGE_SEL = '[data-message-id]'
@@ -46,8 +45,7 @@ export const doubaoAdapter: DOMAdapter = {
         roleOf,
         contentOf: (el, role) => {
           if (role === 'user') return userBlocks(el)
-          const md = el.querySelector<HTMLElement>(ASSIST_CONTENT)
-          return domToBlocks(md ?? el)
+          return bodyBlocks(el, ASSIST_CONTENT) // 全取所有顶层正文容器（防多段被拆丢内容）
         },
       },
       opts,
