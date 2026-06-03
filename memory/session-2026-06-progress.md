@@ -8,8 +8,8 @@ metadata:
 # 进度快照（截至 2026-06-03 收工）
 
 ## 当前状态
-- **版本 V0.18.5**（内联 SVG 导出 + iframe 边界厘清 + Mistral 多段修复），工作区有改动待 commit。
-- **测试 198 项全过**，`npm run build` 绿。
+- **版本 V0.18.6**（内联 SVG 导出 + iframe 边界 + Mistral 多段 + ARIA 网格表格），工作区有改动待 commit。
+- **测试 200 项全过**，`npm run build` 绿。
 - **所有 P0+P1 里程碑（M0–M15）完成**；本轮主要是文档整理 + 一批用户实测出的导出质量修复。
 
 ## 本轮（2026-06-02→03）做的事（都已 commit+push）
@@ -60,6 +60,11 @@ metadata:
 - 一条 Mistral 助手回复被拆成多个 `markdown-container-style` 段（引言一段、表格/数据另一段，各自独立 select-none wrapper）→ 适配器 `querySelector` 单数只取首段 → 表格及之后内容全丢（用户实测 GDP 对比表后信息消失）。
 - 修复：`mistral.ts` 全取所有顶层 `[class*=markdown]` 段（过滤嵌套）flatMap domToBlocks 拼接（同 Claude 多 `.standard-markdown` 处理）。真实 HTML 验证：旧覆盖 55 字 → 新 791/817 字。
 - 通用教训：**一条回复被拆成多个内容容器**是常见模式（Claude/Gemini/Mistral 都中招）；适配器抽助手正文务必用 querySelectorAll 全取拼接，别用 querySelector 单数。
+
+## ARIA 网格表格重建（V0.18.6）
+- 续上：Mistral 内容抓到了但**表格散成一行一格**。真实 HTML：Mistral 表格不用 `<table>`，而用 `<div role="table" class="grid">` + `role="columnheader"`×N + `role="cell"`×M，**无 `role="row"`**（CSS grid 按列数自动换行）。walker 不识别 → 每格当独立段落。
+- 修复：`dom-to-blocks ariaTableBlock` 识别 `role=table/grid`，有 `role=row` 按行取、否则按列头数把扁平 cells 切行，重建 TableBlock。真实 HTML 端到端验证：GDP 表 `[年份,中国,美国,欧元区,数据来源]`×5 行正确。
+- 教训：表格未必是 `<table>`——ARIA 网格（role=table/columnheader/cell）也要识别；无 role=row 时靠列头数切行。
 
 ## ChatGPT 用户上传图抽取（V0.17.22）
 - user 回合「纯文本」分支漏掉节点内 `<img>`（上传图在文本外附件容器）→ `chatgpt.ts attachmentImages(node)` 补抓，过滤 <40px 图标/头像 + 同 src 去重 + 仅 http(s)/blob。无 fixture、通用启发式、真机校准。

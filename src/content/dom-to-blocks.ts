@@ -147,12 +147,44 @@ function pushIframeSvg(out: ContentBlock[], el: HTMLElement): void {
   }
 }
 
+// ARIA 网格表格 → TableBlock。某些平台不用 `<table>`，而用 `<div role="table"/"grid">` + `role="columnheader"`
+// + `role="cell"/"gridcell"`（CSS grid 排版，常【无 role="row"】，靠列数自动换行）。walker 不识别会把每格
+// 当独立段落 → 表格散成一行一格（用户实测 Mistral GDP 表）。按列头数把扁平 cells 切成行，重建表格。
+function ariaTableBlock(el: HTMLElement): ContentBlock | null {
+  const headers = Array.from(el.querySelectorAll('[role="columnheader"]')).map((h) => inlineToText(h as HTMLElement).trim())
+  const rowEls = Array.from(el.querySelectorAll('[role="row"]'))
+  let rows: string[][]
+  if (rowEls.length) {
+    // 有显式行容器：各行取其单元格（排除可能并入的表头行——表头已由 columnheader 单列）。
+    rows = rowEls
+      .map((r) => Array.from(r.querySelectorAll('[role="cell"],[role="gridcell"]')).map((c) => inlineToText(c as HTMLElement).trim()))
+      .filter((r) => r.length > 0)
+  } else {
+    // 无行容器：扁平 cells 按列头数切行。
+    const cells = Array.from(el.querySelectorAll('[role="cell"],[role="gridcell"]')).map((c) => inlineToText(c as HTMLElement).trim())
+    const cols = headers.length || 1
+    rows = []
+    for (let i = 0; i < cells.length; i += cols) rows.push(cells.slice(i, i + cols))
+  }
+  if (!headers.length && !rows.length) return null
+  return { type: 'table', headers, rows }
+}
+
 function pushBlock(out: ContentBlock[], el: HTMLElement): void {
   const tag = el.tagName.toLowerCase()
   // 脚本/样式/模板：整体丢弃。
   if (tag === 'script' || tag === 'style' || tag === 'noscript' || tag === 'template') return
   if (el.getAttribute('aria-hidden') === 'true') return
   if (isScreenReaderOnly(el)) return
+  // ARIA 网格表格（div role=table/grid，无 <table>）→ 重建为 table 块（Mistral GDP 表等）。
+  const role = el.getAttribute('role')
+  if (role === 'table' || role === 'grid') {
+    const t = ariaTableBlock(el)
+    if (t) {
+      out.push(t)
+      return
+    }
+  }
   // 内联 SVG：内容图保留为 svg 块、图标跳过。（KaTeX/MathJax 的 svg 在 .katex 内，由数学块路径先行截获、不会走到这。）
   if (tag === 'svg') {
     const blk = svgContentBlock(el)
