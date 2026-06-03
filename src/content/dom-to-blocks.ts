@@ -123,16 +123,27 @@ function svgContentBlock(el: Element): ContentBlock | null {
 function pushIframeSvg(out: ContentBlock[], el: HTMLElement): void {
   try {
     const doc = (el as HTMLIFrameElement).contentDocument
-    if (!doc) return // 跨域 → null
-    for (const s of Array.from(doc.querySelectorAll('svg'))) {
-      const blk = svgContentBlock(s)
-      if (blk) {
-        out.push(blk)
-        break // 一个 iframe 通常渲一张图
+    if (doc) {
+      for (const s of Array.from(doc.querySelectorAll('svg'))) {
+        const blk = svgContentBlock(s)
+        if (blk) {
+          out.push(blk)
+          return // 真同源 iframe 抽到图：完成
+        }
       }
     }
   } catch {
-    /* 跨域 iframe → SecurityError，跳过 */
+    /* 跨域 iframe → SecurityError，落到下面的占位 */
+  }
+  // 跨域/读不到：若是【正文内、有可观尺寸】的 iframe（AI 在独立沙箱面板渲染的图表/artifact）→ 文本占位，
+  //   让用户知道这里原本有张图（矢量路线读不到，硬边界）。广告/追踪 iframe 多为 0 尺寸 → 不触发。
+  try {
+    const r = el.getBoundingClientRect()
+    if (r.width >= 120 && r.height >= 80) {
+      out.push({ type: 'paragraph', text: '［图表（在独立面板渲染，未能内嵌到导出）］' })
+    }
+  } catch {
+    /* 无布局（jsdom）→ 不出占位 */
   }
 }
 
