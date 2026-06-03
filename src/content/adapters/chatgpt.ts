@@ -38,6 +38,26 @@ function toRole(attr: string | null): Role {
   }
 }
 
+// 用户上传图/附件：user 回合的图是节点内的 `<img>`（缩略图，src 多为同源 backend-api 或图床），
+// 在文本之外的附件容器里 → 纯文本分支只取 .whitespace-pre-wrap 会漏掉。best-effort 扫节点内 `<img>`，
+// 过滤掉头像/UI 小图标（极小尺寸 / data:svg）+ 同 src 去重，抽成 image 块置于文本前。
+// ⚠ 无真实 fixture，按通用启发式（不绑脆弱类名）；真机验证为准。
+function attachmentImages(node: HTMLElement): ContentBlock[] {
+  const out: ContentBlock[] = []
+  const seen = new Set<string>()
+  for (const img of Array.from(node.querySelectorAll<HTMLImageElement>('img'))) {
+    const src = img.getAttribute('src') ?? ''
+    if (!/^(https?:|blob:)/i.test(src) || seen.has(src)) continue
+    // 极小图标/头像（自然尺寸已知且 <40px）→ 跳过。jsdom 无布局（尺寸=0）→ 不误杀，保留待真机过滤。
+    const w = img.naturalWidth || img.width || 0
+    const h = img.naturalHeight || img.height || 0
+    if (w && h && (w < 40 || h < 40)) continue
+    seen.add(src)
+    out.push({ type: 'image', src, alt: img.getAttribute('alt') ?? '' })
+  }
+  return out
+}
+
 function contentOf(node: HTMLElement): ContentBlock[] {
   // imagegen 容器：取其中的生成图（一容器一图）。
   if (node.matches(IMAGE_NODE)) {
@@ -46,19 +66,20 @@ function contentOf(node: HTMLElement): ContentBlock[] {
     return src ? [{ type: 'image', src, alt: img!.getAttribute('alt') ?? '' }] : []
   }
 
-  // 助手：渲染后的 Markdown 容器
+  // 助手：渲染后的 Markdown 容器（domToBlocks 已处理正文内的 img）
   const markdown = node.querySelector<HTMLElement>('.markdown')
   if (markdown) return domToBlocks(markdown)
 
-  // 用户/纯文本：保留换行拆成段落
+  // 用户/纯文本：上传图（附件）置于文本前，再保留换行拆段落。
+  const blocks: ContentBlock[] = attachmentImages(node)
   const plain = node.querySelector<HTMLElement>('.whitespace-pre-wrap') ?? node
   const text = (plain.innerText ?? plain.textContent ?? '').trim()
-  if (!text) return []
-  return text
-    .split(/\n{2,}/)
-    .map((t) => t.trim())
-    .filter(Boolean)
-    .map((t): ContentBlock => ({ type: 'paragraph', text: t }))
+  if (text) {
+    for (const t of text.split(/\n{2,}/).map((s) => s.trim()).filter(Boolean)) {
+      blocks.push({ type: 'paragraph', text: t })
+    }
+  }
+  return blocks
 }
 
 export const chatgptAdapter: DOMAdapter = {

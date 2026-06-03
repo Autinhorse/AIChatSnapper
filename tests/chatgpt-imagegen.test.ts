@@ -49,3 +49,38 @@ describe('ChatGPT 生成图抽取（无 role 节点的纯图回合）', () => {
     expect(conv.messages.length).toBe(1) // 只有用户消息，空的 image-toolbar 被滤掉
   })
 })
+
+describe('ChatGPT 用户上传图抽取（user 回合的附件 img）', () => {
+  it('用户上传图（节点内 img，文本外的附件）被抽成 image 块，置于文本前', async () => {
+    document.title = '看图 - ChatGPT'
+    document.body.innerHTML = `
+      <section data-testid="conversation-turn-1" data-turn="user">
+        <div data-message-author-role="user" data-message-id="u1">
+          <div class="flex">
+            <a href="#"><img alt="photo.png" src="https://chatgpt.com/backend-api/files/file_up1/thumb?sig=aaa"></a>
+          </div>
+          <div class="whitespace-pre-wrap">这张图是什么？</div>
+        </div>
+      </section>`
+    const conv = await chatgptAdapter.extract()
+    const u = conv.messages.find((m) => m.role === 'user')!
+    expect(u.content[0]).toMatchObject({ type: 'image', src: 'https://chatgpt.com/backend-api/files/file_up1/thumb?sig=aaa' })
+    expect(u.content.some((b) => b.type === 'paragraph' && b.text === '这张图是什么？')).toBe(true)
+  })
+
+  it('同 src 去重 + 非 http/blob 的 img（如 data:svg 图标）被跳过', async () => {
+    document.body.innerHTML = `
+      <section data-testid="conversation-turn-1" data-turn="user">
+        <div data-message-author-role="user" data-message-id="u2">
+          <img alt="" src="data:image/svg+xml;base64,PHN2Zz4=">
+          <img alt="a" src="https://chatgpt.com/backend-api/files/file_x/thumb">
+          <img alt="a2" src="https://chatgpt.com/backend-api/files/file_x/thumb">
+          <div class="whitespace-pre-wrap">两张引用同一文件</div>
+        </div>
+      </section>`
+    const conv = await chatgptAdapter.extract()
+    const u = conv.messages.find((m) => m.role === 'user')!
+    const imgs = u.content.filter((b) => b.type === 'image')
+    expect(imgs.length).toBe(1) // data:svg 跳过 + 同 src 去重 → 仅 1
+  })
+})

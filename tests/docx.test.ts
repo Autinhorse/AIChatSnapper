@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Packer } from 'docx'
 import type { Conversation } from '@/shared/conversation'
-import { buildDocx, runsToLines, type MathPng } from '@/shared/docx/doc-builder'
+import { buildDocx, runsToLines, type MathPng, type DocxImage } from '@/shared/docx/doc-builder'
 import { highlightToRuns } from '@/shared/highlight'
 
 // 覆盖每种块类型，确保 buildDocx 全程不抛 + 能 Pack 成非空 .docx 字节。
@@ -81,6 +81,37 @@ describe('math in docx', () => {
     const buf = await Packer.toBuffer(doc)
     // 含图片的 docx 体积明显更大（媒体关系 + 图片字节）。
     expect(buf.byteLength).toBeGreaterThan(1000)
+  })
+})
+
+describe('image in docx', () => {
+  const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) // PNG 签名（docx 只嵌字节、不校验）
+  const dataConv: Conversation = {
+    ...conv,
+    messages: [{ id: 'i', role: 'assistant', content: [{ type: 'image', src: 'data:image/jpeg;base64,AAAA', alt: '示意图' }] }],
+  }
+
+  it('embeds an ImageRun when renderImage resolves a data URL', async () => {
+    const img: DocxImage = { data: PNG_BYTES, width: 120, height: 80, type: 'png' }
+    const withImg = await Packer.toBuffer(buildDocx(dataConv, { renderImage: () => img }))
+    const placeholder = await Packer.toBuffer(buildDocx(dataConv)) // 无 renderImage → 文本占位
+    // 含媒体关系 + 图片字节的 docx 明显更大。
+    expect(withImg.byteLength).toBeGreaterThan(placeholder.byteLength)
+  })
+
+  it('falls back to a text placeholder for a data URL when renderImage returns null (no throw)', async () => {
+    const buf = await Packer.toBuffer(buildDocx(dataConv, { renderImage: () => null }))
+    expect(buf.byteLength).toBeGreaterThan(0)
+  })
+
+  it('keeps http(s) image as a clickable hyperlink placeholder (not inlined)', async () => {
+    const httpConv: Conversation = {
+      ...conv,
+      messages: [{ id: 'i', role: 'assistant', content: [{ type: 'image', src: 'https://a.co/x.png', alt: '图' }] }],
+    }
+    // renderImage 只对 data URL 生效；http 链接走超链接占位、不调渲染器。
+    const buf = await Packer.toBuffer(buildDocx(httpConv, { renderImage: () => { throw new Error('不应被调用') } }))
+    expect(buf.byteLength).toBeGreaterThan(0)
   })
 })
 

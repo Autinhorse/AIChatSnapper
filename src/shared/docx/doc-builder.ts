@@ -52,11 +52,29 @@ export interface MathPng {
 /** LaTeX → PNG 同步查表（offscreen 预渲染好所有块公式后注入；返回 null 则降级为文本）。 */
 export type MathPngRenderer = (latex: string) => MathPng | null
 
+/** 内嵌图片（由 offscreen 把 data URL 预解析产出；width/height 为显示像素，type 为 docx 支持的类型）。 */
+export interface DocxImage {
+  data: Uint8Array
+  width: number
+  height: number
+  type: 'png' | 'jpg' | 'gif' | 'bmp'
+}
+/** data URL → DocxImage 同步查表（offscreen 预解析所有图片后注入；返回 null 则降级为文本占位）。 */
+export type ImageRenderer = (src: string) => DocxImage | null
+
 export interface DocxOptions {
   /** 块公式渲染器。offscreen 注入；省略则块公式降级为 Unicode 文本。 */
   renderMath?: MathPngRenderer
+  /** 图片渲染器（data URL → 字节+尺寸）。offscreen 注入；省略则 data URL 图降级为文本占位。 */
+  renderImage?: ImageRenderer
   /** 扩展版本号，写进页脚（诊断用）。 */
   version?: string
+}
+
+/** 渲染器集合：贯穿块分发，把块公式 PNG / 图片字节按需查表（offscreen 注入；纯函数侧只查不算）。 */
+interface Renderers {
+  math?: MathPngRenderer
+  image?: ImageRenderer
 }
 
 // 颜色（docx 用无 # 的 6 位 hex）。与 PDF 配色对齐。
@@ -221,7 +239,7 @@ function renderTable(t: TableBlock): Table {
 }
 
 // ── 块分发 ──────────────────────────────────────────────────────
-function blockToParas(b: ContentBlock, env: ListEnv, ctx: Ctx, render?: MathPngRenderer): (Paragraph | Table)[] {
+function blockToParas(b: ContentBlock, env: ListEnv, ctx: Ctx, r?: Renderers): (Paragraph | Table)[] {
   switch (b.type) {
     case 'paragraph':
       return [new Paragraph(decorate({ children: inlineRuns(b.text), spacing: { after: 120 } }, ctx))]
@@ -235,17 +253,28 @@ function blockToParas(b: ContentBlock, env: ListEnv, ctx: Ctx, render?: MathPngR
     case 'list':
       return renderList(b, 0, env, ctx)
     case 'quote':
-      return renderQuote(b, env, ctx, render)
+      return renderQuote(b, env, ctx, r)
     case 'table':
       return [renderTable(b), new Paragraph({ text: '', spacing: { after: 80 } })]
-    case 'image':
-      // data URL（content script 内联的图片字节）→ 纯文本占位：真正内嵌 Word 图需解析尺寸，留后续；
-      //   绝不把巨长 data: 串塞进 ExternalHyperlink（会撑爆 docx）。http 链接 → 可点超链接占位。
-      return b.src.startsWith('data:')
-        ? [new Paragraph(decorate({ children: [new TextRun({ text: `🖼 ${b.alt || '图片'}`, color: C_MUTED })], spacing: { after: 120 } }, ctx))]
-        : [new Paragraph(decorate({ children: [new ExternalHyperlink({ link: b.src, children: [new TextRun({ text: `🖼 ${b.alt || '图片'}`, color: C_LINK, underline: {} })] })], spacing: { after: 120 } }, ctx))]
+    case 'image': {
+      // data URL（SW 内联的图片字节）→ 经 offscreen 注入的 renderImage 解析为字节+尺寸后真正内嵌；
+      //   解析失败（不支持类型/未注入渲染器）→ 文本占位（绝不把巨长 data: 串塞 ExternalHyperlink，会撑爆 docx）。
+      // http 链接 → 可点超链接占位（图片未内联，多为临时签名 URL）。
+      if (b.src.startsWith('data:')) {
+        const img = r?.image?.(b.src)
+        if (img) {
+          const caption = b.alt?.trim()
+          return [
+            new Paragraph(decorate({ children: [new ImageRun({ type: img.type, data: img.data, transformation: { width: img.width, height: img.height } })], alignment: AlignmentType.CENTER, spacing: { before: 80, after: caption ? 20 : 120 } }, ctx)),
+            ...(caption ? [new Paragraph(decorate({ children: [new TextRun({ text: caption, italics: true, color: C_MUTED, size: SZ_META })], alignment: AlignmentType.CENTER, spacing: { after: 120 } }, ctx))] : []),
+          ]
+        }
+        return [new Paragraph(decorate({ children: [new TextRun({ text: `🖼 ${b.alt || '图片'}`, color: C_MUTED })], spacing: { after: 120 } }, ctx))]
+      }
+      return [new Paragraph(decorate({ children: [new ExternalHyperlink({ link: b.src, children: [new TextRun({ text: `🖼 ${b.alt || '图片'}`, color: C_LINK, underline: {} })] })], spacing: { after: 120 } }, ctx))]
+    }
     case 'math': {
-      const png = render?.(b.latex)
+      const png = r?.math?.(b.latex)
       if (png) {
         return [new Paragraph(decorate({ children: [new ImageRun({ type: 'png', data: png.data, transformation: { width: png.width, height: png.height } })], alignment: AlignmentType.CENTER, spacing: { before: 80, after: 120 } }, ctx))]
       }
@@ -254,19 +283,19 @@ function blockToParas(b: ContentBlock, env: ListEnv, ctx: Ctx, render?: MathPngR
     case 'thinking':
       return [
         new Paragraph(decorate({ children: [new TextRun({ text: '思考过程', italics: true, color: C_MUTED })], spacing: { after: 40 } }, ctx)),
-        ...blocksToParas(b.blocks, env, { ...ctx, indent: (ctx.indent ?? 0) + INDENT_STEP }, render),
+        ...blocksToParas(b.blocks, env, { ...ctx, indent: (ctx.indent ?? 0) + INDENT_STEP }, r),
       ]
     case 'html':
       return [new Paragraph(decorate({ children: [new TextRun({ text: stripTags(b.html) })], spacing: { after: 120 } }, ctx))]
   }
 }
 
-function renderQuote(b: QuoteBlock, env: ListEnv, ctx: Ctx, render?: MathPngRenderer): (Paragraph | Table)[] {
-  return blocksToParas(b.blocks, env, { quote: true, indent: (ctx.indent ?? 0) + INDENT_STEP }, render)
+function renderQuote(b: QuoteBlock, env: ListEnv, ctx: Ctx, r?: Renderers): (Paragraph | Table)[] {
+  return blocksToParas(b.blocks, env, { quote: true, indent: (ctx.indent ?? 0) + INDENT_STEP }, r)
 }
 
-function blocksToParas(blocks: ContentBlock[], env: ListEnv, ctx: Ctx, render?: MathPngRenderer): (Paragraph | Table)[] {
-  return blocks.flatMap((b) => blockToParas(b, env, ctx, render))
+function blocksToParas(blocks: ContentBlock[], env: ListEnv, ctx: Ctx, r?: Renderers): (Paragraph | Table)[] {
+  return blocks.flatMap((b) => blockToParas(b, env, ctx, r))
 }
 
 function stripTags(html: string): string {
@@ -277,10 +306,10 @@ function rule(after = 120, before = 80): Paragraph {
   return new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: C_RULE, space: 1 } }, spacing: { before, after } })
 }
 
-function messageToParas(m: Message, env: ListEnv, render?: MathPngRenderer): (Paragraph | Table)[] {
+function messageToParas(m: Message, env: ListEnv, r?: Renderers): (Paragraph | Table)[] {
   return [
     new Paragraph({ children: [new TextRun({ text: roleLabel(m.role), bold: true, color: m.role === 'user' ? C_USER : C_ASSISTANT, size: 22 })], spacing: { before: 80, after: 80 } }),
-    ...blocksToParas(m.content, env, {}, render),
+    ...blocksToParas(m.content, env, {}, r),
     rule(),
   ]
 }
@@ -303,7 +332,8 @@ export function buildDocx(conv: Conversation, opts: DocxOptions = {}): Document 
       .forEach((p) => header.push(new Paragraph({ children: [new TextRun({ text: p.trim(), italics: true, color: C_MUTED })], spacing: { after: 120 } })))
     header.push(rule(120, 40))
   }
-  const body = conv.messages.flatMap((m) => messageToParas(m, env, opts.renderMath))
+  const renderers: Renderers = { math: opts.renderMath, image: opts.renderImage }
+  const body = conv.messages.flatMap((m) => messageToParas(m, env, renderers))
 
   const footer = new Footer({
     children: [

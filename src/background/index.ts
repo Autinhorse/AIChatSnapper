@@ -1,6 +1,7 @@
 // Service Worker（MV3 非持久化）。编排导出：序列化 ConversationModel → 下载落盘。
 // 后续里程碑在此承载 PDF/Word 渲染、Notion 上传等长任务（状态须落 chrome.storage）。
 import type { BackgroundRequest, BackgroundResponse, OffscreenResponse } from '@/shared/messages'
+import { detectPlatform } from '@/shared/messages'
 import type { Conversation } from '@/shared/conversation'
 import { serialize, type TextFormat } from '@/shared/serializers'
 import { buildNameBase, loadSettings, sanitizeFilename, type PdfSettings } from '@/shared/settings'
@@ -86,13 +87,35 @@ async function doExportImage(conv: Conversation, subdir: string, base: string, t
   return { type: 'EXPORTED', filename, downloadId: firstId }
 }
 
-async function handle(msg: BackgroundRequest): Promise<BackgroundResponse> {
+/**
+ * 定位承载对话的平台标签页（用于把同源图委托 content script 取字节）。
+ *  • 选择性导出（content 发起）→ sender.tab 即平台页；
+ *  • popup 发起 → sender.tab 为空 → 查当前活动标签页；
+ *  • 预览页发起（独立扩展页）→ sender.tab 是扩展页（非平台）→ 退而查所有标签页里第一个受支持平台页。
+ */
+async function resolvePlatformTab(sender?: chrome.runtime.MessageSender): Promise<{ tabId?: number; tabUrl?: string }> {
+  const isPlatform = (url?: string): boolean => !!url && detectPlatform(url) !== 'unknown'
+  if (sender?.tab?.id != null && isPlatform(sender.tab.url)) return { tabId: sender.tab.id, tabUrl: sender.tab.url }
+  try {
+    const [active] = await chrome.tabs.query({ active: true, currentWindow: true })
+    if (active?.id != null && isPlatform(active.url)) return { tabId: active.id, tabUrl: active.url }
+    // 活动页非平台（如从预览页导出）→ 全局找第一个受支持平台标签页。
+    const all = await chrome.tabs.query({})
+    const hit = all.find((t) => t.id != null && isPlatform(t.url))
+    if (hit?.id != null) return { tabId: hit.id, tabUrl: hit.url }
+  } catch {
+    /* 无可用标签页 → 同源图退占位 */
+  }
+  return {}
+}
+
+async function handle(msg: BackgroundRequest, sender?: chrome.runtime.MessageSender): Promise<BackgroundResponse> {
   switch (msg.type) {
     case 'GET_VERSION':
       return { type: 'VERSION', version: chrome.runtime.getManifest().version }
     case 'EXPORT': {
-      // 图片字节在 SW 取（host_permissions 绕 CORS，content script 不行）→ 各格式据此真正嵌图。
-      await inlineImages(msg.conversation)
+      // 图片字节内联：同源平台图委托 content script（页面上下文），跨域 CDN 图 SW 取（host_permissions）。
+      await inlineImages(msg.conversation, await resolvePlatformTab(sender))
       // 文件名按用户设置的模板生成；一次导出共用同一 {subdir, base}（多文件场景不漂移）。
       // 预览页（M11）可传 filenameBase 覆盖（已清洗）。
       const settings = await loadSettings()
@@ -120,7 +143,8 @@ async function handle(msg: BackgroundRequest): Promise<BackgroundResponse> {
       if (!isGoogleConfigured()) {
         return { type: 'ERROR', message: '未配置 Google OAuth 客户端（manifest client_id 为空）' }
       }
-      // 离屏渲 docx → base64 → 上传 Drive 转 Google 文档。
+      // 离屏渲 docx → base64 → 上传 Drive 转 Google 文档。先内联图片字节（docx 现已内嵌图，同 EXPORT）。
+      await inlineImages(msg.conversation, await resolvePlatformTab(sender))
       await ensureFreshOffscreen()
       const res = (await chrome.runtime.sendMessage({ type: 'RENDER_DOCX_B64', conversation: msg.conversation })) as OffscreenResponse
       if (res.type !== 'DOCX_B64') {
@@ -134,8 +158,8 @@ async function handle(msg: BackgroundRequest): Promise<BackgroundResponse> {
   }
 }
 
-chrome.runtime.onMessage.addListener((raw, _sender, sendResponse) => {
-  handle(raw as BackgroundRequest)
+chrome.runtime.onMessage.addListener((raw, sender, sendResponse) => {
+  handle(raw as BackgroundRequest, sender)
     .then(sendResponse)
     .catch((e) => sendResponse({ type: 'ERROR', message: e instanceof Error ? e.message : String(e) }))
   return true // 异步应答

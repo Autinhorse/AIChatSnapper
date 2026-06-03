@@ -16,6 +16,8 @@ export type ContentRequest =
   | { type: 'EXTRACT_CONVERSATION' }
   | { type: 'COLLECT_DIAGNOSTICS' }
   | { type: 'SET_SELECTION_MODE'; on: boolean }
+  // SW 委托 content script 在【页面上下文】取同源图字节（同源 + cookie + Referer，免 CORS）。
+  | { type: 'FETCH_IMAGES'; urls: string[] }
 
 // ── 请求：Popup / Content → Service Worker ────────────────────
 export type BackgroundRequest =
@@ -56,6 +58,11 @@ export interface SelectionModeResponse {
   /** 选择模式是否已激活（浮动面板 + checkbox 是否显示）。 */
   active: boolean
 }
+export interface ImagesFetchedResponse {
+  type: 'IMAGES_FETCHED'
+  /** url → { data URL（已降采样）, 字节数 }；取不到的 url 不在表内（SW 退占位）。 */
+  map: Record<string, { dataUrl: string; bytes: number }>
+}
 export interface VersionResponse {
   type: 'VERSION'
   version: string
@@ -95,6 +102,7 @@ export type ContentResponse =
   | ConversationResponse
   | DiagnosticsResponse
   | SelectionModeResponse
+  | ImagesFetchedResponse
   | ErrorResponse
 export type BackgroundResponse =
   | VersionResponse

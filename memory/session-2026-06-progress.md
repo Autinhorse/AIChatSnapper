@@ -8,8 +8,8 @@ metadata:
 # 进度快照（截至 2026-06-03 收工）
 
 ## 当前状态
-- **版本 V0.17.18**，`main` 与 `origin/main` 完全同步，工作区干净。
-- **测试 178 项全过**，`npm run build` 绿。
+- **版本 V0.17.23**（docx 图片内嵌 + 图片取字节混合架构 + 用户上传图），已 commit+push。
+- **测试 183 项全过**，`npm run build` 绿。
 - **所有 P0+P1 里程碑（M0–M15）完成**；本轮主要是文档整理 + 一批用户实测出的导出质量修复。
 
 ## 本轮（2026-06-02→03）做的事（都已 commit+push）
@@ -28,7 +28,26 @@ metadata:
 - **抽取**：ChatGPT 生成图（DALL·E）回合**无 `data-message-author-role` 节点**（纯图回合），图在独立 `<div id="image-…">`（imagegen）里 → 扩选择器 `'[data-message-author-role], [id^="image-"]'` 才能纳入（光改 contentOf 没用，因为节点没被选中）。详见 [[m1-conversation-model]] 思路与 CLAUDE.md §四。
 - **取字节**：**只有 SW 的 fetch 能靠 host_permissions 绕 CORS**（content fetch 受页面 origin CORS 限制）→ `background/inline-images.ts` 在 `EXPORT` 入口内联；manifest `host_permissions` 加**各平台页面源**（ChatGPT 生成图是同源 `chatgpt.com/backend-api/...` 签名图）+**跨域图床 CDN** 两类，fetch 带 `credentials:'include'`。
 - **体积**：SW 内 `OffscreenCanvas` 降采样（长边>1280→缩、JPEG q0.82），每张几百 KB → 几十张全嵌、PDF 不臃肿（否则上限太小会"少数成功多数退占位"）；单图 15s 超时。
-- 下游：PDF `{image,fit}` 嵌入；MD/JSON/预览天然支持 data URL；**docx 仍占位**（真内嵌需解析尺寸，未做）。
+- 下游：PDF `{image,fit}` 嵌入；MD/JSON/预览天然支持 data URL；**docx 真内嵌**（V0.17.19，见下）。
+
+## docx 图片内嵌（V0.17.19，2026-06-03 续）
+- 套路同块公式 PNG：`buildDocx` 纯函数，offscreen `buildImageMap` 预解析 data URL → `Map<src,DocxImage>`，经 `Renderers` 注入同步查表 `renderImage`；`case 'image'` 出 `ImageRun` 居中 + alt caption，查表 null 退文本占位。
+- `shared/docx/image-data.ts`（offscreen 专用，动态 import）：`Image` 量自然尺寸→缩到 `MAX_W=600px`；jpg/png/gif/bmp+base64 **直接复用原字节**（保紧凑），webp/未知 **canvas 重编码 PNG**。
+- `renderDocx`+`renderDocxB64`(Gdocs) 都建 math+image map；`EXPORT_GDOCS` 补了 `inlineImages`。
+
+## 图片取字节混合架构（V0.17.20→.23，连环修，关键）
+- **现象**：ChatGPT 生成图/上传图导出全退链接占位（PDF/Word 都没图）。**根因连环**：
+  1. 这些图是 `chatgpt.com/backend-api/estuary/content?sig=` **同源签名图**。SW fetch `include` 被 Cloudflare 挂死（AbortError 15s）、`omit` 403——SW 缺 Referer/sec-fetch 头。
+  2. 改委托 content script 取——但 `fetch()` 仍只成 1/17：`fetch` 的 `Sec-Fetch-Dest: empty` ≠ `<img>` 的 `image`，服务器 403。
+  3. **正解**：`<img>` 已在页面解码 → content script **绘 canvas 读像素**（`imageElementToDataUrl`），同源不污染，绕开 fetch。
+- **架构**（`inline-images.ts` 按 URL 是否与页面同源分流）：同源图→委托 content script（先读 `<img>` 像素、找不到元素才同源 fetch）；跨域 CDN 图→SW fetch（host_permissions + 两段式凭据 include→omit）。SW 经 `resolvePlatformTab(sender)` 拿平台 tabId。
+- 新增 `shared/image-fetch.ts`（共用：sniffMime 魔术字节判图 + shrink 降采样 + fetchImageAsDataUrl + imageElementToDataUrl）；`messages.ts` 加 `FETCH_IMAGES`/`IMAGES_FETCHED`。
+- 公共图床（flagcdn 等）：两段式凭据 omit 免白名单（CORS `*` + 凭据是违例，omit 才取得到）。
+- **排查口诀**：图退链接=src 仍 http 没内联；content 日志在**页面控制台**不在 SW；同源签名图别 fetch、读 `<img>` 像素最稳。
+
+## ChatGPT 用户上传图抽取（V0.17.22）
+- user 回合「纯文本」分支漏掉节点内 `<img>`（上传图在文本外附件容器）→ `chatgpt.ts attachmentImages(node)` 补抓，过滤 <40px 图标/头像 + 同 src 去重 + 仅 http(s)/blob。无 fixture、通用启发式、真机校准。
+- 测试 183 全过（docx +3、用户上传图 +2），build 绿。
 
 ## ⚠️ 本轮事故 + 已加防线
 - 一次 `git add -A` 误把**真实对话导出 .md** 提交并 push（隐私红线）→ 已 amend+force-push 清除，并在 `.gitignore` 加 `/*.md`（白名单放行 CLAUDE.md/DEV-HISTORY.md/dev-ref.md）。**教训：commit 前必查暂存区无对话/导出文件，`git add -A` 要警惕。**
@@ -45,9 +64,11 @@ metadata:
 - ⚠️ 占位待填：`manifest` 的 `GOOGLE_OAUTH_CLIENT_ID`、官网 `/feedback` URL。
 
 ### B. 图片功能的已知边界（按需再修）
-- **docx 图片仍是占位**（未内嵌，需解析尺寸）。
-- **用户上传图（user 回合）未补抓**；**仅 ChatGPT imagegen 结构适配**——其它平台生成图/插图结构未验证，可能也需各自扩选择器。
-- 图片白名单是定向的——白名单外图床/页面源取不到（退占位），按平台实测扩充。
+- ~~docx 图片仍是占位~~ → **已内嵌（V0.17.19）**。
+- ~~用户上传图未补抓~~ → **已抽取内嵌（V0.17.22）**；仅 ChatGPT，`background-image` 形式未抓。
+- **ChatGPT 虚拟滚动卸载的 `<img>`**：导出时若已滚出视口卸载 → 读不到像素、退回 fetch（可能失败）。导出前滚一遍更稳；彻底解需抽取滚动时就读像素（改动大，留后）。
+- **仅 ChatGPT imagegen/上传图结构适配**——其它平台生成图/插图结构未验证，可能也需各自扩选择器。
+- 跨域图片白名单是定向的——白名单外**无 CORS** 图床取不到（退占位）；CORS 友好公共图床用 omit 免白名单。
 
 ### C. 1.x 增量（不挡 1.0）
 - PDF 阿语整形（reshaper+bidi 懒加载）。

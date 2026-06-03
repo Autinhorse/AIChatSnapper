@@ -5,7 +5,7 @@ import vfs from 'pdfmake/build/vfs_fonts.js'
 import { Packer } from 'docx'
 import { buildDocDefinition } from '@/shared/pdf/doc-definition'
 import type { MathRenderer } from '@/shared/pdf/doc-definition'
-import { buildDocx, type MathPng } from '@/shared/docx/doc-builder'
+import { buildDocx, type MathPng, type DocxImage } from '@/shared/docx/doc-builder'
 import { conversationHasCJK, conversationHasCode } from '@/shared/cjk'
 import type { ContentBlock, Conversation } from '@/shared/conversation'
 import type { OffscreenRequest, OffscreenResponse } from '@/shared/messages'
@@ -166,41 +166,76 @@ async function getTexToPng(): Promise<((latex: string) => Promise<MathPng | null
   return texToPng ?? undefined
 }
 
-async function renderDocx(msg: Extract<OffscreenRequest, { type: 'RENDER_DOCX' }>): Promise<OffscreenResponse> {
-  console.log(`[AIChatSnapper] 渲染 Word：${msg.conversation.messages.length} 条消息`)
-  // 预光栅化所有块公式（按 LaTeX 去重）→ Map，供纯函数 buildDocx 同步查表。
-  const mathMap = new Map<string, MathPng>()
-  const latexes = Array.from(new Set(collectBlockMath(msg.conversation)))
-  if (latexes.length) {
-    const render = await getTexToPng()
-    if (render) {
-      for (const tex of latexes) {
-        const png = await render(tex)
-        if (png) mathMap.set(tex, png)
-      }
+/** 递归收集所有 data URL 图片（含 quote/thinking 内），供 offscreen 预解析为字节+尺寸。 */
+function collectImageDataUrls(conv: Conversation): string[] {
+  const out: string[] = []
+  const walk = (blocks: ContentBlock[]): void => {
+    for (const b of blocks) {
+      if (b.type === 'image') {
+        if (b.src.startsWith('data:')) out.push(b.src)
+      } else if (b.type === 'quote' || b.type === 'thinking') walk(b.blocks)
     }
   }
+  conv.messages.forEach((m) => walk(m.content))
+  return out
+}
+
+/** 预解析所有 data URL 图片 → Map（按 src 去重），供纯函数 buildDocx 同步查表内嵌。best-effort。 */
+async function buildImageMap(conv: Conversation): Promise<Map<string, DocxImage>> {
+  const map = new Map<string, DocxImage>()
+  const srcs = Array.from(new Set(collectImageDataUrls(conv)))
+  if (!srcs.length) return map
+  try {
+    const { dataUrlToImage } = await import('@/shared/docx/image-data')
+    for (const src of srcs) {
+      try {
+        const img = await dataUrlToImage(src)
+        if (img) map.set(src, img)
+      } catch {
+        /* 单图解析失败 → 跳过，降级为文本占位 */
+      }
+    }
+  } catch (e) {
+    console.error('[AIChatSnapper] image-data 加载失败，图片降级为文本占位：', e)
+  }
+  return map
+}
+
+/** 预光栅化所有块公式（按 LaTeX 去重）→ Map，供纯函数 buildDocx 同步查表。 */
+async function buildMathMap(conv: Conversation): Promise<Map<string, MathPng>> {
+  const map = new Map<string, MathPng>()
+  const latexes = Array.from(new Set(collectBlockMath(conv)))
+  if (!latexes.length) return map
+  const render = await getTexToPng()
+  if (render) {
+    for (const tex of latexes) {
+      const png = await render(tex)
+      if (png) map.set(tex, png)
+    }
+  }
+  return map
+}
+
+async function renderDocx(msg: Extract<OffscreenRequest, { type: 'RENDER_DOCX' }>): Promise<OffscreenResponse> {
+  console.log(`[AIChatSnapper] 渲染 Word：${msg.conversation.messages.length} 条消息`)
+  const [mathMap, imageMap] = await Promise.all([buildMathMap(msg.conversation), buildImageMap(msg.conversation)])
   const doc = buildDocx(msg.conversation, {
     version: msg.options?.version,
     renderMath: (tex) => mathMap.get(tex) ?? null,
+    renderImage: (src) => imageMap.get(src) ?? null,
   })
   const blob = await Packer.toBlob(doc)
-  console.log(`[AIChatSnapper] Word 完成：${(blob.size / 1024).toFixed(0)} KB`)
+  console.log(`[AIChatSnapper] Word 完成：${(blob.size / 1024).toFixed(0)} KB（内嵌图 ${imageMap.size}）`)
   return { type: 'DOCX_RENDERED', url: URL.createObjectURL(blob) }
 }
 
 // Google Docs 上传（M15）：SW 拿不到离屏 blob URL → 离屏渲 docx 后返回 base64 字节给 SW 上传 Drive。
 async function renderDocxB64(msg: Extract<OffscreenRequest, { type: 'RENDER_DOCX_B64' }>): Promise<OffscreenResponse> {
-  const mathMap = new Map<string, MathPng>()
-  const latexes = Array.from(new Set(collectBlockMath(msg.conversation)))
-  if (latexes.length) {
-    const render = await getTexToPng()
-    if (render) for (const tex of latexes) {
-      const png = await render(tex)
-      if (png) mathMap.set(tex, png)
-    }
-  }
-  const doc = buildDocx(msg.conversation, { renderMath: (tex) => mathMap.get(tex) ?? null })
+  const [mathMap, imageMap] = await Promise.all([buildMathMap(msg.conversation), buildImageMap(msg.conversation)])
+  const doc = buildDocx(msg.conversation, {
+    renderMath: (tex) => mathMap.get(tex) ?? null,
+    renderImage: (src) => imageMap.get(src) ?? null,
+  })
   const b64 = await Packer.toBase64String(doc)
   return { type: 'DOCX_B64', b64 }
 }

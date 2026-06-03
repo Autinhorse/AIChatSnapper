@@ -7,6 +7,15 @@ import { collectDiagnostics } from './diagnostics'
 import { initSelectionUI, setSelectionMode } from './selection'
 import { loadSettings } from '@/shared/settings'
 import { applyLocaleSetting } from '@/shared/i18n'
+import { fetchImageAsDataUrl, imageElementToDataUrl } from '@/shared/image-fetch'
+
+/** 在页面里找与给定 URL 对应、且已加载完成的 `<img>`（供读像素绕过签名图 fetch 被拒）。 */
+function findLoadedImg(url: string): HTMLImageElement | null {
+  for (const im of Array.from(document.images)) {
+    if (im.complete && im.naturalWidth && (im.src === url || im.currentSrc === url || im.getAttribute('src') === url)) return im
+  }
+  return null
+}
 
 async function handle(msg: ContentRequest): Promise<ContentResponse> {
   switch (msg.type) {
@@ -33,6 +42,20 @@ async function handle(msg: ContentRequest): Promise<ContentResponse> {
     }
     case 'SET_SELECTION_MODE':
       return { type: 'SELECTION_MODE', active: setSelectionMode(msg.on) }
+    case 'FETCH_IMAGES': {
+      // SW 委托：在页面上下文取【同源】图字节。优先【读页面里已加载的 <img> 像素】（绕过 estuary 签名图
+      // fetch 被 403：<img> 能显示但 fetch 的 Sec-Fetch-Dest 不同被拒）；找不到对应元素才退回同源 fetch。
+      const map: Record<string, { dataUrl: string; bytes: number }> = {}
+      let viaPixels = 0
+      for (const url of msg.urls) {
+        let r = await imageElementToDataUrl(findLoadedImg(url))
+        if (r) viaPixels++
+        else r = await fetchImageAsDataUrl(url, ['include'], (m) => console.warn('[AIChatSnapper] 页面取图 ' + m))
+        if (r) map[url] = r
+      }
+      console.log(`[AIChatSnapper] 页面取图：${Object.keys(map).length}/${msg.urls.length}（像素 ${viaPixels}）`)
+      return { type: 'IMAGES_FETCHED', map }
+    }
     default:
       return { type: 'ERROR', message: `unknown content message: ${String((msg as { type?: unknown }).type)}` }
   }
