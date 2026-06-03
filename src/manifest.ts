@@ -94,7 +94,8 @@ export default defineManifest({
     'https://*.oaiusercontent.com/*', // ChatGPT（生成图/上传图）
     'https://*.googleusercontent.com/*', // Gemini
     'https://*.gstatic.com/*',
-    'https://pplx-res.cloudinary.com/*', // Perplexity（Cloudinary）
+    'https://pplx-res.cloudinary.com/*', // Perplexity（Cloudinary 缩略/上传）
+    'https://user-gen-media-assets.s3.amazonaws.com/*', // Perplexity 生成图（Seedream，S3 签名 URL，无 CORS 头）
     'https://*.byteimg.com/*', // 豆包（字节 CDN）
     'https://*.aliyuncs.com/*', // 通义千问（阿里 OSS）
     'https://*.alicdn.com/*',

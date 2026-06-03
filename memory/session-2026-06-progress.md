@@ -8,7 +8,7 @@ metadata:
 # 进度快照（截至 2026-06-03 收工）
 
 ## 当前状态
-- **版本 V0.18.8**（+ Perplexity 生成图补抓），工作区有改动待 commit。
+- **版本 V0.18.9（+ Perplexity 生成图 S3 域加白名单），工作区有改动待 commit。
 - **测试 202 项全过**，`npm run build` 绿。
 - **所有 P0+P1 里程碑（M0–M15）完成**；本轮主要是文档整理 + 一批用户实测出的导出质量修复。
 
@@ -60,6 +60,7 @@ metadata:
 - 现象：Perplexity 生成的图导出无图。真实 HTML：助手消息选择器是 `.prose`（纯文本容器），但生成图在 `.prose` 之外、**DOM 树隔很远（共同祖先在 13 层之上）**的独立媒体面板，类名全 Tailwind 无稳定锚点 → `domToBlocks(.prose)` 够不到。
 - 修复（`perplexity.ts appendGeneratedImages`）：从 `.prose` 向上找【第一个含「.prose 外内容图」的祖先】当回合容器（实测命中第 13 层 `div.flex.flex-col`），扫其内容图补抓；**守卫「该祖先只含本条 .prose」防跨回合误抓**；过滤 blur 背景副本/alt=Attachment 附件缩略/avatar 头像。真实 HTML 端到端验证：办公室插画抽出。
 - 同类模式第 4 例：**生成图/媒体在文本容器之外**（ChatGPT imagegen 无 role 节点、Gemini single-image、Perplexity 媒体面板）——选择器/contentOf 都要额外扫文本容器外的图。
+- **续（V0.18.9）：抽到图后 SW 取字节被 CORS 拦** —— Perplexity 生成图在 `user-gen-media-assets.s3.amazonaws.com`（Seedream，S3 签名 URL，无任何 CORS 头）→ 不在白名单时 SW fetch 被拦（连 omit 都救不了，S3 无 ACAO）。修：manifest `host_permissions` 加该 S3 域。教训：①抽取与取字节是两环，抽到了 ≠ 能取字节；②S3 签名图无 CORS 头，必须 host_permissions（omit 两段式只救「ACAO:* 的公共图床」，救不了「无 ACAO 的 S3」）。
 
 ## Mistral 多 markdown 段助手回复（V0.18.5）
 - 一条 Mistral 助手回复被拆成多个 `markdown-container-style` 段（引言一段、表格/数据另一段，各自独立 select-none wrapper）→ 适配器 `querySelector` 单数只取首段 → 表格及之后内容全丢（用户实测 GDP 对比表后信息消失）。
