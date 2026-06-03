@@ -8,8 +8,8 @@ metadata:
 # 进度快照（截至 2026-06-03 收工）
 
 ## 当前状态
-- **版本 V0.18.1**（+ 内联 SVG 导出 + 同源 iframe SVG 抽取），工作区有改动待 commit。
-- **测试 197 项全过**，`npm run build` 绿。
+- **版本 V0.18.5**（内联 SVG 导出 + iframe 边界厘清 + Mistral 多段修复），工作区有改动待 commit。
+- **测试 198 项全过**，`npm run build` 绿。
 - **所有 P0+P1 里程碑（M0–M15）完成**；本轮主要是文档整理 + 一批用户实测出的导出质量修复。
 
 ## 本轮（2026-06-02→03）做的事（都已 commit+push）
@@ -55,6 +55,11 @@ metadata:
 - **教训**：①保存的网页会改写 iframe src 成相对路径 → 据此判同源必错，只能真机 contentDocument 验证；②`allow-same-origin` ≠ 与父同源（仅不 opaque），src 跨域仍读不到。
 - **能矢量导的只有「正文直接内联的块级 `<svg>`」**（主文档）；iframe 渲染的（Gemini/Claude 图）只能截图=栅格（opt-in 旁路，未做）。
 - 测试 197 全过（+svg-export 9）。⚠ 正文内联 SVG 的真实 fixture 暂无、需真机验证。
+
+## Mistral 多 markdown 段助手回复（V0.18.5）
+- 一条 Mistral 助手回复被拆成多个 `markdown-container-style` 段（引言一段、表格/数据另一段，各自独立 select-none wrapper）→ 适配器 `querySelector` 单数只取首段 → 表格及之后内容全丢（用户实测 GDP 对比表后信息消失）。
+- 修复：`mistral.ts` 全取所有顶层 `[class*=markdown]` 段（过滤嵌套）flatMap domToBlocks 拼接（同 Claude 多 `.standard-markdown` 处理）。真实 HTML 验证：旧覆盖 55 字 → 新 791/817 字。
+- 通用教训：**一条回复被拆成多个内容容器**是常见模式（Claude/Gemini/Mistral 都中招）；适配器抽助手正文务必用 querySelectorAll 全取拼接，别用 querySelector 单数。
 
 ## ChatGPT 用户上传图抽取（V0.17.22）
 - user 回合「纯文本」分支漏掉节点内 `<img>`（上传图在文本外附件容器）→ `chatgpt.ts attachmentImages(node)` 补抓，过滤 <40px 图标/头像 + 同 src 去重 + 仅 http(s)/blob。无 fixture、通用启发式、真机校准。
