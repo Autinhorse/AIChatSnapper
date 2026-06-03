@@ -79,6 +79,8 @@
 
 ## 本项目实战避坑（对话抽取 / DOM walker）
 
+* **❌❌ Gemini 生成图被 `<button>` 跳过逻辑整块丢掉（连占位都没有，V0.17.24）**：用户实测 Gemini 导出**完全没图**（不是退占位，是连图块都没抽出来）。**真实 HTML jsdom 验证**：Gemini 生成图在 `<single-image class="generated-image"><div…><button class="image-button"><img class="image" src="blob:https://gemini.google.com/…">`——图的 `<img>` **包在 `<button>` 里**（点击放大）。而 `dom-to-blocks.ts` 的 walker 为滤掉复制/工具按钮，**对所有 `<button>`/`role=button` 整块 `return` 跳过** → 按钮内的 `<img>` 永远到不了 `img` case → 图被丢、无占位。**修复**：跳过交互按钮前先 `pushContentImages(el)` 把其中**内容图片**救出来——只救 `http(s)`/`blob:`/`data:` 且非 `.svg`（图标）的 img；复制/工具按钮里多是 svg 图标，天然不命中。**且 Gemini 生成图 src 是 `blob:`** → `inline-images.ts collectImageBlocks` 放行 `blob:`（`new URL('blob:https://gemini…').origin`＝页面源 → 走 content script 读 `<img>` 像素，同源不污染 canvas）。**真实 HTML 验证抽出 8 张生成图 + 5 公式**（合成 DOM 回归见 `tests/image-in-button.test.ts`）。**教训**：①「导出无图且无占位」＝抽取层根本没产出 image 块（排查第一环：选择器/walker 有没有遍历到 `<img>`），与「有占位但取不到字节」是两类问题；②平台把内容图包在交互元素（button/链接做 lightbox）里很常见——walker 的「跳过按钮」黑名单必须对**内容图网开一面**，不能连图一起丢；③blob: 图只能在页面上下文读（canvas/同源 fetch），SW 取不到。
+
 * **❌ 代码块的「语言标签 div」会被抽成游离段落**：ChatGPT/Claude 把 `<pre>` 包在带语言标签（如 `<div>powershell</div>`）+ 复制按钮的容器里。若 walker 按容器逐子元素递归，语言标签会变成一个孤立段落「powershell」混进正文。正解（`dom-to-blocks.ts`）：**遇到「内含 `<pre>` 且 pre 之外文本很短(≤30 字)」的元素，整体当一个代码块**并 return，丢掉标签/按钮；高层容器因含正文 outside 文本长，不会误命中。语言仍从 `<code class="language-*">` 取。
 
 * **❌ 空元素别兜底成 html 块**：walker 叶子兜底若用 `el.outerHTML.trim()` 判断，像 `<div class="overflow-hidden"></div>` 这种空容器会产出一个空 `html` 块。**改用 `el.textContent.trim()` 判断**——无文本即丢弃，纯媒体（img 等）已由上游 case 处理。

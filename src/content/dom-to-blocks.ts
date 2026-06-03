@@ -68,8 +68,6 @@ export function domToBlocks(root: HTMLElement): ContentBlock[] {
   return blocks
 }
 
-// 非内容元素：复制按钮、图标、脚本、隐藏的无障碍镜像等。跳过以免污染抽取结果。
-const SKIP_TAGS = new Set(['button', 'svg', 'script', 'style', 'noscript', 'template'])
 // 仅供屏幕阅读器的隐藏标签（如 Gemini 给每条用户消息加的「You said」）。
 const SR_ONLY_CLASS = ['sr-only', 'cdk-visually-hidden', 'visually-hidden', 'screen-reader']
 
@@ -78,13 +76,30 @@ function isScreenReaderOnly(el: HTMLElement): boolean {
   return SR_ONLY_CLASS.some((c) => cls.includes(c))
 }
 
-function pushBlock(out: ContentBlock[], el: HTMLElement): void {
-  if (SKIP_TAGS.has(el.tagName.toLowerCase())) return
-  if (el.getAttribute('aria-hidden') === 'true') return
-  if (el.getAttribute('role') === 'button') return
-  if (isScreenReaderOnly(el)) return
+// 从（将被跳过的）交互元素里救出内容图片：很多平台把图包在 <button>/role=button 里做「点击放大」
+// （如 Gemini 生成图 `<single-image><button class=image-button><img src=blob:…>`）→ 整块跳过会连图一起丢、
+// 连占位都没有。只救真正的内容图（http/blob/data，排除 .svg 图标）；复制/工具按钮里多是 svg 图标，不会误命中。
+function pushContentImages(out: ContentBlock[], el: HTMLElement): void {
+  for (const img of Array.from(el.querySelectorAll('img'))) {
+    const src = img.getAttribute('src') ?? ''
+    if (/^(https?:|blob:|data:)/i.test(src) && !/\.svg($|\?)/i.test(src)) {
+      out.push({ type: 'image', src, alt: img.getAttribute('alt') ?? '' })
+    }
+  }
+}
 
+function pushBlock(out: ContentBlock[], el: HTMLElement): void {
   const tag = el.tagName.toLowerCase()
+  // 纯装饰/无障碍镜像/脚本样式：整体丢弃（不救图）。
+  if (tag === 'svg' || tag === 'script' || tag === 'style' || tag === 'noscript' || tag === 'template') return
+  if (el.getAttribute('aria-hidden') === 'true') return
+  if (isScreenReaderOnly(el)) return
+  // 交互按钮：通常是复制/工具按钮（跳过），但可能包裹内容图（lightbox）→ 先救图再跳过其余内容。
+  if (tag === 'button' || el.getAttribute('role') === 'button') {
+    pushContentImages(out, el)
+    return
+  }
+
 
   // 代码块包裹元素：ChatGPT/Claude 等把 <pre> 包在带「语言标签 + 复制按钮」的容器里。
   // 若某元素（非 pre 本身）内含 <pre> 且 pre 之外的文本很短（只是语言标签/按钮），

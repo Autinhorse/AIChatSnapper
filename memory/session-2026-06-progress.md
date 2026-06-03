@@ -8,8 +8,8 @@ metadata:
 # 进度快照（截至 2026-06-03 收工）
 
 ## 当前状态
-- **版本 V0.17.23**（docx 图片内嵌 + 图片取字节混合架构 + 用户上传图），已 commit+push。
-- **测试 183 项全过**，`npm run build` 绿。
+- **版本 V0.17.24**（+ Gemini 生成图抽取修复），工作区有改动待 commit。
+- **测试 186 项全过**，`npm run build` 绿。
 - **所有 P0+P1 里程碑（M0–M15）完成**；本轮主要是文档整理 + 一批用户实测出的导出质量修复。
 
 ## 本轮（2026-06-02→03）做的事（都已 commit+push）
@@ -47,7 +47,12 @@ metadata:
 
 ## ChatGPT 用户上传图抽取（V0.17.22）
 - user 回合「纯文本」分支漏掉节点内 `<img>`（上传图在文本外附件容器）→ `chatgpt.ts attachmentImages(node)` 补抓，过滤 <40px 图标/头像 + 同 src 去重 + 仅 http(s)/blob。无 fixture、通用启发式、真机校准。
-- 测试 183 全过（docx +3、用户上传图 +2），build 绿。
+
+## Gemini 生成图抽取修复（V0.17.24）
+- **现象**：Gemini 导出完全无图、连占位都没有（≠ 退占位，是抽取层没产出 image 块）。
+- **真实 HTML 验证**：生成图在 `<single-image><button class=image-button><img src="blob:…">`——`<img>` 包在 `<button>` 里。dom-to-blocks walker 对所有 button/role=button 整块跳过 → 图丢失。
+- **修复**：跳过按钮前 `pushContentImages(el)` 救出内容图（http/blob/data 且非 svg 图标）；`inline-images` collectImageBlocks 放行 `blob:`（origin=页面源→content script 读 `<img>` 像素）。真实 HTML 抽出 8 图+5 公式；合成回归 `tests/image-in-button.test.ts`。
+- 测试 186 全过（docx +3、用户上传图 +2、button 图 +3），build 绿。
 
 ## ⚠️ 本轮事故 + 已加防线
 - 一次 `git add -A` 误把**真实对话导出 .md** 提交并 push（隐私红线）→ 已 amend+force-push 清除，并在 `.gitignore` 加 `/*.md`（白名单放行 CLAUDE.md/DEV-HISTORY.md/dev-ref.md）。**教训：commit 前必查暂存区无对话/导出文件，`git add -A` 要警惕。**
@@ -67,7 +72,7 @@ metadata:
 - ~~docx 图片仍是占位~~ → **已内嵌（V0.17.19）**。
 - ~~用户上传图未补抓~~ → **已抽取内嵌（V0.17.22）**；仅 ChatGPT，`background-image` 形式未抓。
 - **ChatGPT 虚拟滚动卸载的 `<img>`**：导出时若已滚出视口卸载 → 读不到像素、退回 fetch（可能失败）。导出前滚一遍更稳；彻底解需抽取滚动时就读像素（改动大，留后）。
-- **仅 ChatGPT imagegen/上传图结构适配**——其它平台生成图/插图结构未验证，可能也需各自扩选择器。
+- **ChatGPT imagegen/上传图 + Gemini 生成图已适配**；其它平台（Grok/豆包等）生成图/插图结构未验证，可能各需扩选择器。
 - 跨域图片白名单是定向的——白名单外**无 CORS** 图床取不到（退占位）；CORS 友好公共图床用 omit 免白名单。
 
 ### C. 1.x 增量（不挡 1.0）

@@ -20,7 +20,8 @@ function collectImageBlocks(conv: Conversation): Extract<ContentBlock, { type: '
   const walk = (blocks: ContentBlock[]): void => {
     for (const b of blocks) {
       if (b.type === 'image') {
-        if (/^https?:/i.test(b.src)) out.push(b)
+        // http(s)：跨域 CDN 走 SW / 同源走 content；blob:（Gemini 生成图）只能在页面上下文读 → content script。
+        if (/^(https?:|blob:)/i.test(b.src)) out.push(b)
       } else if (b.type === 'quote' || b.type === 'thinking') walk(b.blocks)
     }
   }
