@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type { Conversation } from '@/shared/conversation'
 import type { ExportFormat } from '@/shared/serializers'
 import { sendToBackground } from '@/shared/messages'
+import { ensureImageHostAccess } from '@/shared/permissions'
 import { buildBase, loadSettings } from '@/shared/settings'
 import { esc, previewBodyHtml } from '@/shared/preview'
 import { platformName } from '@/shared/serializers/common'
@@ -92,6 +93,7 @@ async function doExport(): Promise<void> {
   busy.value = true
   status.value = ''
   error.value = false
+  await ensureImageHostAccess(conv.value.platform) // 按需申请图床权限（按对话来源平台；用户手势内）
   const edited: Conversation = {
     ...conv.value,
     title: title.value.trim() || conv.value.title,

@@ -9,6 +9,7 @@ import { loadSettings, saveSettings, sanitizeFilename } from '@/shared/settings'
 import { conversationHasArabic } from '@/shared/cjk'
 import { buildObsidianUri, obsidianUriFits } from '@/shared/obsidian'
 import { buildFeedbackUrl } from '@/shared/feedback'
+import { ensureImageHostAccess } from '@/shared/permissions'
 
 const { t, locale } = useI18n()
 
@@ -103,6 +104,17 @@ async function probe(): Promise<void> {
   if (platform.value === 'unknown') status.value = t('popup.notSupportedPage')
 }
 
+// 按需申请当前平台图床的 host 权限（optional）。须在用户手势内、长抽取之前调用以保住 activation。
+// best-effort：拒绝/失败也继续导出（跨域图退占位）。
+async function requestImageAccess(): Promise<void> {
+  try {
+    const tab = await activeTab()
+    await ensureImageHostAccess(detectPlatform(tab?.url ?? ''))
+  } catch {
+    /* 忽略：导出继续 */
+  }
+}
+
 // 抽取当前页对话（确保 content script 就绪）；失败抛错并标记可上报诊断。
 async function extractActive(): Promise<Conversation> {
   const tab = await activeTab()
@@ -129,6 +141,7 @@ async function exportAll(): Promise<void> {
   error.value = false
   canDiagnose.value = false
   try {
+    await requestImageAccess() // 长抽取前申请图床权限（手势仍有效）
     const conv = await extractActive()
     // 阿语 PDF 暂不支持（pdfmake 无法整形阿语）→ 友好拦截，建议 Word/Markdown。
     if (format.value === 'pdf' && conversationHasArabic(conv)) throw new Error(t('common.arabicPdfUnsupported'))
@@ -153,6 +166,7 @@ async function previewAll(): Promise<void> {
   error.value = false
   canDiagnose.value = false
   try {
+    await requestImageAccess() // 预览页后续导出会内联图 → 先申请图床权限
     const conv = await extractActive()
     await chrome.storage.local.set({ previewPayload: { conversation: conv, format: format.value } })
     await chrome.tabs.create({ url: chrome.runtime.getURL('src/preview/index.html') })
@@ -213,6 +227,7 @@ async function exportGoogleDocs(): Promise<void> {
   error.value = false
   canDiagnose.value = false
   try {
+    await requestImageAccess() // docx 现内嵌图 → 先申请图床权限
     const conv = await extractActive()
     const res = await sendToBackground({ type: 'EXPORT_GDOCS', conversation: conv })
     if (res.type !== 'GDOCS_UPLOADED') throw new Error(res.type === 'ERROR' ? res.message : t('popup.exportFailed'))
@@ -268,6 +283,7 @@ async function startSelection(): Promise<void> {
     status.value = t('common.scriptNotReady')
     return
   }
+  await ensureImageHostAccess(detectPlatform(tab.url ?? '')) // 选中导出后续走 SW 内联图 → 先申请图床权限
   const res = await sendToTab(tab.id, { type: 'SET_SELECTION_MODE', on: true })
   if (res.type === 'SELECTION_MODE' && res.active) {
     window.close() // 关闭弹窗，用户在页面右下角浮动面板勾选并导出

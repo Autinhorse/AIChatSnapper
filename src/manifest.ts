@@ -1,5 +1,6 @@
 import { defineManifest } from '@crxjs/vite-plugin'
 import pkg from '../package.json'
+import { ALL_IMAGE_HOSTS } from './shared/image-hosts'
 
 // ⚠️ Google Docs 一键上传（M15）：填你在 Google Cloud Console 建的「Chrome 扩展」型 OAuth 客户端 ID。
 // 范围用最小权限 drive.file（仅本应用创建的文件，避开广 drive 范围的昂贵安全评估）。
@@ -69,14 +70,11 @@ export default defineManifest({
   // activeTab + scripting：按需注入抽取；downloads：导出落盘；storage：设置/状态持久化；
   // offscreen：离屏渲染 PDF/Word；identity：Google OAuth（M15 一键上传 Google Docs）。
   permissions: ['activeTab', 'scripting', 'downloads', 'storage', 'offscreen', 'identity'],
-  // Notion API（M14）+ Google Drive API（M15）：SW 直连（host_permissions → 扩展请求绕过 CORS）。
-  // 图片 CDN 白名单：SW 抓对话图片字节嵌入导出（PDF/Word/MD）；这些图床多不返回 CORS 头，
-  // 唯有 SW + host_permissions 能取到（content fetch 受 CORS 限制）。未列入的图床退回链接占位，按需扩充。
+  // 安装时必需的 host：Notion API（M14）+ Google Drive API（M15）SW 直连 + 各平台页面源
+  // （content_scripts 注入范围；很多对话图是与页面同源的 backend-api 签名图，SW 取需对应 host 权限 + cookie）。
   host_permissions: [
     'https://api.notion.com/*',
     'https://www.googleapis.com/*',
-    // 平台页面源：很多对话图是【与页面同源的 backend-api】（如 chatgpt.com/backend-api/estuary/content?sig=…，
-    // 实测 ChatGPT 生成图即此）→ SW 取需对应 host 权限 + 凭据（cookie）。这些域本就在 content_scripts 注入范围。
     'https://chatgpt.com/*',
     'https://chat.openai.com/*',
     'https://claude.ai/*',
@@ -90,21 +88,10 @@ export default defineManifest({
     'https://chat.mistral.ai/*',
     'https://www.tongyi.com/*',
     'https://chat.qwen.ai/*',
-    // 跨域图床（CDN）：
-    'https://*.oaiusercontent.com/*', // ChatGPT（生成图/上传图）
-    'https://*.googleusercontent.com/*', // Gemini
-    'https://*.gstatic.com/*',
-    'https://pplx-res.cloudinary.com/*', // Perplexity（Cloudinary 缩略/上传）
-    'https://user-gen-media-assets.s3.amazonaws.com/*', // Perplexity 生成图（Seedream，S3 签名 URL，无 CORS 头）
-    'https://*.byteimg.com/*', // 豆包（字节 CDN）
-    'https://*.aliyuncs.com/*', // 通义千问（阿里 OSS）
-    'https://*.alicdn.com/*',
-    'https://*.anthropic.com/*', // Claude
-    'https://*.x.ai/*', // Grok
-    'https://*.deepseek.com/*', // DeepSeek
-    'https://*.moonshot.cn/*', // Kimi
-    'https://*.mistral.ai/*', // Mistral
   ],
+  // 跨域图床 CDN：改为【按需申请】（安装时不要，首次导出带图对话时按当前平台只申请该平台的图床）。
+  // 随支持平台增长不再加重安装权限；用户授权一次记住，拒绝则图退占位、不阻断导出。映射见 shared/image-hosts.ts。
+  optional_host_permissions: ALL_IMAGE_HOSTS,
   // Google Docs 一键上传（M15）：chrome.identity.getAuthToken 据此发起 OAuth；client_id 见文件顶部。
   oauth2: {
     client_id: GOOGLE_OAUTH_CLIENT_ID,

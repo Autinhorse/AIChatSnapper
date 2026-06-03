@@ -6,7 +6,8 @@
 //    SW fetch 缺 Referer/sec-fetch 头被平台 Cloudflare 挂起（实测 include 超时 15s、omit 403）；content script
 //    同源 fetch 带 cookie + 正确 Referer、免 CORS，能取到。故这类图根本不在 SW 取（避免逐张 15s 挂死）。
 //  • 跨域图床 CDN（*.oaiusercontent.com / flagcdn …）→【SW fetch】：content fetch 受页面 origin CORS 限制；
-//    SW + host_permissions（白名单内）或公共 CORS(omit) 才能取（见 manifest 图片白名单 + 两段式凭据）。
+//    SW + 图床 host 权限（已授权）或公共 CORS(omit) 才能取。图床权限改为【按需申请的 optional_host_permissions】
+//    （popup 导出前按平台申请，见 shared/permissions.ts + image-hosts.ts）；未授权 → fetch 被 CORS 拦 → 退占位。
 
 import type { Conversation, ContentBlock } from '@/shared/conversation'
 import { fetchImageAsDataUrl } from '@/shared/image-fetch'

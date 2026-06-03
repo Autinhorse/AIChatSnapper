@@ -8,7 +8,7 @@ metadata:
 # 进度快照（截至 2026-06-03 收工）
 
 ## 当前状态
-- **版本 V0.18.9**（+ Perplexity 生成图 S3 域加白名单），已 commit+push。
+- **版本 V0.19.0**（图床改 optional_host_permissions 按需申请），工作区有改动待 commit。
 - **测试 202 项全过**，`npm run build` 绿。
 - **所有 P0+P1 里程碑（M0–M15）完成**；本轮主要是文档整理 + 一批用户实测出的导出质量修复。
 
@@ -55,6 +55,13 @@ metadata:
 - **教训**：①保存的网页会改写 iframe src 成相对路径 → 据此判同源必错，只能真机 contentDocument 验证；②`allow-same-origin` ≠ 与父同源（仅不 opaque），src 跨域仍读不到。
 - **能矢量导的只有「正文直接内联的块级 `<svg>`」**（主文档）；iframe 渲染的（Gemini/Claude 图）只能截图=栅格（opt-in 旁路，未做）。
 - 测试 197 全过（+svg-export 9）。⚠ 正文内联 SVG 的真实 fixture 暂无、需真机验证。
+
+## 图床改 optional_host_permissions 按需申请（V0.19.0）
+- 动机：图床白名单随平台增长（后续加国内 5 个生图模型）→ 全塞 host_permissions 安装时权限列表越来越长、商店观感重；用户提出改 optional。
+- 拆分：安装时 host_permissions 只剩 15（2 API + 13 平台页面源，content script/联网必需）；**13 个跨域图床 CDN 挪到 optional_host_permissions**。
+- 映射 `shared/image-hosts.ts`（IMAGE_HOSTS 平台→host、ALL_IMAGE_HOSTS 并集给 manifest）；运行时 `shared/permissions.ts ensureImageHostAccess(platform)`（chrome.permissions.contains/request，仅扩展页面可调）。
+- 接入：popup exportAll/previewAll/exportGoogleDocs/startSelection + preview 导出，**长抽取前、用户手势内**申请（按当前平台只申请该平台图床，提示短）。拒绝→图退占位、不阻断。
+- 坑：①chrome.permissions content script 调不了 → 选择性导出在 popup「选择导出」入口预申请；②request 须手势内、长 await 前（平台从 tab.url/conversation.platform 直接得，不必先抽取）。
 
 ## Perplexity 生成图补抓（V0.18.8）
 - 现象：Perplexity 生成的图导出无图。真实 HTML：助手消息选择器是 `.prose`（纯文本容器），但生成图在 `.prose` 之外、**DOM 树隔很远（共同祖先在 13 层之上）**的独立媒体面板，类名全 Tailwind 无稳定锚点 → `domToBlocks(.prose)` 够不到。
