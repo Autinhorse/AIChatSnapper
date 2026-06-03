@@ -1,16 +1,24 @@
 ---
 name: session-2026-06-progress
-description: 进度快照（2026-06-03 收工）— 当前 V0.17.18、10 平台、本轮修了一批导出质量+图片嵌入、距 1.0 待办
+description: 进度快照（2026-06-04 收工）— 当前 V0.19.0、10 平台、本轮主攻图片/SVG/表格导出修复 + 权限按需化、距 1.0 待办
 metadata:
   type: project
 ---
 
-# 进度快照（截至 2026-06-03 收工）
+# 进度快照（截至 2026-06-04 收工）
 
 ## 当前状态
-- **版本 V0.19.0**（图床改 optional_host_permissions 按需申请），工作区有改动待 commit。
+- **版本 V0.19.0**，`main` 与 `origin/main` 完全同步，工作区干净。
 - **测试 202 项全过**，`npm run build` 绿。
-- **所有 P0+P1 里程碑（M0–M15）完成**；本轮主要是文档整理 + 一批用户实测出的导出质量修复。
+- **所有 P0+P1 里程碑（M0–M15）完成**；本轮（0.17.23→0.19.0）主攻用户真机实测出的导出质量问题。
+
+## 本轮（2026-06-03→04）核心成果（都已 commit+push，详见下方各节）
+- **图片导出彻底打通**：docx 真内嵌；ChatGPT 同源签名图改「读 `<img>` 像素」绕 Cloudflare/CORS；用户上传图；Gemini 生成图（button 救图 + blob + 多轮沉淀 + **messageKey 去碰撞**，连环 4 坑）；Perplexity 生成图（.prose 外远端媒体面板 + S3 图床）；公共图床两段式凭据。
+- **内联 SVG 矢量导出**（PDF 矢量 / Word 光栅 / MD 留源）；**厘清硬边界**：Gemini svg-code-block / Claude artifact 都是跨域沙箱 iframe，矢量路线读不到（不做截图旁路，保持矢量纯净）。
+- **Mistral**：多 markdown 段全取拼接 + **ARIA 网格表格**（div role=table）识别重建。
+- **全平台适配器统一 `bodyBlocks`**（防一条回复被拆成多容器时丢内容）。
+- **图床改 `optional_host_permissions` 按需申请**（安装权限 28→15，随平台增长不再加重）。
+- **关键排查教训沉淀进 CLAUDE.md**：抽取 vs 取字节是两环；保存的网页会改写 iframe src 误导同源判断（只能真机验证 contentDocument）；「N 个里只出 1 个」先查去重 key 碰撞；生成图/媒体常在文本容器之外。
 
 ## 本轮（2026-06-02→03）做的事（都已 commit+push）
 - **文档瘦身**：历史进度/里程碑详情/产品功能表从 CLAUDE.md 析出到 **`DEV-HISTORY.md`**（91KB→48KB）；CLAUDE.md 只留定位/技术栈/架构/避坑/决策/速查表。
@@ -102,6 +110,15 @@ metadata:
 
 ## 待办（明天/后续，按优先级）
 
+### 本轮收尾·待真机验证（明天先确认这些）
+- **0.19.0 optional 权限**：导带图对话首次应弹一次「该平台图床」提示 → 允许后图正常嵌；拒绝则图退占位不阻断。各平台跑一遍。
+- **Perplexity 生成图**：`appendGeneratedImages` 是基于单轮 fixture 的「向上 13 层找回合容器 + 单 .prose 守卫」启发式，**多轮对话需真机验证**不漏抓/不跨回合误抓。
+- **内联 SVG 矢量导出**：暂无「正文直接内联块级 `<svg>`」的真实 fixture，需真机验证（Gemini svg-code-block/Claude artifact 是 iframe 硬边界、不算）。
+- **全平台 bodyBlocks 改造**：预防性，多数平台无多段 fixture；冒烟时留意有无回归。
+
+### 加国内 5 个生图模型（用户提到的后续）
+- 只需在 `shared/image-hosts.ts` 的 `IMAGE_HOSTS` 加该平台→图床 host 映射一行（optional 权限自动覆盖、安装权限不变）。若生成图在文本容器外，参考 Gemini/Perplexity 的「容器外补抓」。
+
 ### A. → 1.0 收尾（主线，同上一快照）
 1. 全功能真机回归冒烟（10 平台 × 各格式，清「待冒烟」标记）。
 2. 500+ 轮长对话压测复测（M5 门槛）。
@@ -115,8 +132,9 @@ metadata:
 - ~~docx 图片仍是占位~~ → **已内嵌（V0.17.19）**。
 - ~~用户上传图未补抓~~ → **已抽取内嵌（V0.17.22）**；仅 ChatGPT，`background-image` 形式未抓。
 - **ChatGPT 虚拟滚动卸载的 `<img>`**：导出时若已滚出视口卸载 → 读不到像素、退回 fetch（可能失败）。导出前滚一遍更稳；彻底解需抽取滚动时就读像素（改动大，留后）。
-- **ChatGPT imagegen/上传图 + Gemini 生成图已适配**；其它平台（Grok/豆包等）生成图/插图结构未验证，可能各需扩选择器。
-- 跨域图片白名单是定向的——白名单外**无 CORS** 图床取不到（退占位）；CORS 友好公共图床用 omit 免白名单。
+- **ChatGPT imagegen/上传图 + Gemini 生成图 + Perplexity 生成图已适配**；其它平台（Grok/豆包/Kimi 等）生成图/插图结构未验证，可能各需「容器外补抓」。
+- 跨域图片白名单是定向的——白名单（现 optional）外**无 CORS** 图床取不到（退占位）；CORS 友好公共图床用 omit 免白名单。
+- **iframe 渲染的 AI 图是硬边界**：Gemini svg-code-block / Claude artifact 都在跨域随机沙箱 iframe，矢量/DOM 读不到（已给文本占位）。只能矢量导「正文直接内联的 `<svg>`」。截图旁路（栅格）按用户决定**不做**（保持矢量纯净）。
 
 ### C. 1.x 增量（不挡 1.0）
 - PDF 阿语整形（reshaper+bidi 懒加载）。
