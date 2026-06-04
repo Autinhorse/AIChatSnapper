@@ -59,13 +59,27 @@ export function inlineToText(node: Node): string {
   return out
 }
 
+/** 折叠相邻的同 src 图片块：部分平台（Grok 生成图）用「模糊背景层 <img> + 真图 <img>」同 src 叠放做
+ *  视觉效果（`<div class="absolute inset-0"><img></div>` + `<img class="relative z-…">`），walker 会把
+ *  两个都抽成 image 块 → 导出时同一张图重复两遍。相邻且 src 完全相同只保留一个（不跨非相邻，避免误并
+ *  不同回合里合法复用的同图）。 */
+function dedupeAdjacentImages(blocks: ContentBlock[]): ContentBlock[] {
+  const out: ContentBlock[] = []
+  for (const b of blocks) {
+    const prev = out[out.length - 1]
+    if (b.type === 'image' && prev?.type === 'image' && prev.src === b.src) continue
+    out.push(b)
+  }
+  return out
+}
+
 /** 遍历容器的块级子元素，产出 ContentBlock 序列。 */
 export function domToBlocks(root: HTMLElement): ContentBlock[] {
   const blocks: ContentBlock[] = []
   for (const child of Array.from(root.children)) {
     pushBlock(blocks, child as HTMLElement)
   }
-  return blocks
+  return dedupeAdjacentImages(blocks)
 }
 
 // 仅供屏幕阅读器的隐藏标签（如 Gemini 给每条用户消息加的「You said」）。
@@ -236,6 +250,10 @@ function pushBlock(out: ContentBlock[], el: HTMLElement): void {
     case 'p': {
       const text = inlineToText(el).trim()
       if (text) out.push({ type: 'paragraph', text })
+      // ❌ <p> 内可能嵌内容图：Grok 把生成图卡片（div 套 div 套 <img>）塞进 <p> 里 → inlineToText 只取内联
+      // 文本、不处理 <img> → 图整个被无视（真机实测 inBubble/inRCM 都 true 仍抽 0）。把 <p> 内的内容图救出来
+      // （http/blob/data 非 svg；背景层+真图的重复由 domToBlocks 出口 dedupeAdjacentImages 折叠）。
+      pushContentImages(out, el)
       break
     }
     case 'h1':

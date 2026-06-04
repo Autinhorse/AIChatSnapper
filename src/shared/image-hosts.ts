@@ -19,7 +19,12 @@ export const IMAGE_HOSTS: Record<string, string[]> = {
   doubao: ['https://*.byteimg.com/*'], // 字节 CDN
   qwen: ['https://*.aliyuncs.com/*', 'https://*.alicdn.com/*'], // 阿里 OSS
   claude: ['https://*.anthropic.com/*'],
-  grok: ['https://*.x.ai/*'],
+  // ❌ 旧值 ['https://*.x.ai/*'] 取不到对话内显示图：真机实测显示图在 assets.grok.com
+  //   （`https://assets.grok.com/users/<uid>/generated/<id>/image.jpg`，跨域 grok.com），*.x.ai 不覆盖。
+  //   imagine-public.x.ai 是【分享卡片】图（og:image）、非对话内显示图。
+  // 用【精确子域】而非 `*.grok.com` 通配——通配会让权限提示显示成「grok.com 上的所有数据」（吓人）；
+  //   精确到图床 CDN 域，提示只点名 assets.grok.com（Chrome 无「只读」权限，仍带「更改」字样，但范围最小）。
+  grok: ['https://assets.grok.com/*', 'https://assets.grokusercontent.com/*', 'https://imagine-public.x.ai/*'],
   deepseek: ['https://*.deepseek.com/*'],
   kimi: ['https://*.moonshot.cn/*'],
   mistral: ['https://*.mistral.ai/*'],

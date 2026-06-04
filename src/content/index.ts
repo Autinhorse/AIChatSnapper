@@ -33,6 +33,16 @@ async function handle(msg: ContentRequest): Promise<ContentResponse> {
       if (!adapter.canExtract()) return { type: 'ERROR', message: '未在页面找到对话内容（请确认已打开对话页）' }
       const { includeThinking } = await loadSettings()
       const conversation = await adapter.extract({ includeThinking })
+      // 抽取小结（页面控制台可见，便于排查导出问题）：消息数 + 图片块数。
+      let imgBlocks = 0
+      const countImgs = (blocks: typeof conversation.messages[number]['content']): void => {
+        for (const b of blocks) {
+          if (b.type === 'image') imgBlocks++
+          else if (b.type === 'quote' || b.type === 'thinking') countImgs(b.blocks)
+        }
+      }
+      conversation.messages.forEach((m) => countImgs(m.content))
+      console.log(`[AIChatSnapper] 抽取完成：${conversation.messages.length} 消息，${imgBlocks} 图片块`)
       // 图片内联（抓字节嵌入导出）移到 SW（host_permissions 绕 CORS；content fetch 受 CORS 限制取不到）。
       return { type: 'CONVERSATION', conversation }
     }

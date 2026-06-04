@@ -37,10 +37,16 @@ export interface ExtractSpec {
 
 const SCROLL_DELAY_MS = 150
 const MAX_SCROLL_STEPS = 400
-// 滚动结束后的沉淀：给懒加载图片（Gemini 生成图 loading="lazy"、blob 异步就绪慢）/ 末尾流式渲染加载完成，
-// 逐轮「更新采集」补全首次采集时尚未就绪的内容。大图分批加载，单轮 catch 不全 → 多轮（共 ~SETTLE_ROUNDS×SETTLE_MS）。
-const SETTLE_MS = 500
-const SETTLE_ROUNDS = 5
+// 懒加载图补全（真机定位，V0.19.7）：平台的生成图 <img> 是【异步加载、加载完才进 DOM、之后常驻不卸载】
+// （Grok 生成图好几 MB，网络慢；与滚动位置无关——真机实测顶部/中部/底部 <img> 数恒定）。坑在于：抽取的几遍
+// collect 都跑在【图加载完之前】（首遍在顶部一次就扫到全部 bubble、此刻图块还没进 DOM → 采成「没图版」；
+// collect(false) 之后不更新该条），抽取结束时图齐了却没有「最后再采一遍」→ 永远 0 图（真机 `DOM<img> 消息内=8
+// 但 图片块=0`）。修法：①重滚 1 遍触发各 bubble 的 intersection/懒加载；②之后【轮询等 <img> 数稳定】，每轮
+// collect(true) 把新就绪的图补进（图常驻 → 采到即永久保留）。图一旦稳定即提前结束，故无图/暖页面几乎不等待。
+// jsdom（无布局、scrollHeight=0）首遍即采全、不重滚不轮询（免拖垮单测）。
+const RESCAN_ROUNDS = 1
+const IMG_SETTLE_MS = 400
+const IMG_SETTLE_MAX_ROUNDS = 20 // 最多 ~8s 等慢加载的生成图；稳定 2 轮即提前退出
 
 const tick = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
@@ -92,28 +98,51 @@ export async function extractConversation(
     })
   }
 
-  if (container) {
-    container.scrollTop = 0
+  // 是否真实可滚动（jsdom 无布局、scrollHeight=0 → 否，退化为原地一遍采集）。
+  const canScroll = (): boolean => !!container && container.scrollHeight > container.clientHeight + 4
+
+  // 完整滚一遍并逐步采集。update=false：首遍建条目 + 记 Y 排序；update=true：重滚补全懒加载图。
+  const scrollPass = async (update: boolean): Promise<void> => {
+    if (!canScroll()) {
+      collect(update)
+      return
+    }
+    container!.scrollTop = 0
     await tick(SCROLL_DELAY_MS)
     let last = -1
     for (let step = 0; step < MAX_SCROLL_STEPS; step++) {
-      collect()
-      const atBottom = container.scrollTop + container.clientHeight >= container.scrollHeight - 4
+      collect(update)
+      const atBottom = container!.scrollTop + container!.clientHeight >= container!.scrollHeight - 4
       if (atBottom) break
-      container.scrollTop = Math.min(container.scrollTop + Math.max(1, container.clientHeight) * 0.8, container.scrollHeight)
-      if (container.scrollTop <= last) break // 没有滚动进展（到底或不可滚）
-      last = container.scrollTop
+      container!.scrollTop = Math.min(container!.scrollTop + Math.max(1, container!.clientHeight) * 0.8, container!.scrollHeight)
+      if (container!.scrollTop <= last) break // 没有滚动进展（到底或不可滚）
+      last = container!.scrollTop
       await tick(SCROLL_DELAY_MS)
     }
   }
-  // 多轮沉淀 + 更新采集：懒加载图（尤其 Gemini 生成图，大图 blob 异步就绪慢）分批加载，单次 settle catch 不全。
-  // 逐轮重抽仍挂载的节点、补上新就绪的图（只增不减）。仅在【真实可滚动页面】沉淀；jsdom（scrollHeight=0，
-  // 无布局）只扫一遍、不 tick（否则多轮 ×SETTLE_MS 拖垮单元测试）。
-  const realScroll = !!container && container.scrollHeight > container.clientHeight + 4
-  const rounds = realScroll ? SETTLE_ROUNDS : 1
-  for (let i = 0; i < rounds; i++) {
-    if (realScroll) await tick(SETTLE_MS)
-    collect(true)
+
+  await scrollPass(false) // 首遍全量采集
+  // 重滚触发各 bubble 的 intersection / 懒加载，并采集已就绪的（只增不减）。仅真实可滚动页面执行。
+  for (let i = 0; canScroll() && i < RESCAN_ROUNDS; i++) {
+    await scrollPass(true)
+  }
+  // 轮询等异步图就绪：生成图加载完才进 DOM（可能晚于上面的滚动）。每轮 collect(true) 补进新就绪的图，
+  // 直到 DOM 内 <img> 数稳定（连续 2 轮不变）或超时。图常驻不卸载 → 采到即永久保留。仅真实可滚动页面执行。
+  if (canScroll()) {
+    let prevImg = -1
+    let stable = 0
+    for (let i = 0; i < IMG_SETTLE_MAX_ROUNDS; i++) {
+      collect(true)
+      const n = document.querySelectorAll('img').length
+      if (n === prevImg) {
+        if (++stable >= 2) break
+      } else {
+        stable = 0
+      }
+      prevImg = n
+      await tick(IMG_SETTLE_MS)
+    }
+    collect(true) // 最后再采一遍，吃进最后一轮 tick 期间刚就绪的图
   }
 
   // 选择性导出（M7）：按 messageKey 过滤；省略 keep = 全导出。在排序前过滤，离屏消息同样受控。
