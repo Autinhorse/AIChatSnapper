@@ -19,6 +19,12 @@ export function inlineToText(node: Node): string {
     if (child.nodeType !== Node.ELEMENT_NODE) return
     const el = child as HTMLElement
 
+    // 脚本/样式/模板：textContent 会包含其文本（SSR hydration `<script type="application/json">` 的整段
+    // JSON 会被当正文拼进来，用户实测千问生成图回答混入 resource_infos JSON）→ inlineToText 也须跳过
+    // （pushBlock 已跳，但这里递归进 default 仍会捞到 script 的文本节点）。
+    const t = el.tagName.toLowerCase()
+    if (t === 'script' || t === 'style' || t === 'noscript' || t === 'template') return
+
     // 行内公式 → $latex$（保留原始 LaTeX）。KaTeX(.katex，ChatGPT/Claude) 取 x-tex annotation；
     // Gemini(.math-inline) 取 data-math 属性。
     if (el.classList.contains('katex') || el.classList.contains('math-inline') || el.hasAttribute('data-math')) {
@@ -189,6 +195,11 @@ function pushBlock(out: ContentBlock[], el: HTMLElement): void {
   // 脚本/样式/模板：整体丢弃。
   if (tag === 'script' || tag === 'style' || tag === 'noscript' || tag === 'template') return
   if (el.getAttribute('aria-hidden') === 'true') return
+  // 内联 display:none 隐藏元素：不渲染→不导出。尤其 SSR hydration 数据藏在 `<div style="display:none">
+  // <script type="application/json">…</script></div>`，其 textContent 含整段 JSON，否则会落到下方 html
+  // 兜底把 JSON 当内容（用户实测千问生成图回答混入 resource_infos JSON）。仅查内联 style（够覆盖此类；
+  // CSS 类隐藏需 getComputedStyle，jsdom 无布局且开销大，不做）。
+  if (el.style?.display === 'none') return
   if (isScreenReaderOnly(el)) return
   // ARIA 网格表格（div role=table/grid，无 <table>）→ 重建为 table 块（Mistral GDP 表等）。
   const role = el.getAttribute('role')
