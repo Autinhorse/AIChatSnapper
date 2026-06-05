@@ -16,12 +16,21 @@ import type { ExtractOptions } from './types'
  *    Mistral 多 `markdown-container-style`，被工具块/表格/图表分段）。`el.querySelector(sel)` 只取首个 →
  *    丢掉其余全部内容（用户实测 Mistral「GDP 表后信息全失」）。故各 Adapter 抽正文统一用本函数全取拼接。
  * 零匹配 → 退回整体 `domToBlocks(el)`（绝不丢内容）；只有一个容器时与单数行为等价（安全无回退风险）。
+ * @param excludeSelector 可选：抽取前剥掉容器内匹配该选择器的【平台 UI 噪音】（如千问图片悬浮操作菜单
+ *   `[class*="popMenuItem"]` 的「添加到对话/下载」）。克隆子树后删除，**不改动 live 页面**（图片字节取用
+ *   走 live document 的 `findLoadedImg`，克隆只影响本次内容抽取、img 的 src 字符串保留不受影响）。
  */
-export function bodyBlocks(el: HTMLElement, selector: string): ContentBlock[] {
+export function bodyBlocks(el: HTMLElement, selector: string, excludeSelector?: string): ContentBlock[] {
   const bodies = Array.from(el.querySelectorAll<HTMLElement>(selector)).filter(
     (b) => !b.parentElement?.closest(selector),
   )
-  return bodies.length ? bodies.flatMap((b) => domToBlocks(b)) : domToBlocks(el)
+  const targets = bodies.length ? bodies : [el]
+  return targets.flatMap((b) => {
+    if (!excludeSelector) return domToBlocks(b)
+    const clone = b.cloneNode(true) as HTMLElement
+    clone.querySelectorAll(excludeSelector).forEach((n) => n.remove())
+    return domToBlocks(clone)
+  })
 }
 
 export interface ExtractSpec {

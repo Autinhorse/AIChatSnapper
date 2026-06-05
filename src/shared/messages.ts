@@ -161,7 +161,8 @@ export function detectPlatform(url: string): DetectedPlatform {
     if (host === 'www.doubao.com' || host === 'doubao.com') return 'doubao'
     if (host === 'www.kimi.com' || host === 'kimi.com' || host === 'kimi.moonshot.cn') return 'kimi'
     if (host === 'chat.mistral.ai') return 'mistral'
-    if (host === 'www.tongyi.com' || host === 'tongyi.com' || host === 'chat.qwen.ai' || host === 'qwen.ai') return 'qwen'
+    // 阿里 2025 起把消费版「千问」迁到新主域 qianwen.com（旧 tongyi.com / chat.qwen.ai 仍在）。
+    if (host === 'www.qianwen.com' || host === 'qianwen.com' || host === 'www.tongyi.com' || host === 'tongyi.com' || host === 'chat.qwen.ai' || host === 'qwen.ai') return 'qwen'
   } catch {
     /* 非法 URL → unknown */
   }

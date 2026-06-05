@@ -1,5 +1,5 @@
-// 通义千问 适配器（tongyi.com / chat.qwen.ai，阿里）。
-// DOM 锚点（基于 2026-06-01 真实页面 HTML 核对）：
+// 通义千问 适配器（qianwen.com 新主域 / tongyi.com / chat.qwen.ai，阿里；三域同一前端）。
+// DOM 锚点（基于 2026-06-01 旧站 + 2026-06-05 qianwen.com 真实页面 HTML 核对）：
 //   用户提问  `[class*="message-select-wrapper-question"]`（正文在 `[class*="question-text-card"]`）
 //   助手答案  `[class*="message-select-wrapper-answer"]`（正文在 `[class*="markdown-pc-special-class"]`，
 //             KaTeX 带 annotation 原文 LaTeX）
@@ -15,6 +15,9 @@ const ASSIST_SEL = '[class*="message-select-wrapper-answer"]'
 const MESSAGE_SEL = `${USER_SEL}, ${ASSIST_SEL}`
 const USER_CONTENT = '[class*="question-text-card"]'
 const ASSIST_CONTENT = '[class*="markdown-pc-special-class"]'
+// 生成图回答里每张图带悬浮操作菜单 `<div class="popMenuItem-…" data-sc-action="onClick">…添加到对话/下载</div>`
+// （非 <button>/role=button，walker 拦不住 → 文字被当正文抽进来）。抽取前剥掉这些菜单项。
+const MENU_NOISE = '[class*="popMenuItem"]'
 
 const roleOf = (el: HTMLElement): Role => (el.matches(USER_SEL) ? 'user' : 'assistant')
 
@@ -46,7 +49,7 @@ export const qwenAdapter: DOMAdapter = {
         roleOf,
         contentOf: (el, role) => {
           if (role === 'user') return userBlocks(el)
-          return bodyBlocks(el, ASSIST_CONTENT) // 全取所有顶层正文容器（防多段被拆丢内容）
+          return bodyBlocks(el, ASSIST_CONTENT, MENU_NOISE) // 全取顶层正文容器、剥图片操作菜单噪音
         },
       },
       opts,
