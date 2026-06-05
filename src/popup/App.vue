@@ -10,6 +10,7 @@ import { conversationHasArabic } from '@/shared/cjk'
 import { buildObsidianUri, obsidianUriFits } from '@/shared/obsidian'
 import { buildFeedbackUrl } from '@/shared/feedback'
 import { ensureImageHostAccess } from '@/shared/permissions'
+import { IMAGE_HOSTS } from '@/shared/image-hosts'
 
 const { t, locale } = useI18n()
 
@@ -104,15 +105,56 @@ async function probe(): Promise<void> {
   if (platform.value === 'unknown') status.value = t('popup.notSupportedPage')
 }
 
-// 按需申请当前平台图床的 host 权限（optional）。须在用户手势内、长抽取之前调用以保住 activation。
-// best-effort：拒绝/失败也继续导出（跨域图退占位）。
-async function requestImageAccess(): Promise<void> {
+// 图床权限「预说明弹框」（permission priming）：在弹 Chrome 那句「读取并更改…」之前，先用自己的
+// 弹框解释为什么要这个权限、拒绝只影响图片不影响文本。Chrome 无「只读」host 权限、提示文案也改不了，
+// 故用预说明降低困惑。须保住用户手势——弹框的「继续」按钮点击是新手势，在其 handler 内才调 request()。
+const showImagePrime = ref(false)
+const primePlatform = ref<DetectedPlatform | ''>('')
+const primeHostsLabel = ref('')
+let primeResolve: (() => void) | null = null
+
+// host 模式 → 人类可读域名（去 https:// 与 /*）。
+function prettyHost(origin: string): string {
+  return origin.replace(/^https?:\/\//, '').replace(/\/\*$/, '')
+}
+
+/**
+ * 长抽取前确保图床权限就绪。已授权 / 该平台无跨域图床 / 未识别 → 直接返回（不弹）。
+ * 未授权 → 先弹预说明框，等用户选择（继续=授权后继续；跳过=不授权直接继续，图退占位）。
+ * best-effort：任何分支都不抛错、不阻断导出。
+ */
+async function primeImageAccess(p: DetectedPlatform): Promise<void> {
+  const origins = IMAGE_HOSTS[p]
   try {
-    const tab = await activeTab()
-    await ensureImageHostAccess(detectPlatform(tab?.url ?? ''))
+    if (!origins?.length || (await chrome.permissions.contains({ origins }))) return
   } catch {
-    /* 忽略：导出继续 */
+    return
   }
+  primePlatform.value = p
+  primeHostsLabel.value = origins.map(prettyHost).join(', ')
+  showImagePrime.value = true
+  await new Promise<void>((resolve) => {
+    primeResolve = resolve
+  })
+}
+
+// 预说明框「允许并继续」：本次点击即新手势 → 在此调 request()（best-effort），再放行原导出流程。
+async function confirmImagePrime(): Promise<void> {
+  showImagePrime.value = false
+  try {
+    if (primePlatform.value) await ensureImageHostAccess(primePlatform.value)
+  } catch {
+    /* 拒绝/失败：图退占位，导出继续 */
+  }
+  primeResolve?.()
+  primeResolve = null
+}
+
+// 预说明框「跳过图片」：不申请权限，直接继续（图退占位、文本正常）。
+function skipImagePrime(): void {
+  showImagePrime.value = false
+  primeResolve?.()
+  primeResolve = null
 }
 
 // 抽取当前页对话（确保 content script 就绪）；失败抛错并标记可上报诊断。
@@ -141,7 +183,7 @@ async function exportAll(): Promise<void> {
   error.value = false
   canDiagnose.value = false
   try {
-    await requestImageAccess() // 长抽取前申请图床权限（手势仍有效）
+    await primeImageAccess(platform.value as DetectedPlatform) // 长抽取前申请图床权限（先弹预说明）
     const conv = await extractActive()
     // 阿语 PDF 暂不支持（pdfmake 无法整形阿语）→ 友好拦截，建议 Word/Markdown。
     if (format.value === 'pdf' && conversationHasArabic(conv)) throw new Error(t('common.arabicPdfUnsupported'))
@@ -166,7 +208,7 @@ async function previewAll(): Promise<void> {
   error.value = false
   canDiagnose.value = false
   try {
-    await requestImageAccess() // 预览页后续导出会内联图 → 先申请图床权限
+    await primeImageAccess(platform.value as DetectedPlatform) // 预览页后续导出会内联图 → 先申请图床权限
     const conv = await extractActive()
     await chrome.storage.local.set({ previewPayload: { conversation: conv, format: format.value } })
     await chrome.tabs.create({ url: chrome.runtime.getURL('src/preview/index.html') })
@@ -227,7 +269,7 @@ async function exportGoogleDocs(): Promise<void> {
   error.value = false
   canDiagnose.value = false
   try {
-    await requestImageAccess() // docx 现内嵌图 → 先申请图床权限
+    await primeImageAccess(platform.value as DetectedPlatform) // docx 现内嵌图 → 先申请图床权限
     const conv = await extractActive()
     const res = await sendToBackground({ type: 'EXPORT_GDOCS', conversation: conv })
     if (res.type !== 'GDOCS_UPLOADED') throw new Error(res.type === 'ERROR' ? res.message : t('popup.exportFailed'))
@@ -283,7 +325,7 @@ async function startSelection(): Promise<void> {
     status.value = t('common.scriptNotReady')
     return
   }
-  await ensureImageHostAccess(detectPlatform(tab.url ?? '')) // 选中导出后续走 SW 内联图 → 先申请图床权限
+  await primeImageAccess(detectPlatform(tab.url ?? '')) // 选中导出后续走 SW 内联图 → 先弹预说明再申请
   const res = await sendToTab(tab.id, { type: 'SET_SELECTION_MODE', on: true })
   if (res.type === 'SELECTION_MODE' && res.active) {
     window.close() // 关闭弹窗，用户在页面右下角浮动面板勾选并导出
@@ -445,6 +487,30 @@ onMounted(async () => {
       <button class="hover:text-neutral-300 transition" @click="suggestFeature">{{ t('feedback.suggest') }}</button>
       <span>·</span>
       <button class="hover:text-neutral-300 transition" @click="reportBug">{{ t('feedback.reportBug') }}</button>
+    </div>
+
+    <!-- 图床权限预说明（在 Chrome「读取并更改…」提示前先解释；拒绝只影响图片不影响文本） -->
+    <div v-if="showImagePrime" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div class="w-full max-w-xs rounded-lg bg-neutral-800 p-4 shadow-xl">
+        <h2 class="text-sm font-semibold text-neutral-100">{{ t('popup.imagePermTitle') }}</h2>
+        <p class="mt-2 text-xs leading-relaxed text-neutral-300">
+          {{ t('popup.imagePermBody', { hosts: primeHostsLabel }) }}
+        </p>
+        <div class="mt-4 flex flex-col gap-2">
+          <button
+            class="w-full rounded-md bg-orange-600 hover:bg-orange-500 transition py-1.5 text-xs font-medium text-white"
+            @click="confirmImagePrime"
+          >
+            {{ t('popup.imagePermContinue') }}
+          </button>
+          <button
+            class="w-full rounded-md border border-neutral-600 text-neutral-300 hover:bg-neutral-700 transition py-1.5 text-xs"
+            @click="skipImagePrime"
+          >
+            {{ t('popup.imagePermSkip') }}
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </template>
