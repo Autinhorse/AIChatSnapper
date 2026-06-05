@@ -48,15 +48,17 @@ export async function inlineImages(conv: Conversation, ctx?: { tabId?: number; t
   if (!blocks.length) return
   const pageOrigin = ctx?.tabUrl ? safeOrigin(ctx.tabUrl) : null
 
-  // 同源图 → 委托 content script 在页面上下文批量取（缺 tab/无同源图则跳过）。
-  const sameOrigin = pageOrigin ? Array.from(new Set(blocks.map((b) => b.src).filter((s) => safeOrigin(s) === pageOrigin))) : []
+  // 先把【所有】显示中的图委托 content script【读页面里已加载的 <img> 像素】——这是最可靠路径：图已解码在
+  // 页面上，绕过签名图 fetch 被 403（<img> 能显示但 fetch 的 Sec-Fetch/Referer 不同被拒，含 Perplexity S3 生成图）。
+  // 同源 / CORS 干净加载的跨域图读像素不污染 canvas 即取到；污染的（非 crossorigin 跨域图）由下面 SW fetch 兜底。
+  const allUrls = Array.from(new Set(blocks.map((b) => b.src)))
   const fromTab = new Map<string, { dataUrl: string; bytes: number }>()
-  if (ctx?.tabId && sameOrigin.length) {
-    const res = await sendToTab(ctx.tabId, { type: 'FETCH_IMAGES', urls: sameOrigin })
+  if (ctx?.tabId && allUrls.length) {
+    const res = await sendToTab(ctx.tabId, { type: 'FETCH_IMAGES', urls: allUrls })
     if (res.type === 'IMAGES_FETCHED') {
       for (const [url, v] of Object.entries(res.map)) fromTab.set(url, v)
     } else {
-      console.warn('[AIChatSnapper] content script 取同源图失败（页面未就绪？）：', res.type === 'ERROR' ? res.message : res.type)
+      console.warn('[AIChatSnapper] content script 取图失败（页面未就绪？）：', res.type === 'ERROR' ? res.message : res.type)
     }
   }
 
@@ -64,20 +66,18 @@ export async function inlineImages(conv: Conversation, ctx?: { tabId?: number; t
   let ok = 0
   for (const b of blocks) {
     if (total >= MAX_TOTAL_BYTES) break
-    let got: { dataUrl: string; bytes: number } | null = null
-    const tabHit = fromTab.get(b.src)
-    if (tabHit) {
-      got = tabHit
-    } else if (safeOrigin(b.src) !== pageOrigin) {
-      // 跨域图 → SW 两段式凭据取（include 绕 host_permissions + cookie；失败 omit 取公共 CORS 图，免白名单）。
+    let got: { dataUrl: string; bytes: number } | null = fromTab.get(b.src) ?? null
+    if (!got && safeOrigin(b.src) !== pageOrigin) {
+      // 跨域图且 content 读像素没拿到（污染/无元素）→ SW 两段式凭据兜底（include 绕 host_permissions + cookie；
+      // 失败 omit 取公共 CORS 图，免白名单）。
       got = await fetchImageAsDataUrl(b.src, ['include', 'omit'], (m) => console.warn('[AIChatSnapper] ' + m))
     }
-    // 同源图但 content script 没取到（页面未就绪等）→ 不在 SW 重试（会被 Cloudflare 挂起 15s）→ 退占位。
+    // 同源图 content 没取到（页面未就绪等）→ 不在 SW 重试（会被 Cloudflare 挂起 15s）→ 退占位。
     if (got && total + got.bytes <= MAX_TOTAL_BYTES) {
       b.src = got.dataUrl
       total += got.bytes
       ok++
     }
   }
-  console.log(`[AIChatSnapper] 图片内联：${ok}/${blocks.length} 成功（${(total / 1024).toFixed(0)} KB；同源 ${sameOrigin.length}/页面 ${pageOrigin ?? '未知'}）`)
+  console.log(`[AIChatSnapper] 图片内联：${ok}/${blocks.length} 成功（${(total / 1024).toFixed(0)} KB；委托页面 ${allUrls.length}/页面 ${pageOrigin ?? '未知'}）`)
 }

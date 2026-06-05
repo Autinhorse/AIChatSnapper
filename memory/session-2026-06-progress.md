@@ -134,6 +134,7 @@ metadata:
 - **ChatGPT 虚拟滚动卸载的 `<img>`**：导出时若已滚出视口卸载 → 读不到像素、退回 fetch（可能失败）。导出前滚一遍更稳；彻底解需抽取滚动时就读像素（改动大，留后）。
 - **ChatGPT imagegen/上传图 + Gemini 生成图 + Perplexity 生成图已适配**；其它平台（Grok/豆包/Kimi 等）生成图/插图结构未验证，可能各需「容器外补抓」。
 - 跨域图片白名单是定向的——白名单（现 optional）外**无 CORS** 图床取不到（退占位）；CORS 友好公共图床用 omit 免白名单。
+- **Perplexity S3 生成图＝硬边界（V0.19.12 认定）**：`user-gen-media-assets.s3.amazonaws.com` 的 SigV2 预签名图，跨域 + 非 crossorigin（像素读 canvas 污染）+ Referer 防盗链（SW fetch 403），三重叠加无解。唯一杠杆 `declarativeNetRequest` 注 Referer 与用户商议后**不做**（单图单平台不值得加权限）。详见 `docs/pitfalls/01-抓取-DOM抽取.md`。**本轮普惠改进**：跨域图也先委托 content 读 `<img>` 像素（CORS 干净的跨域图免 fetch/免权限）。
 - **iframe 渲染的 AI 图是硬边界**：Gemini svg-code-block / Claude artifact 都在跨域随机沙箱 iframe，矢量/DOM 读不到（已给文本占位）。只能矢量导「正文直接内联的 `<svg>`」。截图旁路（栅格）按用户决定**不做**（保持矢量纯净）。
 
 ### C. 1.x 增量（不挡 1.0）

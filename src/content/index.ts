@@ -17,6 +17,15 @@ function findLoadedImg(url: string): HTMLImageElement | null {
   return null
 }
 
+/** URL 是否与当前页面同源（blob: 等解析到页面源也算同源）。 */
+function isSameOrigin(url: string): boolean {
+  try {
+    return new URL(url, location.href).origin === location.origin
+  } catch {
+    return false
+  }
+}
+
 async function handle(msg: ContentRequest): Promise<ContentResponse> {
   switch (msg.type) {
     case 'PING':
@@ -53,15 +62,19 @@ async function handle(msg: ContentRequest): Promise<ContentResponse> {
     case 'SET_SELECTION_MODE':
       return { type: 'SELECTION_MODE', active: setSelectionMode(msg.on) }
     case 'FETCH_IMAGES': {
-      // SW 委托：在页面上下文取【同源】图字节。优先【读页面里已加载的 <img> 像素】（绕过 estuary 签名图
-      // fetch 被 403：<img> 能显示但 fetch 的 Sec-Fetch-Dest 不同被拒）；找不到对应元素才退回同源 fetch。
+      // SW 委托：在页面上下文取图字节。优先【读页面里已加载的 <img> 像素】——绕过签名图 fetch 被 403
+      // （<img> 能显示但 fetch 的 Sec-Fetch-Dest/Referer 不同被拒），且【同源/CORS干净加载的图不污染 canvas】。
+      // 跨域图能否读像素取决于其 <img> 是否 crossorigin 加载（污染则像素读返回 null，由 SW fetch 兜底）。
+      // 读像素失败的兜底：【同源】退同源 fetch；【跨域】不在此 fetch（受页面 origin CORS 限制、必失败）→ 交 SW。
       const map: Record<string, { dataUrl: string; bytes: number }> = {}
       let viaPixels = 0
       for (const url of msg.urls) {
-        let r = await imageElementToDataUrl(findLoadedImg(url))
+        const el = findLoadedImg(url)
+        let r = await imageElementToDataUrl(el)
         if (r) viaPixels++
-        else r = await fetchImageAsDataUrl(url, ['include'], (m) => console.warn('[AIChatSnapper] 页面取图 ' + m))
+        else if (isSameOrigin(url)) r = await fetchImageAsDataUrl(url, ['include'], (m) => console.warn('[AIChatSnapper] 页面取图 ' + m))
         if (r) map[url] = r
+        else console.warn(`[AIChatSnapper] 页面取图未果 ${url.slice(0, 90)} → ${el ? '找到<img>但读像素失败（跨域 canvas 污染?）' : '页面无匹配的已加载<img>'}`)
       }
       console.log(`[AIChatSnapper] 页面取图：${Object.keys(map).length}/${msg.urls.length}（像素 ${viaPixels}）`)
       return { type: 'IMAGES_FETCHED', map }
