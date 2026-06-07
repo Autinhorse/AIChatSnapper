@@ -1,16 +1,23 @@
 ---
 name: session-2026-06-progress
-description: 进度快照（2026-06-06 收工）— 当前 V0.19.16、10 平台、近期主攻图片/权限/平台域名导出修复；明天首先继续 Kimi 图片（疑懒加载）
+description: 进度快照（2026-06-07）— 当前 V0.19.17、10 平台、近期主攻图片/权限/平台域名导出修复；Kimi「放大图标」真凶已修（表格工具栏图标 SVG + i18n 文字泄漏）
 metadata:
   type: project
 ---
 
-# 进度快照（截至 2026-06-06 收工）
+# 进度快照（截至 2026-06-07）
 
 ## 当前状态
-- **版本 V0.19.16**，`main` 与 `origin/main` 完全同步，工作区干净（截至 0.19.16 已 push）。
-- **测试 208 项全过**，`npm run build` 绿。
+- **版本 V0.19.17**，工作区改动待 commit（下条已说明）。
+- **测试 210 项全过**，`npm run build` 绿。
 - **所有 P0+P1 里程碑（M0–M15）完成**；近期主攻用户真机实测出的导出质量问题（图片/权限/平台域名）。
+
+## 本轮（2026-06-07）做的事 —— Kimi「放大到很大的图标」真凶定位+修复（0.19.17，待 commit）
+- **定性手段**：用户已提供 0.19.16 导出 PDF + 新存 HTML。`fitz` 抽 PDF 嵌入图＝**0 张栅格图**（推翻「内联了小图被放大」假设）；渲染 PDF 页见**整页 `>` 箭头＝矢量 SVG**；jsdom 跑当前适配器 dump 块 → 每个 table 前后夹 2 个 svg 块（971/872）+ `segment.table`/`common.copy` 文字段。
+- **真凶＝表格工具栏 UI 噪音**（非图片问题）：Kimi 表格带 `header.table-actions`（`.table-title`「segment.table」未译 i18n key + 下载/复制图标 `<svg width=16 viewBox="0 0 1024 1024">` + 「common.copy」），**全在 `.markdown` 内**被 `bodyBlocks` 当正文抽。
+- **两修**：①**walker 治本**（`dom-to-blocks svgContentBlock`）：显式 `width`&`height` 都给出且都 <48 → 判图标跳过（不管 viewBox 多大）。根因＝**viewBox 坐标系大 ≠ 渲染大**，iconify/Material 图标普遍 viewBox 1024/24 却渲 16px。惠及所有平台。②**kimi 适配器** `bodyBlocks(el,'.markdown','.table-actions')` 传 excludeSelector 剥工具栏文字（SVG 守卫管不到文字）。
+- 回归：`tests/svg-export.test.ts`（图标 viewBox=1024 跳过）+ `tests/kimi-tool-image.test.ts`（table-actions 剥离）。详见 `docs/pitfalls/01` 顶部 ❌❌ 条目、`memory/kimi-adapter.md`。
+- **⏳ Kimi 真图能否内联仍待真机确认**：本轮只修了「噪音/放大图标」。Kimi 工具图都是 `loading="lazy"`、图床 `*.moonshot.cn` 已在白名单——抽取已干净（img 块在），但 live 懒加载图字节能否取到需真机看 SW `图片内联:X/Y`（同源像素读/跨域 fetch）。导出前从头滚到尾让图都显示更稳。
 
 ## 本轮（2026-06-05→06）做的事（都已 commit+push）
 - **图床权限加预说明弹框（0.19.10）**：弹 Chrome「读取并更改…」前先弹自己的解释框（为何要权限、拒绝只影响图片不影响文本，「允许并继续/跳过图片」）。promise 化弹框、保住手势在「继续」点击内调 `chrome.permissions.request()`。文案 10 语补齐（`popup.imagePerm*`）。popup 4 个导出入口接入（preview 页由 previewAll 覆盖、无需另加）。
@@ -20,16 +27,10 @@ metadata:
 - **千问生成图回答两类噪音（0.19.14+0.19.15）**：① 图片悬浮操作菜单「添加到对话/下载」（`popMenuItem`，非 `<button>`）→ `bodyBlocks` 加 `excludeSelector` 在 qwen 适配器剥 `[class*=popMenuItem]`；② **SSR hydration JSON**（`<div style="display:none"><script type="application/json">{…resource_infos…}</script>`）→ **walker 通用修复**：`inlineToText` 跳 `script/style/noscript/template` + `pushBlock` 跳内联 `display:none` 元素。MD 89KB→2.8KB。回归 `tests/qwen-menu-noise.test.ts`。
 - **Kimi 工具结果图/附件图抽取（0.19.16）**：见下「⏳ 未完成」。
 
-## ⏳ 未完成·明天首先继续：Kimi 图片导出仍异常
-- **进展**：Kimi 适配器原 `bodyBlocks(el,'.markdown')` 漏抓图——内容图全是 `img.image-main`、在 `.markdown` **之外**（代码解释器工具结果图在 `.toolcall-container/.ipython-images-list`、用户附件在 `.attachment-list`）。已加 `kimi.ts segmentImages` 按段补抓（工具图归 assistant、附件归 user），**抽取 0→6 图块**，回归 `tests/kimi-tool-image.test.ts`。已 commit+push（0.19.16）。
-- **❌ 仍没解决**：用户真机 0.19.16 重导**仍无真图**，导出的是「**几个放大到很大的图标**」。
-- **分析**：PDF 对【未内联图】渲染的是文字占位 `🖼 {alt}`（非图标）→ 用户看到「放大的图标」说明**图被内联嵌入了、但取到的是小图标/占位图**（PDF `fit:[页宽,600]` 把小图标放大到页宽）。
-- **最可能根因**：这些 img 是 **`loading="lazy"`**；导出时图未就绪 → content 读 `<img>` 像素读到占位/未就绪态。
-- **明天下一步**：
-  1. **先让用户做的验证还没回**：① 把 0.19.16 新导 PDF 拖进项目根目录（我用 `fitz` 抽嵌入图看尺寸/内容定性）；② SW 控制台 `图片内联：X/Y` 日志；③ 在 Kimi 页**从头滚到尾让每张工具图都显示**再导出——出图则坐实懒加载。
-  2. 若坐实懒加载 → 给 Kimi 接上**图就绪轮询**（`shared.ts` 已有 Grok 同款机制 `IMG_SETTLE_*`，生成图/工具图异步加载完才进 DOM）。注意 Kimi 工具图在 `.toolcall-container`、判据可加「`img.image-main` 数稳定」。
-  3. 若是取字节取到占位（非懒加载）→ 看图床域名（右键复制图片地址）是否在白名单 `*.moonshot.cn`、是否同源像素读可用。
-- **排查口诀（本轮反复用到）**：`图片块数`（卡抽取还是取字节）→ `DOM<img> 数`/`图片内联 X/Y`；`HTTP 403`＝服务器拒（权限已给），`Failed to fetch`＝CORS/权限；右键复制图片地址比对抓到的 src 可排除「抓错 URL」。诊断 content 日志在**页面控制台**、SW 日志在 **SW 控制台**。
+## ✅ 已解（原「明天首先继续：Kimi 放大图标」）→ 详见上「本轮（2026-06-07）」
+- 真凶**不是**图片懒加载，而是**表格工具栏装饰 SVG 图标被误抽成内容矢量 + i18n 文字泄漏**（0.19.17 已修）。
+- **唯一仍待真机的小尾巴**：Kimi 真图（工具结果图，`loading="lazy"`、`*.moonshot.cn` 白名单内）字节能否内联——抽取已干净（img 块在），需真机看 SW `图片内联:X/Y`。若仍取不到再考虑给 Kimi 接图就绪轮询（`shared.ts` 已有 `IMG_SETTLE_*`）/核对同源像素读。导出前从头滚到尾让图都显示更稳。
+- **排查口诀（本轮新增）**：「导出有怪东西/放大图标」先 **`fitz` 抽真机 PDF 嵌入图**（=0 即非栅格图问题）+ 渲染页面亲眼看 + **jsdom 跑当前适配器 dump 块类型**。原口诀仍适用：`图片块数`→`DOM<img> 数`/`图片内联 X/Y`；`HTTP 403`＝服务器拒，`Failed to fetch`＝CORS/权限；content 日志在**页面控制台**、SW 在 **SW 控制台**。
 
 ## 本轮（2026-06-03→04）核心成果（都已 commit+push，详见下方各节）
 - **图片导出彻底打通**：docx 真内嵌；ChatGPT 同源签名图改「读 `<img>` 像素」绕 Cloudflare/CORS；用户上传图；Gemini 生成图（button 救图 + blob + 多轮沉淀 + **messageKey 去碰撞**，连环 4 坑）；Perplexity 生成图（.prose 外远端媒体面板 + S3 图床）；公共图床两段式凭据。

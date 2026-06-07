@@ -31,6 +31,15 @@ describe('内联 SVG 抽取（dom-to-blocks）', () => {
     expect(blocks.some((b) => b.type === 'svg')).toBe(false)
   })
 
+  it('显式小渲染尺寸的图标（viewBox 坐标系很大）被跳过——iconify/Kimi 工具栏图标 width=16 viewBox=1024', () => {
+    // 回归：Kimi 表格工具栏下载/复制图标 `width=16 height=16 viewBox="0 0 1024 1024"`（path 复杂、形状≥1），
+    //   旧判据据 viewBox max≥48 判「大」→ 当内容图保留 → PDF fit 放大到整页（用户看到「放大的图标」）。
+    const icon = `<svg class="iconify" width="16" height="16" viewBox="0 0 1024 1024"><path d="M516 85c89 0 171 13 232 37 30 12 57 26 77 45 20 18 36 43 36 74v354l0 77c0 30-16 55-36 75-20 18-47 33-77 45-23 12-142 37-232 37s-171-13-232-37c-30-12-57-26-77-45z"/></svg>`
+    const blocks = blocksOf(`<div class="markdown"><p>表格如下</p>${icon}<table><tr><td>a</td></tr></table></div>`)
+    expect(blocks.some((b) => b.type === 'svg')).toBe(false)
+    expect(blocks.some((b) => b.type === 'table')).toBe(true)
+  })
+
   it('清洗掉 script / 事件处理器', () => {
     const blocks = blocksOf(`<div class="markdown"><svg viewBox="0 0 100 100" onload="x()"><script>alert(1)</script><rect width="100" height="100"/><path d="M0 0"/><circle cx="1" cy="1" r="1"/><line x1="0" y1="0" x2="1" y2="1"/></svg></div>`)
     const svg = blocks.find((b): b is SvgBlock => b.type === 'svg')

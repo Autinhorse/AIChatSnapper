@@ -15,6 +15,10 @@ import type { DOMAdapter } from './types'
 const MESSAGE_SEL = '.segment-container'
 const USER_CONTENT = '.user-content'
 const ASSIST_CONTENT = '.markdown'
+// Kimi 表格渲染带一条工具栏 header.table-actions（含 .table-title「segment.table」未译 i18n key +
+// 下载/复制图标按钮 + 「common.copy」文案）→ 在 .markdown 内，bodyBlocks 会把这些 UI 噪音当正文抽出
+// （文字泄漏 + 图标 SVG 被放大）。抽取前按选择器剥掉（克隆删除、不动 live 页面）。
+const NOISE_SEL = '.table-actions'
 
 const roleOf = (el: HTMLElement): Role => (el.querySelector(USER_CONTENT) ? 'user' : 'assistant')
 
@@ -59,7 +63,7 @@ export const kimiAdapter: DOMAdapter = {
         selector: MESSAGE_SEL,
         roleOf,
         contentOf: (el, role) => {
-          const blocks = role === 'user' ? userBlocks(el) : bodyBlocks(el, ASSIST_CONTENT) // 全取顶层正文容器（防多段丢内容）
+          const blocks = role === 'user' ? userBlocks(el) : bodyBlocks(el, ASSIST_CONTENT, NOISE_SEL) // 全取顶层正文容器（防多段丢内容）+ 剥表格工具栏噪音
           segmentImages(el, blocks) // 补抓 .markdown 之外的工具结果图/附件图（image-main）
           return blocks
         },

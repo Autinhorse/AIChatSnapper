@@ -9,12 +9,31 @@ import { loadSettings } from '@/shared/settings'
 import { applyLocaleSetting } from '@/shared/i18n'
 import { fetchImageAsDataUrl, imageElementToDataUrl } from '@/shared/image-fetch'
 
-/** 在页面里找与给定 URL 对应、且已加载完成的 `<img>`（供读像素绕过签名图 fetch 被拒）。 */
-function findLoadedImg(url: string): HTMLImageElement | null {
+/** 在页面里找与给定 URL 对应的 `<img>`（不论是否加载完成；就绪由 ensureImgDecoded 负责）。 */
+function findImgEl(url: string): HTMLImageElement | null {
   for (const im of Array.from(document.images)) {
-    if (im.complete && im.naturalWidth && (im.src === url || im.currentSrc === url || im.getAttribute('src') === url)) return im
+    if (im.src === url || im.currentSrc === url || im.getAttribute('src') === url) return im
   }
   return null
+}
+
+/**
+ * 确保 `<img>` 解码就绪再读像素。Kimi 等平台的内容图（工具结果图/插图）是 `loading="lazy"`——滚出视口
+ * 时未解码（`complete=false` / `naturalWidth=0`），即便导出时滚过一遍，读像素的时刻也可能尚未就绪 →
+ * `imageElementToDataUrl` 直接返回 null、退占位。修：取像素前强制 `loading="eager"` 触发加载 + `decode()`
+ * 等解码完成（最多 ~4s 防个别图挂死）。对已就绪的图立即返回、不等待。
+ */
+async function ensureImgDecoded(img: HTMLImageElement | null): Promise<void> {
+  if (!img || (img.complete && img.naturalWidth)) return
+  try {
+    if (img.loading === 'lazy') img.loading = 'eager' // 触发懒加载图立即加载
+  } catch {
+    /* 只读属性环境忽略 */
+  }
+  await Promise.race([
+    img.decode().catch(() => {}), // 解码完成（或失败静默）即继续
+    new Promise<void>((r) => setTimeout(r, 4000)),
+  ])
 }
 
 /** URL 是否与当前页面同源（blob: 等解析到页面源也算同源）。 */
@@ -69,12 +88,21 @@ async function handle(msg: ContentRequest): Promise<ContentResponse> {
       const map: Record<string, { dataUrl: string; bytes: number }> = {}
       let viaPixels = 0
       for (const url of msg.urls) {
-        const el = findLoadedImg(url)
+        const el = findImgEl(url)
+        await ensureImgDecoded(el) // 懒加载图先强制加载 + 解码就绪，再读像素（Kimi 工具图 loading=lazy）
         let r = await imageElementToDataUrl(el)
         if (r) viaPixels++
         else if (isSameOrigin(url)) r = await fetchImageAsDataUrl(url, ['include'], (m) => console.warn('[AIChatSnapper] 页面取图 ' + m))
         if (r) map[url] = r
-        else console.warn(`[AIChatSnapper] 页面取图未果 ${url.slice(0, 90)} → ${el ? '找到<img>但读像素失败（跨域 canvas 污染?）' : '页面无匹配的已加载<img>'}`)
+        else {
+          // 三态诊断：无元素 / 找到但未解码（懒加载没就绪） / 找到且就绪但读像素失败（跨域 canvas 污染）。
+          const why = !el
+            ? '页面无匹配 <img>'
+            : !(el.complete && el.naturalWidth)
+              ? `<img> 未就绪（complete=${el.complete} natW=${el.naturalWidth} loading=${el.loading}）`
+              : '读像素失败（跨域 canvas 污染 → 退 SW fetch）'
+          console.warn(`[AIChatSnapper] 页面取图未果 ${url.slice(0, 90)} → ${why}`)
+        }
       }
       console.log(`[AIChatSnapper] 页面取图：${Object.keys(map).length}/${msg.urls.length}（像素 ${viaPixels}）`)
       return { type: 'IMAGES_FETCHED', map }

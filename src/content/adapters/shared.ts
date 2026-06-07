@@ -18,7 +18,7 @@ import type { ExtractOptions } from './types'
  * 零匹配 → 退回整体 `domToBlocks(el)`（绝不丢内容）；只有一个容器时与单数行为等价（安全无回退风险）。
  * @param excludeSelector 可选：抽取前剥掉容器内匹配该选择器的【平台 UI 噪音】（如千问图片悬浮操作菜单
  *   `[class*="popMenuItem"]` 的「添加到对话/下载」）。克隆子树后删除，**不改动 live 页面**（图片字节取用
- *   走 live document 的 `findLoadedImg`，克隆只影响本次内容抽取、img 的 src 字符串保留不受影响）。
+ *   走 live document 的 `findImgEl`，克隆只影响本次内容抽取、img 的 src 字符串保留不受影响）。
  */
 export function bodyBlocks(el: HTMLElement, selector: string, excludeSelector?: string): ContentBlock[] {
   const bodies = Array.from(el.querySelectorAll<HTMLElement>(selector)).filter(

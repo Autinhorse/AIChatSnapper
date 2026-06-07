@@ -114,6 +114,11 @@ function svgContentBlock(el: Element): ContentBlock | null {
   // 尺寸/复杂度启发式：内容图（图表/插画）保留；图标（≤一两个 path 且 <48px）跳过。
   const w = parseFloat(el.getAttribute('width') ?? '0')
   const h = parseFloat(el.getAttribute('height') ?? '0')
+  // ❗显式小渲染尺寸 = UI 图标，直接跳过（即便 viewBox 坐标系很大）。iconify/Material 等图标库普遍用
+  //   `0 0 1024 1024`/`0 0 24 24` 的 viewBox 但实际只渲 16/24px（如 Kimi 表格工具栏的下载/复制图标
+  //   `width=16 height=16 viewBox="0 0 1024 1024"`）→ 不能据 viewBox 判「大」，否则图标被当内容图、PDF
+  //   fit 放大到页宽。仅当宽高都显式给出且都 <48 才判图标（content 插画总有一维 ≥48 或无显式尺寸）。
+  if (w > 0 && h > 0 && w < 48 && h < 48) return null
   let big = w >= 48 && h >= 48
   if (!big) {
     const vb = (el.getAttribute('viewBox') ?? '').split(/[\s,]+/).map(Number)

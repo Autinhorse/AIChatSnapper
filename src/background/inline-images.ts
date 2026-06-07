@@ -62,17 +62,22 @@ export async function inlineImages(conv: Conversation, ctx?: { tabId?: number; t
     }
   }
 
+  // ChatGPT backend-api 签名图（chatgpt.com/backend-api/estuary?sig=…）：SW fetch 缺 Referer/Sec-Fetch 头
+  // 被 Cloudflare 挂 15s 超时 / 403，必须由 content script 读 <img> 像素，SW 不重试。
+  // 其他「看起来同源、实际 302 重定向到跨域 CDN」的图（如 Kimi apiv2-files/sign-obj/ → *.moonshot.cn CDN）：
+  // content fetch 受页面 CORS 限制失败（TypeError）、canvas 被污染；SW + host_permissions 跟随重定向可取到。
+  const SKIP_SW_RE = /chatgpt\.com\/backend-api\/estuary/
+
   let total = 0
   let ok = 0
   for (const b of blocks) {
     if (total >= MAX_TOTAL_BYTES) break
     let got: { dataUrl: string; bytes: number } | null = fromTab.get(b.src) ?? null
-    if (!got && safeOrigin(b.src) !== pageOrigin) {
-      // 跨域图且 content 读像素没拿到（污染/无元素）→ SW 两段式凭据兜底（include 绕 host_permissions + cookie；
-      // 失败 omit 取公共 CORS 图，免白名单）。
+    if (!got && !SKIP_SW_RE.test(b.src)) {
+      // content 未取到（canvas 污染 / 重定向跨域 CDN / 跨域无 CORS）→ SW 两段式凭据兜底。
+      // include：跟随重定向 + 携带 cookie（签名图需要）；omit：公共 CORS 图（ACAO:*，免白名单）。
       got = await fetchImageAsDataUrl(b.src, ['include', 'omit'], (m) => console.warn('[AIChatSnapper] ' + m))
     }
-    // 同源图 content 没取到（页面未就绪等）→ 不在 SW 重试（会被 Cloudflare 挂起 15s）→ 退占位。
     if (got && total + got.bytes <= MAX_TOTAL_BYTES) {
       b.src = got.dataUrl
       total += got.bytes
