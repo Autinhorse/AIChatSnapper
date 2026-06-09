@@ -1,12 +1,12 @@
 # Privacy Policy — AI Chat Snapper
 
 **Effective date:** 2026-06-01
-**Last updated:** 2026-06-01
+**Last updated:** 2026-06-10
 
-This Privacy Policy explains how the **AI Chat Snapper** browser extension ("the Extension", "we", "us") handles information. AI Chat Snapper lets you export your AI chat conversations (from ChatGPT, Claude, and Gemini) to PDF, Word (.docx), Markdown, plain text, JSON, and image formats, and — only when you choose to — send them to your own Notion workspace or Google Drive / Google Docs.
+This Privacy Policy explains how the **AI Chat Snapper** browser extension ("the Extension", "we", "us") handles information. AI Chat Snapper lets you export your AI chat conversations (from ChatGPT, Claude, Gemini, DeepSeek, Grok, Perplexity, Doubao, Kimi, Mistral, and Qwen) to PDF, Word (.docx), Markdown, plain text, JSON, and image formats, and — only when you choose to — send them to your own Notion workspace, Google Drive / Google Docs, or Obsidian vault.
 
 > Product page: https://browserextensions.co/aichatsnapper
-> Contact: support@browserextensions.co  <!-- TODO: replace with your real support email -->
+> Contact: support@browserextensions.co
 
 ---
 
@@ -23,7 +23,7 @@ This Privacy Policy explains how the **AI Chat Snapper** browser extension ("the
 
 The Extension accesses the following, **only while you actively use it**:
 
-- **Conversation content on supported AI sites.** When you click "export", the Extension reads the conversation currently shown on the active tab (`chatgpt.com`, `chat.openai.com`, `claude.ai`, `gemini.google.com`) in order to convert it into your chosen format. This content is processed in memory on your device for the duration of the export and is not retained by us.
+- **Conversation content on supported AI sites.** When you click "export", the Extension reads the conversation currently shown on the active tab — on the supported AI platforms only: `chatgpt.com`, `chat.openai.com`, `claude.ai`, `gemini.google.com`, `chat.deepseek.com`, `grok.com`, `www.perplexity.ai`, `www.doubao.com`, `www.kimi.com`, `kimi.moonshot.cn`, `chat.mistral.ai`, `www.qianwen.com`, `qianwen.com`, `www.tongyi.com`, `tongyi.com`, and `chat.qwen.ai` — in order to convert it into your chosen format. This content is processed in memory on your device for the duration of the export and is not retained by us.
 - **Your settings.** Your chosen format, filename template, PDF options, interface language, and (if you configure them) your Notion integration token and chosen Notion parent page. These are stored locally (see Section 6).
 - **The page title and URL of the active tab**, used to detect the platform and to fill in export metadata (e.g., the document title).
 
@@ -68,6 +68,7 @@ When a conversation contains CJK (Chinese/Japanese/Korean) text, the Extension d
 - **`identity`** — to perform Google OAuth for the optional Google Docs upload.
 - **Host access to `https://api.notion.com/*`** — only to call the Notion API when you export to Notion.
 - **Host access to `https://www.googleapis.com/*`** — only to upload to your Google Drive when you export to Google Docs.
+- **Optional host access to image CDNs** (e.g. `*.oaiusercontent.com`, `*.googleusercontent.com`, `assets.grok.com`, `*.byteimg.com`, `*.aliyuncs.com`, and other per‑platform image hosts) — **requested on demand, never at install time**. When you export a conversation that contains images hosted on one of these cross‑origin CDNs, the Extension asks for access to that platform's image host **only** so it can fetch the image bytes and embed them into your exported file. Permission is requested per platform, the first time you export an image from it, and you can decline — in which case the image is replaced with a placeholder and the export still completes. No conversation content is sent anywhere; only a request for the image you are exporting is made.
 
 ---
 
@@ -125,4 +126,4 @@ We may update this Privacy Policy from time to time (for example, if we add a fe
 
 If you have any questions about this Privacy Policy or your data, contact us at:
 
-**support@browserextensions.co**  <!-- TODO: replace with your real support email -->
+**support@browserextensions.co**

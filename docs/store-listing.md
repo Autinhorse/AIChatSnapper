@@ -128,6 +128,7 @@ Paste one justification per permission in the developer dashboard.
 | `identity` | Perform Google OAuth so the user can upload an export to their own Google Drive (Google Docs feature). |
 | Host: `https://api.notion.com/*` | Call the Notion API to write the conversation to the user's own Notion workspace, only when the user exports to Notion. |
 | Host: `https://www.googleapis.com/*` | Upload the exported document to the user's own Google Drive, only when the user exports to Google Docs. |
+| Optional hosts: per‑platform image CDNs (e.g. `*.oaiusercontent.com`, `*.googleusercontent.com`, `assets.grok.com`, `*.byteimg.com`, `*.aliyuncs.com`) | Requested on demand (never at install). When the user exports a conversation containing images hosted on a cross‑origin CDN, fetch those image bytes to embed them into the exported file. Requested per platform on first image export; if declined, the image is shown as a placeholder and the export still completes. |
 
 ### Remote code
 
