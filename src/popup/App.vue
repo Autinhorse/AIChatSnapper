@@ -421,7 +421,9 @@ onMounted(async () => {
       {{ t('popup.copyDiagnostics') }}
     </button>
 
-    <div class="mt-3 grid grid-cols-6 gap-1">
+    <!-- ⬇ 下载文件组：格式选择器只作用于本组（导出/预览/选择导出落盘）。 -->
+    <p class="mt-3 mb-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-500">↓ {{ t('popup.groupDownload') }}</p>
+    <div class="grid grid-cols-6 gap-1">
       <button
         v-for="f in FORMATS"
         :key="f.value"
@@ -455,27 +457,30 @@ onMounted(async () => {
     >
       {{ t('popup.selectiveExport') }}
     </button>
+
+    <!-- ↗ 直送应用组：各按钮用固定的原生格式（无视上面的格式选择器）→ 副标题明示，消除「跟随选择」错觉。 -->
+    <p class="mt-3 mb-1 pt-2 border-t border-neutral-800 text-[10px] font-semibold uppercase tracking-wider text-neutral-500">↗ {{ t('popup.groupSend') }}</p>
     <button
       v-if="notionConfigured"
-      class="mt-2 w-full rounded-lg border border-neutral-600 text-neutral-200 hover:bg-neutral-800 transition py-2 text-sm font-medium disabled:opacity-40"
+      class="w-full rounded-lg border border-neutral-600 text-neutral-200 hover:bg-neutral-800 transition py-2 text-sm font-medium disabled:opacity-40"
       :disabled="!canExport || busy"
       @click="exportNotion"
     >
-      {{ t('notion.exportTo') }}
-    </button>
-    <button
-      class="mt-2 w-full rounded-lg border border-neutral-600 text-neutral-200 hover:bg-neutral-800 transition py-2 text-sm font-medium disabled:opacity-40"
-      :disabled="!canExport || busy"
-      @click="exportGoogleDocs"
-    >
-      {{ t('gdocs.exportTo') }}
+      {{ t('notion.exportTo') }}<span class="font-normal text-neutral-400"> · {{ t('popup.fmtBlocks') }}</span>
     </button>
     <button
       class="mt-2 w-full rounded-lg border border-neutral-600 text-neutral-200 hover:bg-neutral-800 transition py-2 text-sm font-medium disabled:opacity-40"
       :disabled="!canExport || busy"
       @click="exportObsidian"
     >
-      {{ t('obsidian.exportTo') }}
+      {{ t('obsidian.exportTo') }}<span class="font-normal text-neutral-400"> · Markdown</span>
+    </button>
+    <button
+      class="mt-2 w-full rounded-lg border border-neutral-600 text-neutral-200 hover:bg-neutral-800 transition py-2 text-sm font-medium disabled:opacity-40"
+      :disabled="!canExport || busy"
+      @click="exportGoogleDocs"
+    >
+      {{ t('gdocs.exportTo') }}<span class="font-normal text-neutral-400"> · Word → Doc</span>
     </button>
     <div class="mt-2 flex items-center justify-between text-xs">
       <button class="text-neutral-400 hover:text-neutral-200 transition disabled:opacity-40" :disabled="busy" @click="probe">
