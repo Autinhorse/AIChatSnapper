@@ -63,6 +63,29 @@ describe('buildDocx', () => {
   })
 })
 
+describe('品牌页眉/页脚', () => {
+  const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  const logo: DocxImage = { data: pngBytes, width: 18, height: 18, type: 'png' }
+  const withModel: Conversation = { ...conv, model: 'claude-opus-4' }
+
+  it('注入 logo + 模型 → 含页眉图片的 docx 能 pack 且体积更大', async () => {
+    const plain = await Packer.toBuffer(buildDocx(withModel, { brand: { config: { header: false, footer: { showModel: true, showSourceLink: true, showPageNumber: true } } } }))
+    const branded = await Packer.toBuffer(buildDocx(withModel, { version: '0.19.22', brand: { website: logo, plugin: logo } }))
+    expect(branded.byteLength).toBeGreaterThan(plain.byteLength) // 页眉两张图 → 媒体关系+字节
+  })
+
+  it('logo 缺失时只出文字超链接页眉，仍能 pack', async () => {
+    const buf = await Packer.toBuffer(buildDocx(withModel))
+    expect(buf.byteLength).toBeGreaterThan(1000)
+  })
+
+  it('header:false（付费可关）时不出页眉，仍能 pack', async () => {
+    const doc = buildDocx(withModel, { brand: { config: { header: false, footer: { showModel: true, showSourceLink: false, showPageNumber: true } } } })
+    const buf = await Packer.toBuffer(doc)
+    expect(buf.byteLength).toBeGreaterThan(0)
+  })
+})
+
 describe('math in docx', () => {
   const mathConv: Conversation = {
     ...conv,

@@ -6,6 +6,8 @@ import { Packer } from 'docx'
 import { buildDocDefinition } from '@/shared/pdf/doc-definition'
 import type { MathRenderer } from '@/shared/pdf/doc-definition'
 import { buildDocx, type MathPng, type DocxImage } from '@/shared/docx/doc-builder'
+import { getBrandAssets } from './brand-assets'
+import { resolveBranding } from '@/shared/branding'
 import { conversationHasCJK, conversationHasCode } from '@/shared/cjk'
 import type { ContentBlock, Conversation } from '@/shared/conversation'
 import type { OffscreenRequest, OffscreenResponse } from '@/shared/messages'
@@ -17,6 +19,19 @@ const pm = pdfMake as unknown as {
   createPdf(dd: unknown): { getBlob(cb: (blob: Blob) => void): void }
 }
 pm.vfs = vfs as unknown as Record<string, string>
+// 显式注册默认 Roboto（normal/bold/italics/bolditalics）。⚠ 不能依赖 pdfmake 的隐式默认：
+// ensureCjkFont/ensureMonoFont 用 `pm.fonts = {...pm.fonts, X}` 重建字体字典，若 Roboto 未显式存在就被丢掉
+// → 英文对话（defaultStyle.font='Roboto'）一遇粗体（标题/表头等，几乎每篇都有）即报
+// "Font 'Roboto' in style 'bold' is not defined" → 抛在异步 getBlob 里 → 离屏未捕获崩溃 → 通道关闭。
+// 中文对话用 NotoSansSC（下方已显式注册含 bold），故长期只测中文从未暴露此坑。vfs 自带这 4 个 ttf。
+pm.fonts = {
+  Roboto: {
+    normal: 'Roboto-Regular.ttf',
+    bold: 'Roboto-Medium.ttf',
+    italics: 'Roboto-Italic.ttf',
+    bolditalics: 'Roboto-MediumItalic.ttf',
+  },
+}
 
 // ── 按需 CJK 字体（方案 A：检测到中文才下载，缓存后离线）────────────────────
 // ⚠️ URL 先用公共 CDN（jsDelivr/expo-google-fonts 的真 TTF），日后可换自托管到 browserextensions.co。
@@ -47,13 +62,27 @@ function abToBase64(buf: ArrayBuffer): string {
   return btoa(bin)
 }
 
-/** 取字体字节：先查 CacheStorage，未命中再联网下载并缓存（之后离线）。 */
+// 字体首次下载超时：网络抖动（ERR_NETWORK_CHANGED）/ 断网（ERR_INTERNET_DISCONNECTED）时 fetch 可能【挂起不返回】
+// → 离屏 RENDER_PDF 迟迟不应答 → popup 等到通道关闭、报通用「message channel closed」天书。加超时把「挂死」
+// 转成明确的网络错误（offscreen 监听器会把它作为 ERROR 应答回 popup），用户得到「请联网后重试」而非天书。
+const FONT_FETCH_TIMEOUT_MS = 20_000
+
+/** 取字体字节：先查 CacheStorage，未命中再联网下载并缓存（之后离线）。无网/网络抖动 → 明确报错（不挂死）。 */
 async function loadFontBytes(url: string): Promise<ArrayBuffer> {
   const cache = await caches.open(CJK_CACHE)
   let res = await cache.match(url)
   if (!res) {
-    res = await fetch(url, { mode: 'cors' })
-    if (!res.ok) throw new Error(`中文字体下载失败 (${res.status})`)
+    const ctl = new AbortController()
+    const timer = setTimeout(() => ctl.abort(), FONT_FETCH_TIMEOUT_MS)
+    try {
+      res = await fetch(url, { mode: 'cors', signal: ctl.signal })
+    } catch {
+      // fetch 直接 reject（断网/CORS）或被 abort（超时/网络抖动）→ 统一归为「需联网」，避免挂死成通道关闭错误。
+      throw new Error('首次导出需联网下载字体（仅首次，缓存后即可离线），请检查网络后重试')
+    } finally {
+      clearTimeout(timer)
+    }
+    if (!res.ok) throw new Error(`字体下载失败 (${res.status})，请稍后重试`)
     await cache.put(url, res.clone())
   }
   return res.arrayBuffer()
@@ -120,11 +149,13 @@ async function renderPdf(msg: Extract<OffscreenRequest, { type: 'RENDER_PDF' }>)
     }
   }
   const renderMath = await getMathRenderer()
+  const brand = await getBrandAssets() // best-effort：失败则 logo 缺省，页眉降级为纯文字链接
   const docDefinition = buildDocDefinition(msg.conversation, {
     ...msg.options,
     font: cjk ? 'NotoSansSC' : 'Roboto',
     monoFont: mono,
     renderMath,
+    brand: { website: brand.website?.dataUrl, plugin: brand.plugin?.dataUrl, config: resolveBranding() },
   })
   // 运行时的 pdfmake UMD getBlob 是回调式（与 @types 的 Promise 签名不符）——以运行时为准。
   const blob = await new Promise<Blob>((resolve, reject) => {
@@ -252,12 +283,14 @@ async function buildSvgMap(conv: Conversation): Promise<Map<string, MathPng>> {
 
 async function renderDocx(msg: Extract<OffscreenRequest, { type: 'RENDER_DOCX' }>): Promise<OffscreenResponse> {
   console.log(`[AIChatSnapper] 渲染 Word：${msg.conversation.messages.length} 条消息`)
-  const [mathMap, imageMap, svgMap] = await Promise.all([buildMathMap(msg.conversation), buildImageMap(msg.conversation), buildSvgMap(msg.conversation)])
+  const [mathMap, imageMap, svgMap, brand] = await Promise.all([buildMathMap(msg.conversation), buildImageMap(msg.conversation), buildSvgMap(msg.conversation), getBrandAssets()])
   const doc = buildDocx(msg.conversation, {
     version: msg.options?.version,
+    locale: msg.options?.locale,
     renderMath: (tex) => mathMap.get(tex) ?? null,
     renderImage: (src) => imageMap.get(src) ?? null,
     renderSvg: (svg) => svgMap.get(svg) ?? null,
+    brand: { website: brand.website?.docx, plugin: brand.plugin?.docx, config: resolveBranding() },
   })
   const blob = await Packer.toBlob(doc)
   console.log(`[AIChatSnapper] Word 完成：${(blob.size / 1024).toFixed(0)} KB（内嵌图 ${imageMap.size} / SVG ${svgMap.size}）`)
@@ -266,11 +299,13 @@ async function renderDocx(msg: Extract<OffscreenRequest, { type: 'RENDER_DOCX' }
 
 // Google Docs 上传（M15）：SW 拿不到离屏 blob URL → 离屏渲 docx 后返回 base64 字节给 SW 上传 Drive。
 async function renderDocxB64(msg: Extract<OffscreenRequest, { type: 'RENDER_DOCX_B64' }>): Promise<OffscreenResponse> {
-  const [mathMap, imageMap, svgMap] = await Promise.all([buildMathMap(msg.conversation), buildImageMap(msg.conversation), buildSvgMap(msg.conversation)])
+  const [mathMap, imageMap, svgMap, brand] = await Promise.all([buildMathMap(msg.conversation), buildImageMap(msg.conversation), buildSvgMap(msg.conversation), getBrandAssets()])
   const doc = buildDocx(msg.conversation, {
+    locale: msg.options?.locale,
     renderMath: (tex) => mathMap.get(tex) ?? null,
     renderImage: (src) => imageMap.get(src) ?? null,
     renderSvg: (svg) => svgMap.get(svg) ?? null,
+    brand: { website: brand.website?.docx, plugin: brand.plugin?.docx, config: resolveBranding() },
   })
   const b64 = await Packer.toBase64String(doc)
   return { type: 'DOCX_B64', b64 }
@@ -284,10 +319,16 @@ async function renderImage(msg: Extract<OffscreenRequest, { type: 'RENDER_IMAGE'
   const { buildCardHtml } = await import('@/shared/preview')
   const html2canvas = (await import('html2canvas')).default
   const width = msg.options?.width ?? 720
+  const brand = await getBrandAssets() // best-effort：失败则署名只出文字链接
   const host = document.createElement('div')
   // 离屏但需参与布局（不能 display:none，否则 html2canvas 量不到尺寸）。
   host.setAttribute('style', `position:fixed; left:-99999px; top:0; width:${width}px; z-index:-1;`)
-  host.innerHTML = buildCardHtml(msg.conversation, { width, theme: msg.options?.theme })
+  host.innerHTML = buildCardHtml(msg.conversation, {
+    width,
+    theme: msg.options?.theme,
+    locale: msg.options?.locale,
+    brand: { website: brand.website?.dataUrl, plugin: brand.plugin?.dataUrl },
+  })
   document.body.appendChild(host)
   try {
     const card = host.firstElementChild as HTMLElement

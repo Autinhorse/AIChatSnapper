@@ -64,7 +64,8 @@ describe('SVG 块各格式导出', () => {
   })
 
   it('TXT 用文本占位', () => {
-    expect(serialize(conv, 'txt').content).toContain('矢量图形')
+    expect(serialize(conv, 'txt', 'zh').content).toContain('矢量图形')
+    expect(serialize(conv, 'txt', 'en').content).toContain('Vector graphic')
   })
 
   it('预览 HTML 渲染 SVG', () => {

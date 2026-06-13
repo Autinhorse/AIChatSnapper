@@ -11,6 +11,7 @@
 
 import type { Conversation, ContentBlock } from '@/shared/conversation'
 import { fetchImageAsDataUrl } from '@/shared/image-fetch'
+import { isFaviconSrc } from '@/shared/image-hosts'
 import { sendToTab } from '@/shared/messages'
 
 const MAX_IMAGES = 40
@@ -22,7 +23,8 @@ function collectImageBlocks(conv: Conversation): Extract<ContentBlock, { type: '
     for (const b of blocks) {
       if (b.type === 'image') {
         // http(s)：跨域 CDN 走 SW / 同源走 content；blob:（Gemini 生成图）只能在页面上下文读 → content script。
-        if (/^(https?:|blob:)/i.test(b.src)) out.push(b)
+        // favicon / 站点图标服务图（引文来源小图标）跳过——无 CORS 头取字节必失败、只刷报错（抽取一般已滤，双保险）。
+        if (/^(https?:|blob:)/i.test(b.src) && !isFaviconSrc(b.src)) out.push(b)
       } else if (b.type === 'quote' || b.type === 'thinking') walk(b.blocks)
     }
   }

@@ -15,3 +15,10 @@
 
 * **有序列表「编号实例随用随建」才能每个列表从 1 重数**：docx 的编号靠 `Document.numbering.config[]` 里的 `reference` + 段落 `numbering:{reference,level}`。**多个有序列表若共用一个 reference 会连续计数**（第二个列表从上一个的末位 +1 继续）。解法：walker 每遇到一个有序 `ListBlock` 就 `ol-${counter++}` 生成**独立 reference**（各含一个 level0 DECIMAL 配置），该列表所有项用它 → 天然每列表重 1。嵌套有序子列表也各自新 reference + 段落左缩进体现层级（不用 docx 多级编号，省去跨 reference 的 level 协调）。无序列表用内置 `bullet:{level}`（原生支持层级缩进，无需 numbering）。
 
+
+* **✅ 品牌页眉/页脚（V0.19.22）**：页眉 = 网站 logo+名 / 插件 logo+名（可点超链接），页脚 = TabStops 三段（左模型 · 中页号 · 右「原始链接」）。要点：
+  * **页眉图标用 `ImageRun` + 文字用 `ExternalHyperlink`**：一个 `Header` 里一个 `Paragraph`，children 依次 `ImageRun(logo) + ExternalHyperlink(名→url)`，两组之间塞几个空格 `TextRun` 分隔。logo 缺失（offscreen 注入失败）则只放超链接文字、不崩。logo 字节复用既有 `DocxImage`（`image-data.ts` 同结构），由 offscreen `brand-assets.ts` 预解析（display 高 ~18px）注入——`buildDocx` 保持纯函数。
+  * **页脚三段对齐用 `TabStops`，position 必须按真实内容宽算**：`tabStops:[{type:CENTER,position:W/2},{type:RIGHT,position:W}]` + children 间用 `	` 分隔。`W` = 页宽 − 左右页边距（twip）。**因此 section 要显式设 `size`**（本品锁 A4 `11906x16838`，content=11906−900−900=10106twip）——否则 docx 默认页宽未知、tab 落点错位。`TabStopPosition.MAX` 是为默认 Letter 内容宽设的常量，与自定义 900twip 边距不匹配，别用。
+  * **有页眉时抬高 `page.margin.top` 并设 `margin.header`**：Word 默认 header 距顶 ~708twip、body top 720 会重叠 → 有品牌页眉时 top 抬到 1134、header 设 567（否则页眉压正文首行）。
+  * **超链接样式跟随既有 `inlineRuns`**：`new TextRun({ color: C_LINK, underline: {} })`，不用 `style:'Hyperlink'`（那要文档预注册 Hyperlink 样式）。
+  * **付费预留**：同 PDF，读 `BrandingConfig`（`shared/branding.ts`），免费版恒 `DEFAULT_BRANDING`；`header:false` 关页眉（连带不抬 margin、不出 `headers`）、`footer.show*` 关各段。

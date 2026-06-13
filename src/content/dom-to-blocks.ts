@@ -7,6 +7,7 @@
 // 「注入函数自包含约束」只针对 executeScript/toString 注入的代码（本项目此处不涉及）。
 
 import type { ContentBlock, HeadingBlock, ListItem, TableBlock } from '@/shared/conversation'
+import { isFaviconSrc } from '@/shared/image-hosts'
 
 /** 把元素的内联内容转成内联 Markdown 文本（粗斜体/代码/链接/删除线/公式就地保留）。 */
 export function inlineToText(node: Node): string {
@@ -102,7 +103,7 @@ function isScreenReaderOnly(el: HTMLElement): boolean {
 function pushContentImages(out: ContentBlock[], el: HTMLElement): void {
   for (const img of Array.from(el.querySelectorAll('img'))) {
     const src = img.getAttribute('src') ?? ''
-    if (/^(https?:|blob:|data:)/i.test(src) && !/\.svg($|\?)/i.test(src)) {
+    if (/^(https?:|blob:|data:)/i.test(src) && !/\.svg($|\?)/i.test(src) && !isFaviconSrc(src)) {
       out.push({ type: 'image', src, alt: img.getAttribute('alt') ?? '' })
     }
   }
@@ -295,9 +296,12 @@ function pushBlock(out: ContentBlock[], el: HTMLElement): void {
     case 'table':
       out.push(tableBlock(el))
       break
-    case 'img':
-      out.push({ type: 'image', src: el.getAttribute('src') ?? '', alt: el.getAttribute('alt') ?? '' })
+    case 'img': {
+      // favicon / 站点图标服务图（搜索引文来源小图标）非内容、取字节必失败 → 不收。
+      const imgSrc = el.getAttribute('src') ?? ''
+      if (!isFaviconSrc(imgSrc)) out.push({ type: 'image', src: imgSrc, alt: el.getAttribute('alt') ?? '' })
       break
+    }
     case 'hr':
       break
     default: {

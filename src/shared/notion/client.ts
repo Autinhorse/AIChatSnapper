@@ -2,6 +2,7 @@
 // 限速（~3 req/s）+ 429 重试 + 单次 ≤100 顶层块分批。Token 由调用方传入（BYOK，本地存）。
 
 import type { Conversation } from '@/shared/conversation'
+import type { LocaleCode } from '@/shared/i18n'
 import { buildNotionBlocks, type NotionBlock } from './blocks'
 
 const API = 'https://api.notion.com/v1'
@@ -110,8 +111,8 @@ async function appendChildren(token: string, blockId: string, children: NotionBl
 }
 
 /** 把对话写入 Notion：在父页面下建子页面 + 分批 append 原生块。返回新页面 URL。 */
-export async function exportToNotion(token: string, parentPageId: string, conv: Conversation): Promise<string> {
-  const all = buildNotionBlocks(conv)
+export async function exportToNotion(token: string, parentPageId: string, conv: Conversation, locale: LocaleCode = 'en'): Promise<string> {
+  const all = buildNotionBlocks(conv, locale)
   const first = all.slice(0, MAX_CHILDREN)
   const page = await createPage(token, parentPageId, conv.title, first)
   for (let i = MAX_CHILDREN; i < all.length; i += MAX_CHILDREN) {

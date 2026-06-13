@@ -8,9 +8,10 @@ import { ensureImageHostAccess } from '@/shared/permissions'
 import { buildBase, loadSettings } from '@/shared/settings'
 import { esc, previewBodyHtml } from '@/shared/preview'
 import { platformName } from '@/shared/serializers/common'
+import type { LocaleCode } from '@/shared/i18n'
 import { conversationHasArabic } from '@/shared/cjk'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const PAYLOAD_KEY = 'previewPayload'
 const FORMATS: { value: ExportFormat; label: string; ext: string }[] = [
@@ -48,7 +49,7 @@ function localToIso(local: string): string {
 const ext = computed(() => FORMATS.find((f) => f.value === format.value)?.ext ?? 'pdf')
 
 // 预览正文（消息不随元数据变；标题/前言/时间在预览头部单独反映）。
-const bodyHtml = computed(() => (conv.value ? previewBodyHtml(conv.value) : ''))
+const bodyHtml = computed(() => (conv.value ? previewBodyHtml(conv.value, locale.value as LocaleCode) : ''))
 const prefaceHtml = computed(() =>
   preface.value.trim()
     ? preface.value
@@ -172,7 +173,7 @@ async function doExport(): Promise<void> {
       <!-- 右：只读预览 -->
       <main v-if="ready && conv" class="bg-white rounded-xl border border-neutral-200 p-8 shadow-sm">
         <h2 class="text-2xl font-bold">{{ title }}</h2>
-        <p class="text-xs text-neutral-500 mt-1">{{ platformName(conv.platform) }} · {{ conv.url }}</p>
+        <p class="text-xs text-neutral-500 mt-1">{{ platformName(conv.platform, locale as LocaleCode) }} · {{ conv.url }}</p>
         <p class="text-xs text-neutral-500">{{ localTime.replace('T', ' ') }}</p>
         <!-- eslint-disable-next-line vue/no-v-html -->
         <div v-if="prefaceHtml" class="preview-preface mt-4 text-neutral-600 italic" v-html="prefaceHtml"></div>

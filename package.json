@@ -1,7 +1,7 @@
 {
   "name": "AIChat-snapper",
   "private": true,
-  "version": "0.19.21",
+  "version": "0.19.31",
   "type": "module",
   "description": "Export ChatGPT, Claude, Gemini, DeepSeek & more to PDF, Word, Markdown & image — 100% locally. Or to Obsidian, Notion, Google Docs.",
   "scripts": {
@@ -10,6 +10,8 @@
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
     "icons": "node scripts/gen-icons.mjs",
+    "brand": "node scripts/gen-brand.mjs",
+    "settings-doc": "node scripts/gen-settings-doc.mjs",
     "preview": "vite preview",
     "postinstall": "patch-package"
   },

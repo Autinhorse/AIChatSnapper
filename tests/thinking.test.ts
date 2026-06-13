@@ -63,16 +63,18 @@ describe('thinking serialization', () => {
   }
 
   it('markdown wraps thinking in <details>', () => {
-    const md = serialize(conv, 'markdown').content
+    const md = serialize(conv, 'markdown', 'zh').content // 显式 zh 验证「思考过程」标签本地化
     expect(md).toContain('<details>')
     expect(md).toContain('思考过程')
     expect(md).toContain('内部推理')
   })
 
   it('txt labels thinking', () => {
-    const txt = serialize(conv, 'txt').content
+    const txt = serialize(conv, 'txt', 'zh').content
     expect(txt).toContain('[思考过程]')
     expect(txt).toContain('内部推理')
+    // 英文（默认）→ 标签随语言切换。
+    expect(serialize(conv, 'txt', 'en').content).toContain('[Thinking]')
   })
 
   it('json keeps the thinking block', () => {

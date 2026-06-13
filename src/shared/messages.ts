@@ -5,6 +5,7 @@
 import type { Conversation, Platform } from './conversation'
 import type { ExportFormat } from './serializers'
 import type { PdfOptions } from './pdf/doc-definition'
+import type { LocaleCode } from './i18n' // type-only：不把 vue-i18n 拉进 SW 包
 
 /** 探测结果：三个已支持平台 + 未识别。Conversation 自身的 platform 永不为 unknown。 */
 export type DetectedPlatform = Platform | 'unknown'
@@ -116,9 +117,9 @@ export type BackgroundResponse =
 // ── Service Worker → Offscreen Document（PDF/Word 在 offscreen 渲染：有 DOM + Blob URL）──
 export type OffscreenRequest =
   | { type: 'RENDER_PDF'; conversation: Conversation; options?: PdfOptions }
-  | { type: 'RENDER_DOCX'; conversation: Conversation; options?: { version?: string } }
-  | { type: 'RENDER_DOCX_B64'; conversation: Conversation }
-  | { type: 'RENDER_IMAGE'; conversation: Conversation; options?: { theme?: 'light' | 'dark'; width?: number } }
+  | { type: 'RENDER_DOCX'; conversation: Conversation; options?: { version?: string; locale?: LocaleCode } }
+  | { type: 'RENDER_DOCX_B64'; conversation: Conversation; options?: { locale?: LocaleCode } }
+  | { type: 'RENDER_IMAGE'; conversation: Conversation; options?: { theme?: 'light' | 'dark'; width?: number; locale?: LocaleCode } }
 export interface PdfRenderedResponse {
   type: 'PDF_RENDERED'
   /** offscreen 上下文创建的 blob: URL，由 SW 交给 chrome.downloads 下载。 */

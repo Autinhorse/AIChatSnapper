@@ -5,6 +5,8 @@ import { detectPlatform } from '@/shared/messages'
 import type { Conversation } from '@/shared/conversation'
 import { serialize, type TextFormat } from '@/shared/serializers'
 import { buildNameBase, loadSettings, sanitizeFilename, type PdfSettings } from '@/shared/settings'
+import { resolveExportLocale } from '@/shared/export-i18n'
+import type { LocaleCode } from '@/shared/i18n'
 import { exportToNotion, notionSearch, notionTest } from '@/shared/notion/client'
 import { isGoogleConfigured, uploadDocxAsGoogleDoc } from '@/shared/gdocs/client'
 import { inlineImages } from './inline-images'
@@ -15,8 +17,8 @@ chrome.runtime.onInstalled.addListener(() => {
   console.log('[AIChatSnapper] service worker installed')
 })
 
-async function doExportText(conv: Conversation, format: TextFormat, subdir: string, base: string): Promise<BackgroundResponse> {
-  const file = serialize(conv, format)
+async function doExportText(conv: Conversation, format: TextFormat, subdir: string, base: string, locale: LocaleCode): Promise<BackgroundResponse> {
+  const file = serialize(conv, format, locale)
   const filename = `${subdir}/${base}.${file.ext}`
   const url = `data:${file.mime};charset=utf-8,${encodeURIComponent(file.content)}`
   const downloadId = await chrome.downloads.download({ url, filename, saveAs: false })
@@ -25,6 +27,7 @@ async function doExportText(conv: Conversation, format: TextFormat, subdir: stri
 
 /** 重建 offscreen 文档（先关旧的）——确保始终用最新代码渲染，杜绝复用旧离屏文档。 */
 async function ensureFreshOffscreen(): Promise<void> {
+  console.log('[AIChatSnapper] ensureFreshOffscreen：关旧→建新')
   if (await chrome.offscreen.hasDocument()) {
     await chrome.offscreen.closeDocument()
   }
@@ -33,15 +36,36 @@ async function ensureFreshOffscreen(): Promise<void> {
     reasons: [chrome.offscreen.Reason.BLOBS],
     justification: '在本地生成可下载的 PDF / Word（字体/排版/公式渲染），不上传任何对话内容',
   })
+  console.log('[AIChatSnapper] ensureFreshOffscreen：离屏文档就绪')
 }
 
-async function doExportPdf(conv: Conversation, subdir: string, base: string, pdf: PdfSettings): Promise<BackgroundResponse> {
+// 离屏渲染兜底超时：离屏文档若异常（脚本崩溃 / 渲染挂死 / 被网络事件回收）会【迟迟不应答】，SW 的
+// sendMessage 会一直 await 到 5 分钟硬上限被杀 → popup 收到通用「message channel closed」天书。
+// 用 Promise.race 把「无响应」转成【明确的超时 ERROR】回 popup，并在 SW 控制台打点定位是哪一步死的。
+const OFFSCREEN_TIMEOUT_MS = 90_000
+
+async function callOffscreen(msg: { type: string; [k: string]: unknown }): Promise<OffscreenResponse> {
+  console.log(`[AIChatSnapper] →离屏 ${msg.type}`)
+  const res = await Promise.race<OffscreenResponse>([
+    chrome.runtime.sendMessage(msg) as Promise<OffscreenResponse>,
+    new Promise<OffscreenResponse>((resolve) =>
+      setTimeout(
+        () => resolve({ type: 'ERROR', message: `离屏渲染 ${OFFSCREEN_TIMEOUT_MS / 1000}s 无响应（离屏文档异常/网络阻塞），请重试` }),
+        OFFSCREEN_TIMEOUT_MS,
+      ),
+    ),
+  ]).catch((e) => ({ type: 'ERROR', message: e instanceof Error ? e.message : String(e) }) as OffscreenResponse)
+  console.log(`[AIChatSnapper] ←离屏 ${msg.type} → ${res.type}`, res.type === 'ERROR' ? res.message : '')
+  return res
+}
+
+async function doExportPdf(conv: Conversation, subdir: string, base: string, pdf: PdfSettings, locale: LocaleCode): Promise<BackgroundResponse> {
   await ensureFreshOffscreen()
-  const res = (await chrome.runtime.sendMessage({
+  const res = await callOffscreen({
     type: 'RENDER_PDF',
     conversation: conv,
-    options: { version: chrome.runtime.getManifest().version, ...pdf },
-  })) as OffscreenResponse
+    options: { version: chrome.runtime.getManifest().version, ...pdf, locale },
+  })
   if (res.type !== 'PDF_RENDERED') {
     return { type: 'ERROR', message: res.type === 'ERROR' ? res.message : 'PDF 渲染失败' }
   }
@@ -50,13 +74,13 @@ async function doExportPdf(conv: Conversation, subdir: string, base: string, pdf
   return { type: 'EXPORTED', filename, downloadId }
 }
 
-async function doExportDocx(conv: Conversation, subdir: string, base: string): Promise<BackgroundResponse> {
+async function doExportDocx(conv: Conversation, subdir: string, base: string, locale: LocaleCode): Promise<BackgroundResponse> {
   await ensureFreshOffscreen()
-  const res = (await chrome.runtime.sendMessage({
+  const res = await callOffscreen({
     type: 'RENDER_DOCX',
     conversation: conv,
-    options: { version: chrome.runtime.getManifest().version },
-  })) as OffscreenResponse
+    options: { version: chrome.runtime.getManifest().version, locale },
+  })
   if (res.type !== 'DOCX_RENDERED') {
     return { type: 'ERROR', message: res.type === 'ERROR' ? res.message : 'Word 渲染失败' }
   }
@@ -65,13 +89,9 @@ async function doExportDocx(conv: Conversation, subdir: string, base: string): P
   return { type: 'EXPORTED', filename, downloadId }
 }
 
-async function doExportImage(conv: Conversation, subdir: string, base: string, theme: 'light' | 'dark'): Promise<BackgroundResponse> {
+async function doExportImage(conv: Conversation, subdir: string, base: string, theme: 'light' | 'dark', locale: LocaleCode): Promise<BackgroundResponse> {
   await ensureFreshOffscreen()
-  const res = (await chrome.runtime.sendMessage({
-    type: 'RENDER_IMAGE',
-    conversation: conv,
-    options: { theme },
-  })) as OffscreenResponse
+  const res = await callOffscreen({ type: 'RENDER_IMAGE', conversation: conv, options: { theme, locale } })
   if (res.type !== 'IMAGE_RENDERED') {
     return { type: 'ERROR', message: res.type === 'ERROR' ? res.message : '图片渲染失败' }
   }
@@ -114,29 +134,35 @@ async function handle(msg: BackgroundRequest, sender?: chrome.runtime.MessageSen
     case 'GET_VERSION':
       return { type: 'VERSION', version: chrome.runtime.getManifest().version }
     case 'EXPORT': {
+      console.log(`[AIChatSnapper] SW 收到 EXPORT：format=${msg.format} 消息=${msg.conversation.messages.length}`)
       // 图片字节内联：同源平台图委托 content script（页面上下文），跨域 CDN 图 SW 取（host_permissions）。
       await inlineImages(msg.conversation, await resolvePlatformTab(sender))
+      console.log('[AIChatSnapper] inlineImages 完成 → 进入序列化/渲染')
       // 文件名按用户设置的模板生成；一次导出共用同一 {subdir, base}（多文件场景不漂移）。
       // 预览页（M11）可传 filenameBase 覆盖（已清洗）。
       const settings = await loadSettings()
+      // 导出内容语言跟随界面语言设置（'auto' → 系统语言）。各格式标签（角色名/来源/页脚等）据此本地化。
+      const locale = resolveExportLocale(settings.locale, chrome.i18n?.getUILanguage?.())
       const nb = buildNameBase(msg.conversation, settings)
       const subdir = nb.subdir
       const base = msg.filenameBase ? sanitizeFilename(msg.filenameBase, nb.base) : nb.base
-      if (msg.format === 'pdf') return doExportPdf(msg.conversation, subdir, base, settings.pdf)
-      if (msg.format === 'docx') return doExportDocx(msg.conversation, subdir, base)
-      if (msg.format === 'image') return doExportImage(msg.conversation, subdir, base, settings.pdf.theme)
-      return doExportText(msg.conversation, msg.format, subdir, base)
+      if (msg.format === 'pdf') return doExportPdf(msg.conversation, subdir, base, settings.pdf, locale)
+      if (msg.format === 'docx') return doExportDocx(msg.conversation, subdir, base, locale)
+      if (msg.format === 'image') return doExportImage(msg.conversation, subdir, base, settings.pdf.theme, locale)
+      return doExportText(msg.conversation, msg.format, subdir, base, locale)
     }
     case 'NOTION_TEST':
       return { type: 'NOTION_OK', name: await notionTest(msg.token) }
     case 'NOTION_SEARCH':
       return { type: 'NOTION_PAGES', pages: await notionSearch(msg.token) }
     case 'EXPORT_NOTION': {
-      const { notion } = await loadSettings()
+      const settings = await loadSettings()
+      const { notion } = settings
       if (!notion.token || !notion.parentPageId) {
         return { type: 'ERROR', message: '请先在设置中配置 Notion Token 与父页面' }
       }
-      const url = await exportToNotion(notion.token, notion.parentPageId, msg.conversation)
+      const locale = resolveExportLocale(settings.locale, chrome.i18n?.getUILanguage?.())
+      const url = await exportToNotion(notion.token, notion.parentPageId, msg.conversation, locale)
       return { type: 'NOTION_EXPORTED', url }
     }
     case 'EXPORT_GDOCS': {
@@ -145,8 +171,9 @@ async function handle(msg: BackgroundRequest, sender?: chrome.runtime.MessageSen
       }
       // 离屏渲 docx → base64 → 上传 Drive 转 Google 文档。先内联图片字节（docx 现已内嵌图，同 EXPORT）。
       await inlineImages(msg.conversation, await resolvePlatformTab(sender))
+      const gdocsLocale = resolveExportLocale((await loadSettings()).locale, chrome.i18n?.getUILanguage?.())
       await ensureFreshOffscreen()
-      const res = (await chrome.runtime.sendMessage({ type: 'RENDER_DOCX_B64', conversation: msg.conversation })) as OffscreenResponse
+      const res = await callOffscreen({ type: 'RENDER_DOCX_B64', conversation: msg.conversation, options: { locale: gdocsLocale } })
       if (res.type !== 'DOCX_B64') {
         return { type: 'ERROR', message: res.type === 'ERROR' ? res.message : 'Word 渲染失败' }
       }

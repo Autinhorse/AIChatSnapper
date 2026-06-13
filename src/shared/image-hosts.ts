@@ -32,3 +32,12 @@ export const IMAGE_HOSTS: Record<string, string[]> = {
 
 /** 所有图床 host 的去重并集（manifest optional_host_permissions 用）。 */
 export const ALL_IMAGE_HOSTS: string[] = Array.from(new Set(Object.values(IMAGE_HOSTS).flat()))
+
+/**
+ * 站点 favicon / 图标服务图（搜索引文里的来源小图标，如 `google.com/s2/favicons?domain=…`、`/favicon.ico`）。
+ * 这类是引文装饰、非对话内容；且 favicon 服务（Google s2 等）不带 CORS 头、又不在图床白名单 → SW fetch 必被
+ * CORS 拦、跨域 <img> 读像素又污染 canvas，取字节注定失败、只会刷报错。故【抽取时不收 + 内联时不取】。
+ */
+export function isFaviconSrc(src: string): boolean {
+  return /\/s2\/favicons\b/i.test(src) || /\/favicon\.(ico|png|svg|jpg)(\?|$)/i.test(src)
+}

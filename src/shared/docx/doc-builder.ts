@@ -14,6 +14,7 @@ import {
   Document,
   ExternalHyperlink,
   Footer,
+  Header,
   HeadingLevel,
   ImageRun,
   LevelFormat,
@@ -23,11 +24,13 @@ import {
   Table,
   TableCell,
   TableRow,
+  TabStopType,
   TextRun,
   WidthType,
   type ILevelsOptions,
   type IParagraphOptions,
 } from 'docx'
+import { DEFAULT_BRANDING, SIGNATURE, type BrandingConfig, type BrandLink } from '@/shared/branding'
 import type {
   CodeBlock,
   Conversation,
@@ -38,6 +41,8 @@ import type {
   TableBlock,
 } from '@/shared/conversation'
 import { platformName, roleLabel } from '@/shared/serializers/common'
+import { exportLabels, type ExportLabels } from '@/shared/export-i18n'
+import type { LocaleCode } from '@/shared/i18n'
 import { parseInline } from '@/shared/inline'
 import { highlightToRuns, type ColorRun } from '@/shared/highlight'
 import { latexToUnicode } from '@/shared/latex-unicode'
@@ -73,6 +78,22 @@ export interface DocxOptions {
   renderSvg?: SvgRenderer
   /** 扩展版本号，写进页脚（诊断用）。 */
   version?: string
+  /** 品牌页眉/页脚（M-branding）。logo 为 offscreen 预解析的 DocxImage；缺则降级为纯文字链接。 */
+  brand?: DocxBrand
+  /** 导出内容语言（角色名/来源/页脚等标签本地化）。默认 'en'。 */
+  locale?: LocaleCode
+}
+
+// 当前导出语言的标签集 + locale（在 buildDocx 入口设置；buildDocx 同步单线程，helper 经模块级读取，
+// 避免逐层穿参——同 doc-definition.ts 的做法）。
+let L: ExportLabels = exportLabels('en')
+let curLocale: LocaleCode = 'en'
+
+/** 品牌 logo（DocxImage，offscreen 注入）+ 配置（缺省 DEFAULT_BRANDING；付费版可传自定义）。 */
+export interface DocxBrand {
+  website?: DocxImage
+  plugin?: DocxImage
+  config?: BrandingConfig
 }
 
 /** 渲染器集合：贯穿块分发，把块公式 PNG / 图片字节 / SVG 光栅按需查表（offscreen 注入；纯函数侧只查不算）。 */
@@ -274,9 +295,9 @@ function blockToParas(b: ContentBlock, env: ListEnv, ctx: Ctx, r?: Renderers): (
             ...(caption ? [new Paragraph(decorate({ children: [new TextRun({ text: caption, italics: true, color: C_MUTED, size: SZ_META })], alignment: AlignmentType.CENTER, spacing: { after: 120 } }, ctx))] : []),
           ]
         }
-        return [new Paragraph(decorate({ children: [new TextRun({ text: `🖼 ${b.alt || '图片'}`, color: C_MUTED })], spacing: { after: 120 } }, ctx))]
+        return [new Paragraph(decorate({ children: [new TextRun({ text: `🖼 ${b.alt || L.image}`, color: C_MUTED })], spacing: { after: 120 } }, ctx))]
       }
-      return [new Paragraph(decorate({ children: [new ExternalHyperlink({ link: b.src, children: [new TextRun({ text: `🖼 ${b.alt || '图片'}`, color: C_LINK, underline: {} })] })], spacing: { after: 120 } }, ctx))]
+      return [new Paragraph(decorate({ children: [new ExternalHyperlink({ link: b.src, children: [new TextRun({ text: `🖼 ${b.alt || L.image}`, color: C_LINK, underline: {} })] })], spacing: { after: 120 } }, ctx))]
     }
     case 'math': {
       const png = r?.math?.(b.latex)
@@ -295,11 +316,11 @@ function blockToParas(b: ContentBlock, env: ListEnv, ctx: Ctx, r?: Renderers): (
           ...(caption ? [new Paragraph(decorate({ children: [new TextRun({ text: caption, italics: true, color: C_MUTED, size: SZ_META })], alignment: AlignmentType.CENTER, spacing: { after: 120 } }, ctx))] : []),
         ]
       }
-      return [new Paragraph(decorate({ children: [new TextRun({ text: `🖼 ${b.alt || '矢量图形'}`, color: C_MUTED })], spacing: { after: 120 } }, ctx))]
+      return [new Paragraph(decorate({ children: [new TextRun({ text: `🖼 ${b.alt || L.vectorImage}`, color: C_MUTED })], spacing: { after: 120 } }, ctx))]
     }
     case 'thinking':
       return [
-        new Paragraph(decorate({ children: [new TextRun({ text: '思考过程', italics: true, color: C_MUTED })], spacing: { after: 40 } }, ctx)),
+        new Paragraph(decorate({ children: [new TextRun({ text: L.thinking, italics: true, color: C_MUTED })], spacing: { after: 40 } }, ctx)),
         ...blocksToParas(b.blocks, env, { ...ctx, indent: (ctx.indent ?? 0) + INDENT_STEP }, r),
       ]
     case 'html':
@@ -325,21 +346,94 @@ function rule(after = 120, before = 80): Paragraph {
 
 function messageToParas(m: Message, env: ListEnv, r?: Renderers): (Paragraph | Table)[] {
   return [
-    new Paragraph({ children: [new TextRun({ text: roleLabel(m.role), bold: true, color: m.role === 'user' ? C_USER : C_ASSISTANT, size: 22 })], spacing: { before: 80, after: 80 } }),
+    new Paragraph({ children: [new TextRun({ text: roleLabel(m.role, curLocale), bold: true, color: m.role === 'user' ? C_USER : C_ASSISTANT, size: 22 })], spacing: { before: 80, after: 80 } }),
     ...blocksToParas(m.content, env, {}, r),
     rule(),
   ]
 }
 
+// ── 品牌页眉/页脚 ──────────────────────────────────────────────
+// A4 宽 11906twip − 左右页边距各 900 = 内容宽，页脚 TabStops（居中/右对齐）用。
+// 与 section 显式设的 A4 size 一致（见 buildDocx），保证 tab 落点准确。
+const A4_CONTENT_TWIP = 11906 - 900 - 900
+
+/** 页眉里一组「logo + 名（超链接）」。logo 缺失则只出超链接文字。 */
+function brandHeaderRuns(logo: DocxImage | undefined, link: BrandLink): ParaChild[] {
+  const runs: ParaChild[] = []
+  if (logo) runs.push(new ImageRun({ type: logo.type, data: logo.data, transformation: { width: logo.width, height: logo.height } }))
+  runs.push(
+    new ExternalHyperlink({
+      link: link.url,
+      children: [new TextRun({ text: ` ${link.name}`, color: C_LINK, underline: {}, size: SZ_META })],
+    }),
+  )
+  return runs
+}
+
+/** 品牌页眉：整句「Generated by {插件} from {网站}」居中，底部细线。cfg.header===false 则不出页眉。 */
+function buildBrandHeader(brand: DocxBrand | undefined, cfg: BrandingConfig): Header | undefined {
+  if (cfg.header === false) return undefined
+  const h = cfg.header
+  const word = (text: string): TextRun => new TextRun({ text, size: SZ_META, color: C_MUTED })
+  return new Header({
+    children: [
+      new Paragraph({
+        alignment: AlignmentType.LEFT,
+        children: [
+          word(`${SIGNATURE.lead} `),
+          ...brandHeaderRuns(brand?.plugin, h.plugin),
+          word(`      ${SIGNATURE.mid}  `), // 两组之间留更大空隙
+          ...brandHeaderRuns(brand?.website, h.website),
+        ],
+        border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: C_RULE, space: 1 } },
+        spacing: { after: 80 },
+      }),
+    ],
+  })
+}
+
+/** 品牌页脚：TabStops 三段——左=模型 · 中=页号(+淡色版本号诊断) · 右=「原始链接」超链接。 */
+function buildBrandFooter(conv: Conversation, version: string | undefined, cfg: BrandingConfig): Footer {
+  const f = cfg.footer
+  const children: ParaChild[] = []
+  if (f.showModel && conv.model) children.push(new TextRun({ text: `${L.model} ${conv.model}`, size: 16, color: C_MUTED }))
+  children.push(new TextRun({ text: '\t', size: 16 }))
+  if (f.showPageNumber) {
+    children.push(new TextRun({ children: [PageNumber.CURRENT], size: 16, color: C_MUTED }))
+    children.push(new TextRun({ text: ' / ', size: 16, color: C_MUTED }))
+    children.push(new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 16, color: C_MUTED }))
+    if (version) children.push(new TextRun({ text: `  v${version}`, size: 14, color: C_RULE }))
+  }
+  children.push(new TextRun({ text: '\t', size: 16 }))
+  if (f.showSourceLink && conv.url) {
+    children.push(
+      new ExternalHyperlink({ link: conv.url, children: [new TextRun({ text: L.originalLink, color: C_LINK, underline: {}, size: 16 })] }),
+    )
+  }
+  return new Footer({
+    children: [
+      new Paragraph({
+        children,
+        tabStops: [
+          { type: TabStopType.CENTER, position: Math.round(A4_CONTENT_TWIP / 2) },
+          { type: TabStopType.RIGHT, position: A4_CONTENT_TWIP },
+        ],
+      }),
+    ],
+  })
+}
+
 export function buildDocx(conv: Conversation, opts: DocxOptions = {}): Document {
+  curLocale = opts.locale ?? 'en'
+  L = exportLabels(curLocale)
   const env: ListEnv = { numbering: [], counter: 0 }
   // 阿语内容 → 整篇 RTL（M12）。Word 原生整形阿语字形；这里只需让默认 run 走 RTL、段落右对齐，
   // 即得正确的连写 + 方向 + 对齐（纯阿语对话的常见情形）。混排段落的 bidi 基方向细节留待逐段精修。
   const rtl = conversationHasArabic(conv)
   const header: (Paragraph | Table)[] = [
     new Paragraph({ children: [new TextRun({ text: conv.title, bold: true, size: 36 })], spacing: { after: 40 } }),
-    new Paragraph({ children: [new TextRun({ text: `${platformName(conv.platform)} · ${conv.url}`, color: C_MUTED, size: SZ_META })], spacing: { after: 20 } }),
-    new Paragraph({ children: [new TextRun({ text: `导出时间 ${conv.capturedAt}${conv.model ? ` · 模型 ${conv.model}` : ''}`, color: C_MUTED, size: SZ_META })] }),
+    new Paragraph({ children: [new TextRun({ text: `${platformName(conv.platform, curLocale)} · ${conv.url}`, color: C_MUTED, size: SZ_META })], spacing: { after: 20 } }),
+    new Paragraph({ children: [new TextRun({ text: `${L.exportTime} ${conv.capturedAt}${conv.model ? ` · ${L.model} ${conv.model}` : ''}`, color: C_MUTED, size: SZ_META })] }),
     rule(160, 80),
   ]
   if (conv.preface?.trim()) {
@@ -352,19 +446,9 @@ export function buildDocx(conv: Conversation, opts: DocxOptions = {}): Document 
   const renderers: Renderers = { math: opts.renderMath, image: opts.renderImage, svg: opts.renderSvg }
   const body = conv.messages.flatMap((m) => messageToParas(m, env, renderers))
 
-  const footer = new Footer({
-    children: [
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        children: [
-          new TextRun({ text: opts.version ? `AI Chat Snapper v${opts.version} · ` : '', size: 16, color: C_MUTED }),
-          new TextRun({ children: [PageNumber.CURRENT], size: 16, color: C_MUTED }),
-          new TextRun({ text: ' / ', size: 16, color: C_MUTED }),
-          new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 16, color: C_MUTED }),
-        ],
-      }),
-    ],
-  })
+  const bcfg = opts.brand?.config ?? DEFAULT_BRANDING
+  const footer = buildBrandFooter(conv, opts.version, bcfg)
+  const brandHeader = buildBrandHeader(opts.brand, bcfg)
 
   return new Document({
     creator: 'AI Chat Snapper',
@@ -380,7 +464,17 @@ export function buildDocx(conv: Conversation, opts: DocxOptions = {}): Document 
     },
     sections: [
       {
-        properties: { page: { margin: { top: 720, bottom: 720, left: 900, right: 900 } } },
+        properties: {
+          // 显式 A4（与 A4_CONTENT_TWIP 一致，保证页脚 TabStops 落点准）。
+          // 有品牌页眉 → 抬高 top 边距并设 header 落点，避免页眉压正文。
+          page: {
+            size: { width: 11906, height: 16838 },
+            margin: brandHeader
+              ? { top: 1134, bottom: 720, left: 900, right: 900, header: 567, footer: 360 }
+              : { top: 720, bottom: 720, left: 900, right: 900 },
+          },
+        },
+        ...(brandHeader ? { headers: { default: brandHeader } } : {}),
         footers: { default: footer },
         children: [...header, ...body],
       },

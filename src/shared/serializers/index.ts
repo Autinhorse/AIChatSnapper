@@ -1,4 +1,5 @@
 import type { Conversation } from '@/shared/conversation'
+import type { LocaleCode } from '@/shared/i18n'
 import { serializeJson } from './json'
 import { serializeMarkdown } from './markdown'
 import { serializeTxt } from './txt'
@@ -17,13 +18,14 @@ export interface SerializedFile {
   content: string
 }
 
-export function serialize(conv: Conversation, format: TextFormat): SerializedFile {
+// locale：导出内容语言（角色名/来源/思考过程等标签）。JSON 是机器数据、不本地化。默认 'en'。
+export function serialize(conv: Conversation, format: TextFormat, locale: LocaleCode = 'en'): SerializedFile {
   switch (format) {
     case 'json':
       return { mime: 'application/json', ext: 'json', content: serializeJson(conv) }
     case 'markdown':
-      return { mime: 'text/markdown', ext: 'md', content: serializeMarkdown(conv) }
+      return { mime: 'text/markdown', ext: 'md', content: serializeMarkdown(conv, locale) }
     case 'txt':
-      return { mime: 'text/plain', ext: 'txt', content: serializeTxt(conv) }
+      return { mime: 'text/plain', ext: 'txt', content: serializeTxt(conv, locale) }
   }
 }

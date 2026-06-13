@@ -7,6 +7,7 @@
 
 import { domToBlocks } from '../dom-to-blocks'
 import { extractConversation } from './shared'
+import { isFaviconSrc } from '@/shared/image-hosts'
 import type { DOMAdapter } from './types'
 import type { ContentBlock, Role } from '@/shared/conversation'
 
@@ -31,7 +32,7 @@ function appendGeneratedImages(prose: HTMLElement, blocks: ContentBlock[]): void
       const src = img.getAttribute('src') ?? ''
       const alt = img.getAttribute('alt') ?? ''
       const cls = img.getAttribute('class') ?? ''
-      return /^(https?:|blob:|data:)/i.test(src) && !/blur/.test(cls) && !/avatar/i.test(cls) && !!alt && alt !== 'Attachment'
+      return /^(https?:|blob:|data:)/i.test(src) && !isFaviconSrc(src) && !/blur/.test(cls) && !/avatar/i.test(cls) && !!alt && alt !== 'Attachment'
     })
     if (!imgs.length) continue
     // 第一个含图祖先即回合边界 → 停。仅当只含本条 .prose（不跨回合）才采纳。
