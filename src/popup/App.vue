@@ -41,6 +41,9 @@ const FORMATS: { value: ExportFormat; label: string }[] = [
 const format = ref<ExportFormat>('pdf')
 const notionConfigured = ref(false)
 const obsidianVault = ref('')
+// 首发暂隐藏 Google Docs 入口：其 OAuth 需在拿到商店稳定扩展 ID 后到 Google Cloud 登记方可生效。
+// 配置完成的版本把此开关改 true，按钮即恢复（导出逻辑 exportGoogleDocs 与 manifest oauth2 均保留未动）。
+const SHOW_GDOCS = false
 
 // 记忆上次格式（M8）：选择即存，下次打开恢复。
 async function setFormat(f: ExportFormat): Promise<void> {
@@ -476,6 +479,7 @@ onMounted(async () => {
       {{ t('obsidian.exportTo') }}<span class="font-normal text-neutral-400"> · Markdown</span>
     </button>
     <button
+      v-if="SHOW_GDOCS"
       class="mt-2 w-full rounded-lg border border-neutral-600 text-neutral-200 hover:bg-neutral-800 transition py-2 text-sm font-medium disabled:opacity-40"
       :disabled="!canExport || busy"
       @click="exportGoogleDocs"

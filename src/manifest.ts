@@ -2,10 +2,12 @@ import { defineManifest } from '@crxjs/vite-plugin'
 import pkg from '../package.json'
 import { ALL_IMAGE_HOSTS } from './shared/image-hosts'
 
-// ⚠️ Google Docs 一键上传（M15）：填你在 Google Cloud Console 建的「Chrome 扩展」型 OAuth 客户端 ID。
-// 范围用最小权限 drive.file（仅本应用创建的文件，避开广 drive 范围的昂贵安全评估）。
-// 留空则「导出到 Google Docs」会提示未配置。配置指引见 docs / 对话记录。
-const GOOGLE_OAUTH_CLIENT_ID = '138929723206-f0l9dedj7t2kuu21sqnk386lcr050vb5.apps.googleusercontent.com'
+// ⚠️ Google Docs 一键上传（M15）—— 首发【暂下线】：按钮隐藏（popup SHOW_GDOCS=false）+ 本 manifest 移除
+// identity / oauth2 / googleapis host + listing 删 Google Docs 文案，使权限与露出功能一致、过审更顺。
+// 【上架拿到稳定扩展 ID 后恢复】：① 在 Google Cloud Console 建「Chrome 扩展」型 OAuth 客户端、用该扩展 ID；
+// ② 取消下面注释、填回 client_id、恢复 oauth2 块 + 'identity' 权限 + 'https://www.googleapis.com/*' host；
+// ③ popup SHOW_GDOCS=true + 恢复 store-listing 的 Google Docs 文案。范围用最小 drive.file（避广 drive 范围评估）。
+// const GOOGLE_OAUTH_CLIENT_ID = '138929723206-f0l9dedj7t2kuu21sqnk386lcr050vb5.apps.googleusercontent.com'
 
 // 用户可见名 = AI Chat Snapper；内部标识保留旧名（见 CLAUDE.md 顶部）。
 export default defineManifest({
@@ -69,14 +71,14 @@ export default defineManifest({
       run_at: 'document_idle',
     },
   ],
-  // activeTab + scripting：按需注入抽取；downloads：导出落盘；storage：设置/状态持久化；
-  // offscreen：离屏渲染 PDF/Word；identity：Google OAuth（M15 一键上传 Google Docs）。
-  permissions: ['activeTab', 'scripting', 'downloads', 'storage', 'offscreen', 'identity'],
-  // 安装时必需的 host：Notion API（M14）+ Google Drive API（M15）SW 直连 + 各平台页面源
+  // activeTab + scripting：按需注入抽取；downloads：导出落盘；storage：设置/状态持久化；offscreen：离屏渲染 PDF/Word。
+  // （Google Docs 首发下线 → 不带 identity；恢复见文件顶部说明。）
+  permissions: ['activeTab', 'scripting', 'downloads', 'storage', 'offscreen'],
+  // 安装时必需的 host：Notion API（M14）SW 直连 + 各平台页面源
   // （content_scripts 注入范围；很多对话图是与页面同源的 backend-api 签名图，SW 取需对应 host 权限 + cookie）。
+  // （Google Drive API host 首发下线，恢复见文件顶部说明。）
   host_permissions: [
     'https://api.notion.com/*',
-    'https://www.googleapis.com/*',
     'https://chatgpt.com/*',
     'https://chat.openai.com/*',
     'https://claude.ai/*',
@@ -95,9 +97,5 @@ export default defineManifest({
   // 跨域图床 CDN：改为【按需申请】（安装时不要，首次导出带图对话时按当前平台只申请该平台的图床）。
   // 随支持平台增长不再加重安装权限；用户授权一次记住，拒绝则图退占位、不阻断导出。映射见 shared/image-hosts.ts。
   optional_host_permissions: ALL_IMAGE_HOSTS,
-  // Google Docs 一键上传（M15）：chrome.identity.getAuthToken 据此发起 OAuth；client_id 见文件顶部。
-  oauth2: {
-    client_id: GOOGLE_OAUTH_CLIENT_ID,
-    scopes: ['https://www.googleapis.com/auth/drive.file'],
-  },
+  // Google Docs 一键上传（M15）首发下线 → 不带 oauth2 块；恢复见文件顶部说明。
 })

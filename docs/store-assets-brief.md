@@ -54,7 +54,7 @@ so **all caption text is English / language-neutral**. Localize the *text listin
 - **Compose:** tile the **same popup/settings panel in 3–4 languages** (e.g. English / 简体中文 / 日本語 / العربية) in a 2×2 grid — the Arabic tile proves RTL. Add a small privacy lock badge "Runs on your device · Nothing uploaded".
 - **Note:** this single frame is how you advertise i18n *without* needing localized screenshots — the languages are shown as product UI, while the caption stays English.
 
-> **Optional swap:** if you'd rather headline the integrations (Notion / Google Docs / Obsidian) than i18n, make that #5 instead — "Send it where you work: Notion · Google Docs · Obsidian" with the three destination logos + the export-to menu. You only get 5 slots; pick the 5 strongest.
+> **Optional swap:** if you'd rather headline the integrations (Notion / Obsidian) than i18n, make that #5 instead — "Send it where you work: Notion · Obsidian" with the two destination logos + the export-to menu. You only get 5 slots; pick the 5 strongest.
 
 ---
 

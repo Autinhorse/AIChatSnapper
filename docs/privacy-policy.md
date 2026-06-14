@@ -1,9 +1,9 @@
 # Privacy Policy — AI Chat Snapper
 
 **Effective date:** 2026-06-01
-**Last updated:** 2026-06-10
+**Last updated:** 2026-06-14
 
-This Privacy Policy explains how the **AI Chat Snapper** browser extension ("the Extension", "we", "us") handles information. AI Chat Snapper lets you export your AI chat conversations (from ChatGPT, Claude, Gemini, DeepSeek, Grok, Perplexity, Doubao, Kimi, Mistral, and Qwen) to PDF, Word (.docx), Markdown, plain text, JSON, and image formats, and — only when you choose to — send them to your own Notion workspace, Google Drive / Google Docs, or Obsidian vault.
+This Privacy Policy explains how the **AI Chat Snapper** browser extension ("the Extension", "we", "us") handles information. AI Chat Snapper lets you export your AI chat conversations (from ChatGPT, Claude, Gemini, DeepSeek, Grok, Perplexity, Doubao, Kimi, Mistral, and Qwen) to PDF, Word (.docx), Markdown, plain text, JSON, and image formats, and — only when you choose to — send them to your own Notion workspace or local Obsidian vault.
 
 > Product page: https://browserextensions.co/aichatsnapper
 > Contact: support@browserextensions.co
@@ -14,7 +14,7 @@ This Privacy Policy explains how the **AI Chat Snapper** browser extension ("the
 
 - **Privacy‑first and offline‑first.** All core export rendering (PDF, Word, Markdown, TXT, JSON, image) happens **locally on your device**. Your conversation content is **never sent to our servers** — in fact, we operate **no servers** that receive your content.
 - **We do not** collect, sell, rent, or share your personal data. We run **no analytics, no advertising, and no tracking**.
-- **Optional cloud destinations** (Notion, Google Drive/Docs) only run when **you initiate them**, and they send data **directly from your browser to your own account** — never through us.
+- **Optional destinations** (Notion, Obsidian) only run when **you initiate them**. Notion export sends data **directly from your browser to your own Notion account** — never through us; Obsidian export is **entirely local**.
 - Settings and any access tokens you enter are stored **locally on your device** via the browser's extension storage.
 
 ---
@@ -45,13 +45,9 @@ These features are **off by default** and only transmit data when **you** explic
 
 If you choose to export to Notion, you provide your **own** Notion *Internal Integration* token. The Extension sends the conversation, as Notion blocks, **directly to the Notion API (`https://api.notion.com`)** authenticated with your token, to create a page in a Notion page you selected. Your token is stored locally on your device and is **never sent to us**. Your use of Notion is governed by Notion's own privacy policy.
 
-### 4.2 Google Drive / Google Docs (one‑click upload)
+### 4.2 Obsidian (local vault)
 
-If you choose "Export to Google Docs", the Extension uses Google OAuth to obtain your authorization and uploads the generated `.docx` **directly to your own Google Drive (`https://www.googleapis.com`)**, where Google converts it into a Google Doc.
-
-- We request only the **minimal scope** `https://www.googleapis.com/auth/drive.file`, which grants access **only to files this Extension creates or that you explicitly open with it** — it cannot see or touch the rest of your Drive.
-- The OAuth access token is managed by the browser/Google and used only to perform the upload you requested. We do **not** store your Google data or token on any server.
-- Your use of Google Drive/Docs is governed by Google's own privacy policy.
+If you choose "Export to Obsidian", the Extension writes the conversation as a Markdown note **directly into your local Obsidian vault** via the `obsidian://` URI protocol (or, for very long notes, via your clipboard). This is **entirely local** — no network request is made and no data reaches us or any third party.
 
 ### 4.3 On‑demand fonts
 
@@ -65,9 +61,7 @@ When a conversation contains CJK (Chinese/Japanese/Korean) text, the Extension d
 - **`downloads`** — to save the exported file to your Downloads folder.
 - **`storage`** — to save your settings and (optionally) your Notion token locally on your device.
 - **`offscreen`** — to render PDF / Word / images locally (these require a document/canvas context the background service worker lacks).
-- **`identity`** — to perform Google OAuth for the optional Google Docs upload.
 - **Host access to `https://api.notion.com/*`** — only to call the Notion API when you export to Notion.
-- **Host access to `https://www.googleapis.com/*`** — only to upload to your Google Drive when you export to Google Docs.
 - **Optional host access to image CDNs** (e.g. `*.oaiusercontent.com`, `*.googleusercontent.com`, `assets.grok.com`, `*.byteimg.com`, `*.aliyuncs.com`, and other per‑platform image hosts) — **requested on demand, never at install time**. When you export a conversation that contains images hosted on one of these cross‑origin CDNs, the Extension asks for access to that platform's image host **only** so it can fetch the image bytes and embed them into your exported file. Permission is requested per platform, the first time you export an image from it, and you can decline — in which case the image is replaced with a placeholder and the export still completes. No conversation content is sent anywhere; only a request for the image you are exporting is made.
 
 ---
@@ -99,30 +93,24 @@ If an export fails (for example because a site changed its layout), the Extensio
 Because we do not receive your content, **we have nothing to retain or delete on our side.** Data created by your use of the Extension lives only:
 
 - as the export files **you** saved locally, and
-- in **your own** Notion / Google Drive accounts (managed and deletable by you), and
+- in **your own** Notion account (managed and deletable by you), and
 - as local settings/token on your device (removable by uninstalling the Extension).
 
 ---
 
-## 10. Google API Services User Data Policy / Limited Use
-
-AI Chat Snapper's use and transfer of information received from Google APIs adheres to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the **Limited Use** requirements. Specifically, data accessed via the Google Drive `drive.file` scope is used **only** to provide the user‑initiated "Export to Google Docs" feature (uploading the file you asked to export), is **not** transferred to others except as necessary to provide that feature, is **not** used for advertising, and is **not** read by humans except as required for security or with your explicit consent.
-
----
-
-## 11. Children's privacy
+## 10. Children's privacy
 
 The Extension is a general‑purpose productivity tool and is not directed to children under the age of 13 (or the equivalent minimum age in your jurisdiction). We do not knowingly collect personal information from children.
 
 ---
 
-## 12. Changes to this policy
+## 11. Changes to this policy
 
 We may update this Privacy Policy from time to time (for example, if we add a feature that changes data handling). Material changes will be reflected by updating the "Last updated" date above and, where appropriate, noted on the product page. Your continued use of the Extension after an update constitutes acceptance of the revised policy.
 
 ---
 
-## 13. Contact
+## 12. Contact
 
 If you have any questions about this Privacy Policy or your data, contact us at:
 
