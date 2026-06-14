@@ -242,7 +242,10 @@ class SelectionController {
     if (this.hosts.has(el)) return
     const key = this.keyOf(el)
     const host = document.createElement(CHECKBOX_TAG)
-    host.setAttribute('style', `position:absolute; top:6px; left:6px; z-index:${Z}; width:22px; height:22px;`)
+    // checkbox 放到消息左侧【外缘 gutter】而非内部左上角——AI 回答文字从左上角起排，内嵌会盖住首行文字
+    // （用户实测）。负左偏移把它移到文本列左侧的留白里（桌面对话列居中、两侧有空白，父列不裁横向溢出）。
+    // 仍随消息滚动（absolute 相对 el）。窄窗 gutter 不足时退而紧贴左缘，仍优于压在文字上。
+    host.setAttribute('style', `position:absolute; top:4px; left:-30px; z-index:${Z}; width:22px; height:22px;`)
     const sr = host.attachShadow({ mode: 'open' })
     sr.innerHTML = `<style>
       label { display:flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:6px;

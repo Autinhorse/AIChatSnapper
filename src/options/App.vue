@@ -68,17 +68,18 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined
 let templateInput: HTMLInputElement | null = null
 
 // 预览用示例对话（capturedAt 取当前，仅供展示 {date}/{time} 效果）。
-const sample: Conversation = {
+// 标题随界面语言本地化（computed 依赖 t → 切语言即更新），url 用拉丁示例避免文件名混入中文。
+const sample = computed<Conversation>(() => ({
   schemaVersion: 1,
   platform: 'chatgpt',
-  title: '示例对话标题',
-  url: 'https://chatgpt.com/c/示例',
+  title: t('options.sampleTitle'),
+  url: 'https://chatgpt.com/c/example',
   capturedAt: new Date().toISOString(),
   messages: [],
-}
+}))
 
 const preview = computed(() => {
-  const { subdir: sd, base } = buildNameBase(sample, {
+  const { subdir: sd, base } = buildNameBase(sample.value, {
     filenameTemplate: filenameTemplate.value,
     subdir: subdir.value,
   })
