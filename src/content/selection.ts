@@ -61,6 +61,7 @@ class SelectionController {
   private observer: MutationObserver | null = null
   private scanTimer: ReturnType<typeof setTimeout> | null = null
   private readonly restorePos = new Map<HTMLElement, string>()
+  private readonly restorePad = new Map<HTMLElement, string>()
 
   private toolbarHost: HTMLElement | null = null
   private root: ShadowRoot | null = null
@@ -242,10 +243,13 @@ class SelectionController {
     if (this.hosts.has(el)) return
     const key = this.keyOf(el)
     const host = document.createElement(CHECKBOX_TAG)
-    // checkbox 放到消息左侧【外缘 gutter】而非内部左上角——AI 回答文字从左上角起排，内嵌会盖住首行文字
-    // （用户实测）。负左偏移把它移到文本列左侧的留白里（桌面对话列居中、两侧有空白，父列不裁横向溢出）。
-    // 仍随消息滚动（absolute 相对 el）。窄窗 gutter 不足时退而紧贴左缘，仍优于压在文字上。
-    host.setAttribute('style', `position:absolute; top:4px; left:-30px; z-index:${Z}; width:22px; height:22px;`)
+    // checkbox 放消息元素【内部左边距】里——既不压文字、又不会被裁：
+    //  ❌ 内嵌左上角(left:6)：AI 回答文字从左上角起排 → 盖住首行文字（ChatGPT 实测）。
+    //  ❌ 负偏移到外缘(left:-30)：Claude 用户气泡/响应容器有裁剪或定位上下文 → checkbox 被裁只露一条边、
+    //     右对齐用户气泡里干脆看不到（用户实测）。
+    //  ✅ 临时给 el 撑出左 padding（让正文右移），checkbox 落在新让出的空白带——在 el 的 padding box 内，
+    //     绝对定位相对 padding 边，永不被裁；正文已右移，永不被盖。padding 退出时还原（同 position 套路）。
+    host.setAttribute('style', `position:absolute; top:4px; left:5px; z-index:${Z}; width:22px; height:22px;`)
     const sr = host.attachShadow({ mode: 'open' })
     sr.innerHTML = `<style>
       label { display:flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:6px;
@@ -256,16 +260,23 @@ class SelectionController {
     input.checked = this.isChecked(key)
     input.addEventListener('click', (e) => this.onCheckboxClick(el, input, e))
 
-    // 绝对定位需要消息元素是定位上下文；static 时临时设 relative，退出时还原。
+    // 绝对定位需要消息元素是定位上下文；static 时临时设 relative。同时让出左内边距给 checkbox（不压文字）。
     let pos = ''
+    let padLeft = 0
     try {
-      pos = getComputedStyle(el).position
+      const cs = getComputedStyle(el)
+      pos = cs.position
+      padLeft = parseFloat(cs.paddingLeft) || 0
     } catch {
       /* jsdom 无 getComputedStyle */
     }
     if (pos === 'static' || pos === '') {
       this.restorePos.set(el, el.style.position)
       el.style.position = 'relative'
+    }
+    if (padLeft < 32) {
+      this.restorePad.set(el, el.style.paddingLeft)
+      el.style.paddingLeft = '32px'
     }
     el.appendChild(host)
     this.hosts.set(el, host)
@@ -275,6 +286,10 @@ class SelectionController {
     if (this.restorePos.has(el)) {
       el.style.position = this.restorePos.get(el)!
       this.restorePos.delete(el)
+    }
+    if (this.restorePad.has(el)) {
+      el.style.paddingLeft = this.restorePad.get(el)!
+      this.restorePad.delete(el)
     }
   }
 
