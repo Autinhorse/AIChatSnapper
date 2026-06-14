@@ -98,14 +98,15 @@
 
 ## 六、 开发阶段路线图 (Milestone Roadmap)
 
-> **当前状态（2026-06-02，V0.17.3）**：🎉 **所有 P0 + P1 功能（M0–M15）均已完成**。
+> **当前状态（2026-06-14，V1.0.0 — 首发上架准备完成，待提交 Chrome Web Store）**：🎉 **所有 P0 + P1 功能（M0–M15）均已完成**；version 已升 1.0，dist 打包成 `aichatsnapper-1.0.0.zip` 待提交审核。
 > **10 平台**：ChatGPT / Claude / Gemini / DeepSeek / Grok / Perplexity / 豆包 / Kimi / Mistral / 通义千问（国内外主流通吃）。
 > **导出格式**：Markdown / TXT / JSON / 矢量 PDF / 高保真 Word / 图片长图卡片。
 > **集成目标**：Notion 原生块 / Google Docs 一键 OAuth / Obsidian 本地 URI / 用户反馈（共享官网表单）。
+> ⚠️ **Google Docs 首发【暂下线】**：popup 按钮隐藏（`SHOW_GDOCS=false`）+ manifest 移除 `identity`/`oauth2`/`googleapis.com` + 商店材料(listing/assets-brief/privacy-policy)去 Google，使「权限 ⇄ 露出功能」一致、过审更顺。导出逻辑保留未删；**上架拿到稳定扩展 ID 后按 `manifest.ts` 顶部注释恢复**（见 `memory/release-1.0-prep.md`）。
 > **导出层与平台解耦红线**：每次新增平台/格式均验证「导出层零改动」成立。
 > 📜 **完整进度叙事 + M0–M15 各里程碑实现要点/已知边界 → 见 `DEV-HISTORY.md`**；更细的逐里程碑记录见 `memory/m*.md` 与 `memory/*-adapter.md`。**历史进度不再内联本文件**，CLAUDE.md 只保留定位/技术栈/架构/避坑/决策/速查表。
 
-> **剩余到 1.0**：① PDF 阿语整形（M12 续，懒加载模块，可选）；② **1.0 收尾**——全功能回归 + 500+ 轮压测复测 + 隐私零上传承诺写入官网/商店描述 + 商店素材 + version 升 1.0。1.0 之后：CSV/Excel(1.x)、跨平台合并导出(1.5)、AI 摘要(2.0)。
+> **1.0 状态**：✅ version 升 1.0 + 隐藏未配置的 Google Docs + 商店材料去 Google + 打包 ZIP——**已就绪，待提交 Chrome Web Store 审核**。仍未做（不阻塞首发）：PDF 阿语整形（M12 续，可选）、500+ 轮压测复测。**1.0 之后**：恢复 Google Docs（拿到扩展 ID 后）、CSV/Excel(1.x)、跨平台合并导出(1.5)、AI 摘要(2.0)。
 
 > **跨插件复用决策（与用户对齐）**：另有 Web Snapper（整页捕获插件，`C:\My_Works\PageCatcher`，同栈 Vite+TS+Vue+MV3）。**两者导出引擎是两套不同哲学**——Web Snapper=栅格截图快照（capture.ts 逐屏拼图 + glyphless 隐形文本层 PDF）、本品=矢量从模型重排（pdfmake/docx）；故高层导出器**不可直接互换**，真正可共享的是【基础设施(settings/i18n/filename/branding/license/history/Shadow DOM) + 截图引擎 + 交叉的矢量序列化器】。**方针**：两者都在开发中 → **现在机会式搬模块、不搬架构**（M13 本可搬 Web Snapper 截图引擎，但因本品渲自有干净 HTML、html2canvas 够用，未搬）；**先做完 AI Chat Snapper（→1.0）**；**回到 Web Snapper 复盘时才正式建 shared core 双向打通**（届时把本品 10 语 i18n + 矢量导出给 Web Snapper、本品引用其截图引擎/history/branding）。
 >
