@@ -6,15 +6,19 @@ Copy for the Chrome Web Store submission. English is the canonical version for r
 
 ## Single purpose (required by the dashboard)
 
-> AI Chat Snapper exports your AI chat conversations from 10 platforms (ChatGPT, Claude, Gemini, DeepSeek, Grok, Perplexity, Doubao, Kimi, Mistral, Qwen) into portable, high‑fidelity documents (PDF, Word, Markdown, plain text, JSON, image) and, optionally, into your own Notion or Obsidian.
+> AI Chat Snapper exports your AI chat conversations from 10 major AI chat platforms into portable, high‑fidelity documents (PDF, Word, Markdown, plain text, JSON, image) and, optionally, into your own Notion or Obsidian.
 
 ---
 
 ## English
 
-### Short description (≤132 characters)
+### Short description / Summary (≤132 characters)
 
-> Export chats from 10 AI platforms to vector PDF, Word, Markdown, images, Notion & Obsidian — privately, on your device.
+> ⚠️ The Web Store has **no separate short-description field** — the "Summary" comes from the **extension's manifest `description`**, which is localized via `public/_locales/<lang>/messages.json` (`extDescription`) + `package.json.description`. Edit it there and rebuild; do not retype it in the dashboard. Keep it generic — no platform brand-name list (Keyword Spam rejection, 2026-06).
+
+Current Summary (en):
+
+> Export AI chats from 10 platforms to PDF, Word, Markdown & image — 100% locally. Or to Notion & Obsidian.
 
 ### Detailed description
 
@@ -34,7 +38,7 @@ AI Chat Snapper turns your AI chats into clean, professional documents in one cl
 
 **Built for real use:**
 
-- ✅ **10 platforms** — ChatGPT, Claude, Gemini, DeepSeek, Grok, Perplexity, Doubao, Kimi, Mistral, Qwen — one tool instead of ten.
+- ✅ **10 platforms** — works across all the major AI chat platforms, so one tool replaces ten (see the screenshots for the full lineup).
 - ✅ **Selective export** — tick the messages you want (Shift‑click for ranges).
 - ✅ **Export preview & edit** — fix the title, add a preface, change the timestamp and filename before exporting.
 - ✅ **Custom filenames** — templates with `{title}`, `{date}`, `{time}`, `{platform}`.
@@ -64,9 +68,13 @@ Productivity
 
 ## 中文（简体）
 
-### 简短描述（≤132 字符）
+### 简短描述 / Summary（≤132 字符）
 
-> 一键把 10 大 AI 平台对话导出为矢量 PDF / Word / Markdown / 图片，或直送 Notion、Obsidian——本地处理、隐私优先。
+> ⚠️ 商店已无独立短描述字段，Summary 取自**扩展 manifest 的 `description`**（经 `_locales/<lang>/messages.json` 的 `extDescription` + `package.json.description` 本地化）。改那里再重新 build，别在后台直接重打。保持泛指，**勿罗列平台品牌名**（2026-06 关键词堆砌被拒）。
+
+当前 Summary（zh_CN）：
+
+> 将 10 大 AI 平台对话导出为 PDF、Word、Markdown、图片——100% 本地完成。也可发送到 Notion、Obsidian。
 
 ### 详细描述
 
@@ -86,7 +94,7 @@ AI Chat Snapper 一键把你的 AI 对话变成干净专业的文档。和那些
 
 **为真实使用打磨：**
 
-- ✅ **10 平台统一**——ChatGPT、Claude、Gemini、DeepSeek、Grok、Perplexity、豆包、Kimi、Mistral、通义千问，一个工具搞定。
+- ✅ **10 平台统一**——覆盖所有主流 AI 对话平台，一个工具搞定（完整支持列表见截图）。
 - ✅ **选择性导出**——勾选你要的消息（Shift 点击选范围）。
 - ✅ **导出预览与编辑**——导出前改标题、加前言、改时间戳和文件名。
 - ✅ **自定义文件名**——模板支持 `{title}` `{date}` `{time}` `{platform}`。

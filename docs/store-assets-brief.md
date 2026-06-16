@@ -31,6 +31,8 @@ so **all caption text is English / language-neutral**. Localize the *text listin
 
 ## Screenshot 2 — ONE TOOL, 10 PLATFORMS
 
+> ⚠️ **This screenshot is the ONLY place the 10 platform names are allowed to appear.** The text *listing* (description / single purpose) must stay generic ("10 major AI chat platforms") — a comma/dot-separated brand-name list in the description got the item rejected for Keyword Spam (2026-06). Keyword-spam rules apply to text metadata, NOT to names rendered inside a screenshot image, so the logo wall + name subhead below is the correct discoverability channel. Do not move these names back into the listing copy.
+
 - **Headline:** "10 AI platforms. One exporter."
 - **Subhead (optional):** "ChatGPT · Claude · Gemini · DeepSeek · Grok · Perplexity · Doubao · Kimi · Mistral · Qwen"
 - **Compose:** a clean logo wall / grid of the 10 platform logos, with the extension popup in the center or lower-right. This is a **composite**, not a single capture.

@@ -4,7 +4,7 @@
     "description": "Extension name shown in Chrome (brand, not translated)."
   },
   "extDescription": {
-    "message": "Export ChatGPT, Claude, Gemini, DeepSeek & more to PDF, Word, Markdown & image — 100% locally. Or to Notion & Obsidian.",
+    "message": "Export AI chats from 10 platforms to PDF, Word, Markdown & image — 100% locally. Or to Notion & Obsidian.",
     "description": "Extension description shown in chrome://extensions and the Web Store."
   }
 }

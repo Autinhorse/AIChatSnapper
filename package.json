@@ -1,9 +1,9 @@
 {
   "name": "AIChat-snapper",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
-  "description": "Export ChatGPT, Claude, Gemini, DeepSeek & more to PDF, Word, Markdown & image — 100% locally. Or to Notion & Obsidian.",
+  "description": "Export AI chats from 10 platforms to PDF, Word, Markdown & image — 100% locally. Or to Notion & Obsidian.",
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",

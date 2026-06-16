@@ -4,7 +4,7 @@
     "description": "Extension name shown in Chrome (brand, not translated)."
   },
   "extDescription": {
-    "message": "صدِّر محادثات ChatGPT وClaude وGemini وDeepSeek والمزيد إلى PDF وWord وMarkdown وصورة محليًا. أو إلى Notion وObsidian.",
+    "message": "صدِّر محادثات الذكاء الاصطناعي من 10 منصّات إلى PDF وWord وMarkdown وصورة محليًا. أو إلى Notion وObsidian.",
     "description": "Extension description shown in chrome://extensions and the Web Store."
   }
 }
