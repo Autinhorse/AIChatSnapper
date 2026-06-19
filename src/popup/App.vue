@@ -41,9 +41,8 @@ const FORMATS: { value: ExportFormat; label: string }[] = [
 const format = ref<ExportFormat>('pdf')
 const notionConfigured = ref(false)
 const obsidianVault = ref('')
-// 首发暂隐藏 Google Docs 入口：其 OAuth 需在拿到商店稳定扩展 ID 后到 Google Cloud 登记方可生效。
-// 配置完成的版本把此开关改 true，按钮即恢复（导出逻辑 exportGoogleDocs 与 manifest oauth2 均保留未动）。
-const SHOW_GDOCS = false
+// Google Docs 入口已恢复：OAuth 客户端已用稳定扩展 ID 在 Google Cloud 登记（manifest oauth2 + identity 已恢复）。
+const SHOW_GDOCS = true
 
 // 记忆上次格式（M8）：选择即存，下次打开恢复。
 async function setFormat(f: ExportFormat): Promise<void> {
@@ -290,8 +289,10 @@ async function exportGoogleDocs(): Promise<void> {
 async function exportNotion(): Promise<void> {
   if (busy.value) return
   if (!notionConfigured.value) {
-    error.value = true
+    // 未配置 → 不报错，直接跳设置页引导填 Token + 父页面（按钮始终显示，可发现性更好）。
+    error.value = false
     status.value = t('notion.notConfigured')
+    openSettings()
     return
   }
   busy.value = true
@@ -464,7 +465,6 @@ onMounted(async () => {
     <!-- ↗ 直送应用组：各按钮用固定的原生格式（无视上面的格式选择器）→ 副标题明示，消除「跟随选择」错觉。 -->
     <p class="mt-3 mb-1 pt-2 border-t border-neutral-800 text-[10px] font-semibold uppercase tracking-wider text-neutral-500">↗ {{ t('popup.groupSend') }}</p>
     <button
-      v-if="notionConfigured"
       class="w-full rounded-lg border border-neutral-600 text-neutral-200 hover:bg-neutral-800 transition py-2 text-sm font-medium disabled:opacity-40"
       :disabled="!canExport || busy"
       @click="exportNotion"

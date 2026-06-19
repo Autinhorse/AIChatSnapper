@@ -98,15 +98,15 @@
 
 ## 六、 开发阶段路线图 (Milestone Roadmap)
 
-> **当前状态（2026-06-14，V1.0.0 — 首发上架准备完成，待提交 Chrome Web Store）**：🎉 **所有 P0 + P1 功能（M0–M15）均已完成**；version 已升 1.0，dist 打包成 `aichatsnapper-1.0.0.zip` 待提交审核。
+> **当前状态（2026-06-18，V1.0.2 — 已上架，Google Docs 已恢复）**：🎉 **所有 P0 + P1 功能（M0–M15）均已完成**并已上架 Chrome Web Store（扩展 ID `bnneoiofmanhbcemneehlejkmpfgoeem`）；1.0.2 把首发暂下线的 Google Docs 重新打开（OAuth 客户端已用稳定扩展 ID 在 Google Cloud 登记）。
 > **10 平台**：ChatGPT / Claude / Gemini / DeepSeek / Grok / Perplexity / 豆包 / Kimi / Mistral / 通义千问（国内外主流通吃）。
 > **导出格式**：Markdown / TXT / JSON / 矢量 PDF / 高保真 Word / 图片长图卡片。
 > **集成目标**：Notion 原生块 / Google Docs 一键 OAuth / Obsidian 本地 URI / 用户反馈（共享官网表单）。
-> ⚠️ **Google Docs 首发【暂下线】**：popup 按钮隐藏（`SHOW_GDOCS=false`）+ manifest 移除 `identity`/`oauth2`/`googleapis.com` + 商店材料(listing/assets-brief/privacy-policy)去 Google，使「权限 ⇄ 露出功能」一致、过审更顺。导出逻辑保留未删；**上架拿到稳定扩展 ID 后按 `manifest.ts` 顶部注释恢复**（见 `memory/release-1.0-prep.md`）。
+> ✅ **Google Docs 已恢复（1.0.2，2026-06-18）**：上架拿到稳定扩展 ID 后，在 Google Cloud 建「Chrome 扩展」型 OAuth 客户端（最小 `drive.file` 范围），`SHOW_GDOCS=true` + manifest 恢复 `identity`/`oauth2`/`googleapis.com` + 商店材料(listing/assets-brief/privacy-policy)恢复 Google 文案。详见 `memory/release-1.0-prep.md`。
 > **导出层与平台解耦红线**：每次新增平台/格式均验证「导出层零改动」成立。
 > 📜 **完整进度叙事 + M0–M15 各里程碑实现要点/已知边界 → 见 `DEV-HISTORY.md`**；更细的逐里程碑记录见 `memory/m*.md` 与 `memory/*-adapter.md`。**历史进度不再内联本文件**，CLAUDE.md 只保留定位/技术栈/架构/避坑/决策/速查表。
 
-> **1.0 状态**：✅ version 升 1.0 + 隐藏未配置的 Google Docs + 商店材料去 Google + 打包 ZIP——**已就绪，待提交 Chrome Web Store 审核**。仍未做（不阻塞首发）：PDF 阿语整形（M12 续，可选）、500+ 轮压测复测。**1.0 之后**：恢复 Google Docs（拿到扩展 ID 后）、CSV/Excel(1.x)、跨平台合并导出(1.5)、AI 摘要(2.0)。
+> **1.0 状态**：✅ 已上架 Chrome Web Store；1.0.2 已恢复 Google Docs（OAuth 配好）。仍未做（不阻塞）：PDF 阿语整形（M12 续，可选）、500+ 轮压测复测。**1.0 之后**：CSV/Excel(1.x)、跨平台合并导出(1.5)、AI 摘要(2.0)。
 
 > **跨插件复用决策（与用户对齐）**：另有 Web Snapper（整页捕获插件，`C:\My_Works\PageCatcher`，同栈 Vite+TS+Vue+MV3）。**两者导出引擎是两套不同哲学**——Web Snapper=栅格截图快照（capture.ts 逐屏拼图 + glyphless 隐形文本层 PDF）、本品=矢量从模型重排（pdfmake/docx）；故高层导出器**不可直接互换**，真正可共享的是【基础设施(settings/i18n/filename/branding/license/history/Shadow DOM) + 截图引擎 + 交叉的矢量序列化器】。**方针**：两者都在开发中 → **现在机会式搬模块、不搬架构**（M13 本可搬 Web Snapper 截图引擎，但因本品渲自有干净 HTML、html2canvas 够用，未搬）；**先做完 AI Chat Snapper（→1.0）**；**回到 Web Snapper 复盘时才正式建 shared core 双向打通**（届时把本品 10 语 i18n + 矢量导出给 Web Snapper、本品引用其截图引擎/history/branding）。
 >
@@ -157,7 +157,7 @@
 | M12 | V0.13 | 界面多语言（10 语）+ RTL；Word 阿语完成 | 🟡 PDF 阿语整形待续 | `m12-i18n.md` |
 | M13 | V0.14 | 图片 / 长图分享卡片（渲自有干净 HTML） | ✅ | `m13-image-card.md` |
 | M14 | V0.15 | Notion 原生块集成（BYOK，首个联网功能） | ✅ 真实 Token 联调过 | `m14-notion.md` |
-| M15 | V0.16 | Google Docs 一键 OAuth 直传 | ✅ 待用户配 client_id | `m15-gdocs.md` |
+| M15 | V0.16 | Google Docs 一键 OAuth 直传 | ✅ client_id 已配（1.0.2 恢复上线） | `m15-gdocs.md` |
 | — | V0.16.1 | 阿语 + PDF 友好拦截 | ✅ | （见 `m12-i18n.md`） |
 | — | V0.16.2–.8 | 新增 6 平台：DeepSeek/Grok/Perplexity/豆包/Kimi/Mistral/通义 | ✅ | `*-adapter.md` |
 | — | V0.17 | Obsidian 导出（本地 URI，零联网/OAuth） | ✅ 待真机冒烟 | `obsidian-integration.md` |

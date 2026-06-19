@@ -241,8 +241,47 @@ function blockToContent(b: ContentBlock): Content {
   }
 }
 
+function isEmbeddableImage(b: ContentBlock): b is Extract<ContentBlock, { type: 'image' }> {
+  return b.type === 'image' && /^data:image\//i.test(b.src)
+}
+
+// 多张连续可嵌入图（页面里的画廊/网格，如双缝实验的一排示意图）→ 按【行】排版：每行 N 张等宽缩略图，
+// 而非逐张 fit 到整页宽、竖着堆成一长串（页面上是一排 3 张，旧逻辑会变成 5 张各占满页宽）。
+// 单张图仍走 blockToContent 的整页等比缩放（不改既有体验）。
+function galleryToContent(srcs: string[]): Content {
+  const GAP = 6
+  const n = srcs.length
+  const perRow = n <= 3 ? n : n === 4 ? 2 : 3 // 1–3 张一行铺开；4 张 2×2；≥5 张每行 3 张（5→3+2）
+  const cellW = (contentWidth - GAP * (perRow - 1)) / perRow
+  const rows: Content[] = []
+  for (let i = 0; i < n; i += perRow) {
+    const slice = srcs.slice(i, i + perRow)
+    rows.push({
+      // 固定列宽 cellW + fit 到 cellW 方框：横图按宽缩成缩略图、竖图按高，绝不放大铺满页宽；末行不足则左对齐。
+      columns: slice.map((src) => ({ image: src, fit: [cellW, cellW], width: cellW }) as Content),
+      columnGap: GAP,
+    } as Content)
+  }
+  return { stack: rows, margin: [0, 6, 0, 8] }
+}
+
 function blocksToContent(blocks: ContentBlock[]): Content[] {
-  return blocks.map(blockToContent)
+  const out: Content[] = []
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i]
+    if (isEmbeddableImage(b)) {
+      const run: string[] = []
+      while (i < blocks.length && isEmbeddableImage(blocks[i])) {
+        run.push((blocks[i] as Extract<ContentBlock, { type: 'image' }>).src)
+        i++
+      }
+      i-- // for 循环会再 ++，回退一位指向 run 的最后一张
+      out.push(run.length >= 2 ? galleryToContent(run) : blockToContent(b))
+      continue
+    }
+    out.push(blockToContent(b))
+  }
+  return out
 }
 
 /** 取消息首段文本做 TOC 条目摘要（≤40 字）。 */

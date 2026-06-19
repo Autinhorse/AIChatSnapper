@@ -7,6 +7,9 @@ import type { MathPng } from './doc-builder'
 
 const PX_PER_PT = 96 / 72
 const SCALE = 3 // 超采样，避免公式在 Word 里发虚
+// 单图光栅化超时：个别 SVG 的 Image【既不 onload 也不 onerror】会永久挂起 await → 整个离屏 docx 渲染
+// 卡到 90s 看门狗。加超时把「挂死」降级成「该公式/SVG 返回 null（文本占位）」，不拖垮整篇。
+const RASTERIZE_TIMEOUT_MS = 10_000
 
 /** 把（带显式像素尺寸的）SVG 字符串光栅化为 PNG 字节。 */
 async function rasterize(svg: string, w: number, h: number): Promise<Uint8Array> {
@@ -14,8 +17,15 @@ async function rasterize(svg: string, w: number, h: number): Promise<Uint8Array>
   try {
     const img = new Image()
     await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve()
-      img.onerror = () => reject(new Error('SVG 光栅化失败'))
+      const timer = setTimeout(() => reject(new Error('SVG 光栅化超时')), RASTERIZE_TIMEOUT_MS)
+      img.onload = () => {
+        clearTimeout(timer)
+        resolve()
+      }
+      img.onerror = () => {
+        clearTimeout(timer)
+        reject(new Error('SVG 光栅化失败'))
+      }
       img.src = url
     })
     const canvas = document.createElement('canvas')

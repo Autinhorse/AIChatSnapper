@@ -55,3 +55,7 @@
   * **付费版预留**：页眉/页脚读 `BrandingConfig`（`shared/branding.ts`），免费版恒 `DEFAULT_BRANDING`、付费版日后传 `Partial` 覆盖（含 `header:false` 关页眉、`footer.show*` 关各段），序列化器零改动。
 
 
+
+## 画廊/连续多图排版（避免每张铺满页宽竖排）
+
+* **❌ 每个图块单独 `fit:[contentWidth, H]` → 页面一排缩略图变成 PDF 里每张满页宽、竖堆一长串**：ChatGPT 等把多图以画廊（横排缩略图，如双缝实验 5 张示意图）显示，抽取后是连续 image 块。旧逻辑逐块 fit 到页宽，高清原图各占满一页、5 张排 5 段。正确替代（`doc-definition.ts` `blocksToContent`）：检测**连续可嵌入图**（data URL）≥2 张 → 走 `galleryToContent` 按行排版（1–3 张一行、4 张 2×2、≥5 张每行 3），每格固定列宽 + `fit:[cellW,cellW]`（横图缩成缩略图、不放大铺满）。单张图保持整页等比缩放不变。

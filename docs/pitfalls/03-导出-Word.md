@@ -22,3 +22,18 @@
   * **有页眉时抬高 `page.margin.top` 并设 `margin.header`**：Word 默认 header 距顶 ~708twip、body top 720 会重叠 → 有品牌页眉时 top 抬到 1134、header 设 567（否则页眉压正文首行）。
   * **超链接样式跟随既有 `inlineRuns`**：`new TextRun({ color: C_LINK, underline: {} })`，不用 `style:'Hyperlink'`（那要文档预注册 Hyperlink 样式）。
   * **付费预留**：同 PDF，读 `BrandingConfig`（`shared/branding.ts`），免费版恒 `DEFAULT_BRANDING`；`header:false` 关页眉（连带不抬 margin、不出 `headers`）、`footer.show*` 关各段。
+
+## 离屏渲染挂死（图片/SVG/公式光栅化无超时）
+
+* **❌ 离屏 docx 渲染偶发卡到 90s 看门狗才报「离屏渲染 90s 无响应」**：根因是 `image-data.ts` 的 `loadImage` 与 `math-png.ts` 的 `rasterize` 都用 `new Image()` + `img.onload/onerror` 解码资源，但**没有超时兜底**。个别 data URL 图 / 内联 SVG 的 `Image` 在某些情况下**既不触发 onload 也不触发 onerror**（畸形字节 / 超大图 / 解码器卡住）→ 该 `await` 永久挂起 → 整个 `buildImageMap`/`buildSvgMap`/`buildMathMap` 卡死 → 直到 SW 的 `OFFSCREEN_TIMEOUT_MS=90s` 兜底才报错，体验是「转半天突然失败」。**注意**：EXPORT（普通 Word/PDF/图片）与 EXPORT_GDOCS 都先 `inlineImages` 再走同一套光栅化，故此坑不限 Google Docs，普通 Word 导出同样会中招。**正确替代**：给每个 `Image` 加 `setTimeout` 超时（本品 10s），超时即 resolve(null)/reject → 该资源降级为文本占位，不拖垮整篇导出。
+* **排查口诀**：报「离屏渲染 90s 无响应」先看是否含图/SVG/公式的对话；offscreen 控制台（chrome://extensions → 该扩展 → 检查视图 offscreen）会打印各步日志，定位卡在哪个 build*Map。transient（离屏文档被网络事件回收）则直接重试即可——错误文案末尾「请重试」即此意。
+
+## 画廊/连续多图排版（用内联多图，别用表格）
+
+* **连续多图画廊：用单段落内联多图 + 每 N 张强制换行，别用表格**：`doc-builder.ts` `blocksToParas` 检测连续可嵌入图（data URL 且 renderImage 解析成功）≥2 张 → `galleryToParas`：一个居中 `Paragraph`，children 依次塞 `ImageRun`，每图缩到 `targetW=DOCX_CONTENT_PX/perRow`（1–3 一行/4 张 2×2/≥5 每行 3，同 PDF），**每满 perRow 张插一个 `new TextRun({break:1})` 强制换行**、行内图间塞空格。**Google Docs 走同一 `buildDocx` → 自动一并生效**。
+* **❌ 画廊曾用无边框表格 → Google Docs 转换丢图**：Word 端无边框表格 + 图片单元格正常，但 **Google Docs 的 docx→GoogleDoc 转换会丢掉表格内的图片**（生成的 Doc 该处空白/只剩零碎文字）。根因是 Google 转换器对表格内嵌图、百分比列宽支持差。正确替代：画廊改纯内联 `ImageRun`（不进表格）——Google Docs 对内联图转换最可靠。
+
+## Google Docs 转换：表格必须用绝对列宽（twip），不认百分比
+
+* **❌ `Table` 用 `width:{type:PERCENTAGE}` + cell 无显式宽 → Google Docs 把每列压成「1 字/行」细条**：Word/PDF 认百分比表宽所以正常，但 **Google Docs 的 docx→GoogleDoc 转换忽略百分比、把列宽算成最小值**（每个字单独换行，整张表挤成左侧一道竖条）。正确替代（`renderTable`）：给【绝对列宽 twip】——`colW=Math.floor(A4_CONTENT_TWIP/cols)`，`Table.columnWidths=Array(cols).fill(colW)` + `width:{size:colW*cols,type:DXA}` + 每个 `TableCell.width:{size:colW,type:DXA}`。三端（Word/PDF/Google Docs）都正常。
+* **要点**：凡是要兼顾 Google Docs 的 docx，表格一律用 DXA 绝对宽 + tblGrid；图片一律走内联、别塞表格单元格。这是 docx→GoogleDoc 转换器的两条硬限制。

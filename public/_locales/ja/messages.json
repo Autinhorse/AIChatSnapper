@@ -4,7 +4,7 @@
     "description": "Extension name shown in Chrome (brand, not translated)."
   },
   "extDescription": {
-    "message": "10 種類の AI チャットを PDF・Word・Markdown・画像へ100%ローカルで書き出し。Notion・Obsidian にも。",
+    "message": "10 種類の AI チャットを PDF・Word・Markdown・画像へ100%ローカルで書き出し。Notion・Google Docs・Obsidian にも。",
     "description": "Extension description shown in chrome://extensions and the Web Store."
   }
 }

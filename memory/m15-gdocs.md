@@ -33,8 +33,13 @@ metadata:
 3. 复制 client_id → 填进 `src/manifest.ts` 的 `GOOGLE_OAUTH_CLIENT_ID` → `npm run build` → 重新加载扩展。
 
 ## 边界
-- 需上述 OAuth 客户端配置才能用；生产上架要过 OAuth 品牌验证（drive.file 轻量）；真实联调待用户配置后冒烟。
+- 需上述 OAuth 客户端配置才能用；生产上架要过 OAuth 品牌验证（drive.file 现归【非敏感范围】，验证轻量）。
 - 里程碑收口：M15 完成 = M0–M15 P0+P1 全齐（V0.16）。剩 PDF 阿语整形（可选）+ 1.0 收尾。
+
+## ✅ 真实联调通过（1.0.7，2026-06-19，上架后恢复 Google Docs）
+- OAuth 端到端跑通：client_id `54996787903-…`（新建于发布插件的同账户）；本地解压测试需 manifest 加商店 `key` 钉死扩展 ID，否则 `getAuthToken` 报 `bad client id`（见 [[release-1.0-prep]] + `docs/pitfalls/07`）。
+- **docx→GoogleDoc 转换两条硬限制**（见 `docs/pitfalls/03`）：① 表格内图片会被丢 → 画廊改**内联 ImageRun**（非表格）；② 不认百分比列宽（每列压成 1 字/行）→ 内容表格改 **DXA 绝对列宽 + tblGrid**。两改在 Word/PDF 同样正常。
+- 连带修复（同期）：离屏图片/SVG 光栅化加超时防挂死（`docs/pitfalls/03`）；ChatGPT 新图床 `images.openai.com` 补进 `image-hosts`（`docs/pitfalls/01`）；PDF/Word/GDocs 画廊连续多图按行排版。
 
 ## 相关
 - [[m6-docx]]（复用 docx 渲染，base64 变体）、[[m14-notion]]（同为联网 BYOK/OAuth 云导出）、[[m12-i18n]]（gdocs.* 文案）。

@@ -240,12 +240,16 @@ function renderTable(t: TableBlock): Table {
     return c
   }
   const border = { style: BorderStyle.SINGLE, size: 2, color: C_RULE }
+  // ❌ 曾用百分比表宽/无 cell 宽：Word/PDF 正常，但 Google Docs 的 docx→GoogleDoc 转换不认百分比 → 把每列
+  //    压成「1 字/行」的细条（见 docs/pitfalls/03）。✅ 给【绝对列宽（twip）】+ tblGrid，三端都正常。
+  const colW = Math.floor(A4_CONTENT_TWIP / cols)
   const cell = (text: string, header: boolean): TableCell => {
     // 表头加粗（链接在表头罕见，降级为纯文本）；正文单元格走完整内联富文本。
     const children = header
       ? parseInline(text).map((r) => new TextRun({ text: r.math ? latexToUnicode(r.text) : r.text, bold: true, italics: r.italic }))
       : inlineRuns(text)
     return new TableCell({
+      width: { size: colW, type: WidthType.DXA },
       children: [new Paragraph({ children, spacing: { after: 0 } })],
       shading: header ? { type: ShadingType.CLEAR, fill: C_CODE_BG } : undefined,
       margins: { top: 40, bottom: 40, left: 80, right: 80 },
@@ -258,7 +262,8 @@ function renderTable(t: TableBlock): Table {
   t.rows.forEach((r) => rows.push(new TableRow({ children: pad(r).map((c) => cell(c, false)) })))
   if (rows.length === 0) rows.push(new TableRow({ children: [cell('', false)] }))
   return new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
+    columnWidths: Array<number>(cols).fill(colW),
+    width: { size: colW * cols, type: WidthType.DXA },
     borders: { top: border, bottom: border, left: border, right: border, insideHorizontal: border, insideVertical: border },
     rows,
   })
@@ -332,8 +337,52 @@ function renderQuote(b: QuoteBlock, env: ListEnv, ctx: Ctx, r?: Renderers): (Par
   return blocksToParas(b.blocks, env, { quote: true, indent: (ctx.indent ?? 0) + INDENT_STEP }, r)
 }
 
+// 多张连续可嵌入图（页面里的画廊/网格）→ 单段落内【内联多图 + 每 N 张强制换行】按行排版。
+// ❌ 曾用无边框表格：Word 正常，但 Google Docs 的 docx→GoogleDoc 转换会【丢掉表格内图片】+ 把百分比列宽
+//    压成「1 字/行」（见 docs/pitfalls/03）。✅ 改为内联 ImageRun——Google Docs 对内联图转换最可靠。
+const DOCX_CONTENT_PX = 674 // A4 内容区宽 ≈ (11906 − 900×2) twip ÷ 15 ≈ 674px @96dpi
+
+function galleryToParas(imgs: DocxImage[]): Paragraph {
+  const n = imgs.length
+  const perRow = n <= 3 ? n : n === 4 ? 2 : 3 // 1–3 张一行；4 张 2×2；≥5 张每行 3（5→3+2），同 PDF
+  const targetW = Math.floor(DOCX_CONTENT_PX / perRow) - 12 // 每图目标宽，留图间距
+  const children: ParaChild[] = []
+  imgs.forEach((img, idx) => {
+    const scale = Math.min(1, targetW / img.width) // 只缩不放大
+    const w = Math.max(1, Math.round(img.width * scale))
+    const h = Math.max(1, Math.round(img.height * scale))
+    children.push(new ImageRun({ type: img.type, data: img.data, transformation: { width: w, height: h } }))
+    // 每行满 perRow 张 → 强制换行（保证整齐成行）；行内图之间塞空格拉开间距。
+    if (idx < n - 1) children.push(new TextRun((idx + 1) % perRow === 0 ? { break: 1 } : { text: '   ' }))
+  })
+  return new Paragraph({ children, alignment: AlignmentType.CENTER, spacing: { before: 80, after: 120 } })
+}
+
 function blocksToParas(blocks: ContentBlock[], env: ListEnv, ctx: Ctx, r?: Renderers): (Paragraph | Table)[] {
-  return blocks.flatMap((b) => blockToParas(b, env, ctx, r))
+  const out: (Paragraph | Table)[] = []
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i]
+    // 连续可嵌入图（data URL 且 renderImage 能解析）≥2 张 → 画廊行表格；否则照常逐块渲染。
+    if (b.type === 'image' && b.src.startsWith('data:') && r?.image) {
+      const imgs: DocxImage[] = []
+      let j = i
+      while (j < blocks.length) {
+        const bj = blocks[j]
+        if (bj.type !== 'image' || !bj.src.startsWith('data:')) break
+        const im = r.image(bj.src)
+        if (!im) break
+        imgs.push(im)
+        j++
+      }
+      if (imgs.length >= 2) {
+        out.push(galleryToParas(imgs))
+        i = j - 1
+        continue
+      }
+    }
+    out.push(...blockToParas(b, env, ctx, r))
+  }
+  return out
 }
 
 function stripTags(html: string): string {

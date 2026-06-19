@@ -10,7 +10,10 @@
 
 /** 平台标识 → 该平台跨域图床 host 模式列表。键与 Platform / DetectedPlatform 一致。 */
 export const IMAGE_HOSTS: Record<string, string[]> = {
-  chatgpt: ['https://*.oaiusercontent.com/*'], // 生成图/上传图
+  // oaiusercontent.com=生成图/上传图；images.openai.com=新版内联图（`/static-rsc-*/…?purpose=inline`，
+  // 无 CORS 头 + 页面里常无匹配 <img>（不同尺寸/srcset）→ content 读像素失败 → 必须 SW + 该 host 权限取。
+  // 用精确子域而非 *.openai.com，权限提示只点名 images.openai.com（范围最小，不吓人）。
+  chatgpt: ['https://*.oaiusercontent.com/*', 'https://images.openai.com/*'],
   gemini: ['https://*.googleusercontent.com/*', 'https://*.gstatic.com/*'],
   perplexity: [
     'https://pplx-res.cloudinary.com/*', // Cloudinary（缩略/上传）

@@ -28,12 +28,24 @@ function decodeBase64(b64: string): Uint8Array {
   return out
 }
 
-/** 加载 data URL 为 HTMLImageElement（量自然尺寸 / 必要时 canvas 重编码）。失败返回 null。 */
+// 单图解码超时：个别 data URL 的 Image【既不 onload 也不 onerror】（畸形/超大字节）会永久挂起 await
+// → 整个离屏 docx 渲染卡到 90s 看门狗才报错。加超时把「挂死」降级成「该图返回 null（文本占位）」，不拖垮整篇。
+const IMAGE_DECODE_TIMEOUT_MS = 10_000
+
+/** 加载 data URL 为 HTMLImageElement（量自然尺寸 / 必要时 canvas 重编码）。失败/超时返回 null。 */
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image()
-    img.onload = () => resolve(img)
-    img.onerror = () => resolve(null)
+    let done = false
+    const finish = (v: HTMLImageElement | null): void => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      resolve(v)
+    }
+    const timer = setTimeout(() => finish(null), IMAGE_DECODE_TIMEOUT_MS)
+    img.onload = () => finish(img)
+    img.onerror = () => finish(null)
     img.src = src
   })
 }
