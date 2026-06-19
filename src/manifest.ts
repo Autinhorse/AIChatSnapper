@@ -73,8 +73,9 @@ export default defineManifest({
   // ⚠ 长尾平台经 executeScript 注入的 content script 是个 @crxjs loader，运行时 import 它的分包 chunk；
   //   这些 chunk 须对【被注入页 origin】可访问，否则 import 被拦、content script 起不来（PING 不应答 →
   //   报 scriptNotReady）。@crxjs 默认只把 WAR 匹配到 content_scripts.matches（核心 3）→ 长尾注入必失败。
-  //   故显式放宽 assets/* 到 <all_urls>。WAR **不增加 host 权限/安装提示**，仅允许页面按 URL 读扩展资源。
-  web_accessible_resources: [{ resources: ['assets/*'], matches: ['<all_urls>'] }],
+  //   故显式补长尾平台域。⚠ 不用 <all_urls>：虽 WAR 不授予 host 权限，但某些 Chrome 版本会因此在扩展菜单
+  //   把插件显示成「对所有网站有访问」（观感差）。精确到我们支持的平台域即可（核心由 @crxjs 自动加，这里补长尾）。
+  web_accessible_resources: [{ resources: ['assets/*'], matches: ALL_ONDEMAND_PLATFORM_MATCHES }],
   // Google Docs 一键上传（M15，已恢复）：client_id 绑扩展 ID 的 Chrome 扩展型 OAuth 客户端，最小 drive.file 范围。
   oauth2: {
     client_id: GOOGLE_OAUTH_CLIENT_ID,
