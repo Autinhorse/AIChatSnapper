@@ -1,7 +1,7 @@
 # Privacy Policy — AI Chat Snapper
 
 **Effective date:** 2026-06-01
-**Last updated:** 2026-06-18
+**Last updated:** 2026-06-20
 
 This Privacy Policy explains how the **AI Chat Snapper** browser extension ("the Extension", "we", "us") handles information. AI Chat Snapper lets you export your AI chat conversations (from ChatGPT, Claude, Gemini, DeepSeek, Grok, Perplexity, Doubao, Kimi, Mistral, and Qwen) to PDF, Word (.docx), Markdown, plain text, JSON, and image formats, and — only when you choose to — send them to your own Notion workspace, Google Drive / Google Docs, or local Obsidian vault.
 
@@ -23,7 +23,7 @@ This Privacy Policy explains how the **AI Chat Snapper** browser extension ("the
 
 The Extension accesses the following, **only while you actively use it**:
 
-- **Conversation content on supported AI sites.** When you click "export", the Extension reads the conversation currently shown on the active tab — on the supported AI platforms only: `chatgpt.com`, `chat.openai.com`, `claude.ai`, `gemini.google.com`, `chat.deepseek.com`, `grok.com`, `www.perplexity.ai`, `www.doubao.com`, `www.kimi.com`, `kimi.moonshot.cn`, `chat.mistral.ai`, `www.qianwen.com`, `qianwen.com`, `www.tongyi.com`, `tongyi.com`, and `chat.qwen.ai` — in order to convert it into your chosen format. This content is processed in memory on your device for the duration of the export and is not retained by us.
+- **Conversation content on supported AI sites.** When you click "export", the Extension reads the conversation currently shown on the active tab — on the supported AI platforms only: `chatgpt.com`, `chat.openai.com`, `claude.ai`, `gemini.google.com`, `chat.deepseek.com`, `grok.com`, `www.perplexity.ai`, `www.doubao.com`, `www.kimi.com`, `kimi.moonshot.cn`, `chat.mistral.ai`, `www.qianwen.com`, `qianwen.com`, `www.tongyi.com`, `tongyi.com`, and `chat.qwen.ai` — in order to convert it into your chosen format. This content is processed in memory on your device for the duration of the export and is not retained by us. **Site access is requested narrowly:** only the three core platforms (`chatgpt.com`/`chat.openai.com`, `claude.ai`, `gemini.google.com`) are requested at install; access to each of the other platforms is requested **on demand**, only the first time you export from that site.
 - **Your settings.** Your chosen format, filename template, PDF options, interface language, and (if you configure them) your Notion integration token and chosen Notion parent page. These are stored locally (see Section 6).
 - **The page title and URL of the active tab**, used to detect the platform and to fill in export metadata (e.g., the document title).
 
@@ -70,9 +70,11 @@ When a conversation contains CJK (Chinese/Japanese/Korean) text, the Extension d
 - **`storage`** — to save your settings and (optionally) your Notion token locally on your device.
 - **`offscreen`** — to render PDF / Word / images locally (these require a document/canvas context the background service worker lacks).
 - **`identity`** — to perform Google OAuth for the optional Google Docs upload.
+- **Host access to the 3 core AI platforms** (`chatgpt.com`/`chat.openai.com`, `claude.ai`, `gemini.google.com`) — requested at install so export works out of the box on these widely‑used sites; used only to read the conversation when you export.
 - **Host access to `https://api.notion.com/*`** — only to call the Notion API when you export to Notion.
 - **Host access to `https://www.googleapis.com/*`** — only to upload to your Google Drive when you export to Google Docs.
-- **Optional host access to image CDNs** (e.g. `*.oaiusercontent.com`, `*.googleusercontent.com`, `assets.grok.com`, `*.byteimg.com`, `*.aliyuncs.com`, and other per‑platform image hosts) — **requested on demand, never at install time**. When you export a conversation that contains images hosted on one of these cross‑origin CDNs, the Extension asks for access to that platform's image host **only** so it can fetch the image bytes and embed them into your exported file. Permission is requested per platform, the first time you export an image from it, and you can decline — in which case the image is replaced with a placeholder and the export still completes. No conversation content is sent anywhere; only a request for the image you are exporting is made.
+- **Optional host access to the other 7 AI platforms** (DeepSeek, Grok, Perplexity, Doubao, Kimi, Mistral, Qwen) — **requested on demand, never at install time**. The first time you export from one of these sites, the Extension asks for access to that single site so it can read the conversation; if you decline, export from that site is unavailable but nothing else is affected.
+- **Optional host access to image CDNs** (e.g. `*.oaiusercontent.com`, `images.openai.com`, `*.googleusercontent.com`, `assets.grok.com`, `*.byteimg.com`, `*.aliyuncs.com`, and other per‑platform image hosts) — **requested on demand, never at install time**. When you export a conversation that contains images hosted on one of these cross‑origin CDNs, the Extension asks for access to that platform's image host **only** so it can fetch the image bytes and embed them into your exported file. Permission is requested per platform, the first time you export an image from it, and you can decline — in which case the image is replaced with a placeholder and the export still completes. No conversation content is sent anywhere; only a request for the image you are exporting is made.
 
 ---
 

@@ -130,15 +130,17 @@ Paste one justification per permission in the developer dashboard.
 
 | Permission | Justification |
 |---|---|
-| `activeTab` | Read the conversation on the tab the user is currently viewing, only when the user clicks export. |
-| `scripting` | Inject the content extractor and the on‑page selective‑export checkboxes on demand. |
+| `activeTab` | Read the conversation on the tab the user is currently viewing, only when the user clicks the toolbar icon and triggers an export. This is what makes export work on the long‑tail AI platforms without any standing site access. |
+| `scripting` | Inject the content extractor and the on‑page selective‑export checkboxes on demand, into the active tab when the user starts an export. |
 | `downloads` | Save the exported file (PDF/Word/Markdown/etc.) to the user's Downloads folder. |
 | `storage` | Persist user settings and, optionally, the user's own Notion integration token, locally on the device. |
 | `offscreen` | Render PDF, Word, and image exports, which require a DOM/canvas context unavailable in the service worker. |
 | `identity` | Perform Google OAuth so the user can upload an export to their own Google Drive (Google Docs feature). |
+| Host: 3 core AI platforms (`chatgpt.com`, `chat.openai.com`, `claude.ai`, `gemini.google.com`) | Auto‑inject the content extractor on these widely‑used platforms so export works out of the box. These are the only website hosts requested **at install time**. |
 | Host: `https://api.notion.com/*` | Call the Notion API to write the conversation to the user's own Notion workspace, only when the user exports to Notion. |
 | Host: `https://www.googleapis.com/*` | Upload the exported document to the user's own Google Drive, only when the user exports to Google Docs. |
-| Optional hosts: per‑platform image CDNs (e.g. `*.oaiusercontent.com`, `*.googleusercontent.com`, `assets.grok.com`, `*.byteimg.com`, `*.aliyuncs.com`) | Requested on demand (never at install). When the user exports a conversation containing images hosted on a cross‑origin CDN, fetch those image bytes to embed them into the exported file. Requested per platform on first image export; if declined, the image is shown as a placeholder and the export still completes. |
+| Optional hosts: 7 additional AI platforms (DeepSeek, Grok, Perplexity, Doubao, Kimi, Mistral, Qwen) | **Requested on demand, never at install.** When the user exports from one of these platforms, access to that single site is requested so the extractor can be injected. Keeps the install‑time permission prompt limited to the 3 core platforms. |
+| Optional hosts: per‑platform image CDNs (e.g. `*.oaiusercontent.com`, `images.openai.com`, `*.googleusercontent.com`, `assets.grok.com`, `*.byteimg.com`, `*.aliyuncs.com`) | Requested on demand (never at install). When the user exports a conversation containing images hosted on a cross‑origin CDN, fetch those image bytes to embed them into the exported file. Requested per platform; if declined, the image is shown as a placeholder and the export still completes. |
 
 ### Remote code
 
