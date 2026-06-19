@@ -9,9 +9,7 @@ import { loadSettings, saveSettings, sanitizeFilename } from '@/shared/settings'
 import { conversationHasArabic } from '@/shared/cjk'
 import { buildObsidianUri, obsidianUriFits } from '@/shared/obsidian'
 import { buildFeedbackUrl } from '@/shared/feedback'
-import { ensureImageHostAccess, ensurePlatformHostAccess, hasPlatformHostAccess } from '@/shared/permissions'
-import { IMAGE_HOSTS } from '@/shared/image-hosts'
-import { isOnDemandPlatform } from '@/shared/platform-hosts'
+import { ensureMediaAccess, hasMediaAccess, mediaHostLabels } from '@/shared/permissions'
 
 const { t, locale } = useI18n()
 
@@ -23,8 +21,10 @@ const error = ref(false)
 const busy = ref(false)
 // 抽取失败时允许用户上报匿名诊断信息（帮助定位平台改版导致的选择器失效）。
 const canDiagnose = ref(false)
-// 长尾平台页面 host 是否已授权（核心 3 平台恒 true）。未授权 → 显示「启用」引导、导出前先申请。
-const platformGranted = ref(true)
+// 当前平台「媒体访问」（图床 + 长尾页面 host）是否已全部授权。未授权 → 显示「启用图片」引导横幅。
+// ⚠ 这只影响图片嵌入（best-effort）；文本/导出本身只靠 activeTab，从不因此被拦。
+const mediaGranted = ref(true)
+const mediaDismissed = ref(false) // 用户本次忽略横幅（不再唠叨）
 
 function platformLabel(p: DetectedPlatform): string {
   return p === 'unknown'
@@ -59,22 +59,9 @@ function openSettings(): void {
 // 多平台统一适配。
 const SUPPORTED: DetectedPlatform[] = ['chatgpt', 'claude', 'gemini', 'deepseek', 'grok', 'perplexity', 'doubao', 'kimi', 'mistral', 'qwen']
 const canExport = computed(() => SUPPORTED.includes(platform.value as DetectedPlatform))
-// 当前是【已支持的长尾平台】但页面 host 未授权 → 显示「启用」引导（核心 3 平台 platformGranted 恒 true）。
-const needsPlatformGrant = computed(() => canExport.value && isOnDemandPlatform(platform.value) && !platformGranted.value)
+// 在已支持平台、媒体访问未授权、且本次未忽略 → 显示「启用图片嵌入」引导横幅（可选、不阻断导出）。
+const needsMediaGrant = computed(() => canExport.value && !mediaGranted.value && !mediaDismissed.value)
 const currentPlatformLabel = computed(() => platformLabel((platform.value || 'unknown') as DetectedPlatform))
-
-// 「启用 <平台>」：在用户点击手势内申请该平台页面 host 权限；成功则放开导出。
-async function grantPlatform(): Promise<void> {
-  if (busy.value) return
-  status.value = ''
-  error.value = false
-  const ok = await ensurePlatformHostAccess(platform.value as DetectedPlatform)
-  platformGranted.value = ok
-  if (!ok) {
-    error.value = true
-    status.value = t('common.platformNotGranted', { platform: platformLabel(platform.value as DetectedPlatform) })
-  }
-}
 
 async function activeTab(): Promise<chrome.tabs.Tab | undefined> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
@@ -123,71 +110,44 @@ async function probe(): Promise<void> {
   // 是否已注入（能否抽取）留到导出时按需处理（ensureContentScript）。
   platform.value = detectPlatform(tab.url ?? '')
   pageTitle.value = tab.title ?? ''
-  // 长尾平台：查页面 host 是否已授权（决定是否显示「启用」引导）；核心平台恒 true。
-  platformGranted.value = await hasPlatformHostAccess(platform.value)
+  // 查媒体访问（图床 + 长尾页面 host）是否已授权，决定是否显示「启用图片」引导；无图床项的平台恒 true。
+  mediaGranted.value = await hasMediaAccess(platform.value)
   if (platform.value === 'unknown') status.value = t('popup.notSupportedPage')
 }
 
-// 图床权限「预说明弹框」（permission priming）：在弹 Chrome 那句「读取并更改…」之前，先用自己的
-// 弹框解释为什么要这个权限、拒绝只影响图片不影响文本。Chrome 无「只读」host 权限、提示文案也改不了，
-// 故用预说明降低困惑。须保住用户手势——弹框的「继续」按钮点击是新手势，在其 handler 内才调 request()。
+// 「启用图片嵌入」预说明框（permission priming）：图片资源(图床+长尾页面host)是 optional 权限，
+// 申请会弹 Chrome「读取并更改…」框并【关闭 popup】。故【绝不在导出流程中途申请】——否则正在进行的导出
+// 会随 popup 关闭丢失（用户实测「授权完没反应」）。改由横幅触发本框、作为【独立动作】申请；授权后 popup
+// 可能被关，重开即生效，之后导出自动带图。拒绝/忽略只影响图片(退占位)，文本与导出（靠 activeTab）始终正常。
 const showImagePrime = ref(false)
-const primePlatform = ref<DetectedPlatform | ''>('')
 const primeHostsLabel = ref('')
-let primeResolve: (() => void) | null = null
 
-// host 模式 → 人类可读域名（去 https:// 与 /*）。
-function prettyHost(origin: string): string {
-  return origin.replace(/^https?:\/\//, '').replace(/\/\*$/, '')
-}
-
-/**
- * 长抽取前确保图床权限就绪。已授权 / 该平台无跨域图床 / 未识别 → 直接返回（不弹）。
- * 未授权 → 先弹预说明框，等用户选择（继续=授权后继续；跳过=不授权直接继续，图退占位）。
- * best-effort：任何分支都不抛错、不阻断导出。
- */
-async function primeImageAccess(p: DetectedPlatform): Promise<void> {
-  const origins = IMAGE_HOSTS[p]
-  try {
-    if (!origins?.length || (await chrome.permissions.contains({ origins }))) return
-  } catch {
-    return
-  }
-  primePlatform.value = p
-  primeHostsLabel.value = origins.map(prettyHost).join(', ')
+// 横幅「启用图片」点击 → 弹预说明框（解释为何需要这些域）。
+function openMediaPrime(): void {
+  if (!platform.value) return
+  primeHostsLabel.value = mediaHostLabels(platform.value as DetectedPlatform).join(', ')
   showImagePrime.value = true
-  await new Promise<void>((resolve) => {
-    primeResolve = resolve
-  })
 }
 
-// 预说明框「允许并继续」：本次点击即新手势 → 在此调 request()（best-effort），再放行原导出流程。
+// 预说明框「允许」：本次点击即手势 → 申请媒体访问（会弹 Chrome 框，可能关 popup；重开即生效）。
 async function confirmImagePrime(): Promise<void> {
   showImagePrime.value = false
-  try {
-    if (primePlatform.value) await ensureImageHostAccess(primePlatform.value)
-  } catch {
-    /* 拒绝/失败：图退占位，导出继续 */
-  }
-  primeResolve?.()
-  primeResolve = null
+  const ok = await ensureMediaAccess(platform.value as DetectedPlatform)
+  mediaGranted.value = ok // popup 若未被关：更新状态 → 横幅隐藏
 }
 
-// 预说明框「跳过图片」：不申请权限，直接继续（图退占位、文本正常）。
+// 预说明框「跳过」：本次忽略横幅（图退占位、文本与导出正常）。
 function skipImagePrime(): void {
   showImagePrime.value = false
-  primeResolve?.()
-  primeResolve = null
+  mediaDismissed.value = true
 }
 
 // 抽取当前页对话（确保 content script 就绪）；失败抛错并标记可上报诊断。
 async function extractActive(): Promise<Conversation> {
   const tab = await activeTab()
   if (!tab?.id) throw new Error(t('common.noActiveTab'))
-  // 长尾平台：先确保已授权该平台页面 host（核心平台直接通过）。未授权 → 在此用户手势内申请；拒绝则报引导。
-  const granted = await ensurePlatformHostAccess(platform.value as DetectedPlatform)
-  platformGranted.value = granted
-  if (!granted) throw new Error(t('common.platformNotGranted', { platform: platformLabel(platform.value as DetectedPlatform) }))
+  // 抽取只需 activeTab（点开扩展即授予当前标签）：ensureContentScript 用 executeScript 注入即可——
+  // 核心 3 平台 + 长尾 7 平台都走这条，无需任何 optional 权限。图片嵌入的权限是另一回事（横幅独立申请）。
   if (!(await ensureContentScript(tab.id))) {
     throw new Error(t('common.scriptNotReady'))
   }
@@ -210,7 +170,6 @@ async function exportAll(): Promise<void> {
   error.value = false
   canDiagnose.value = false
   try {
-    await primeImageAccess(platform.value as DetectedPlatform) // 长抽取前申请图床权限（先弹预说明）
     const conv = await extractActive()
     // 阿语 PDF 暂不支持（pdfmake 无法整形阿语）→ 友好拦截，建议 Word/Markdown。
     if (format.value === 'pdf' && conversationHasArabic(conv)) throw new Error(t('common.arabicPdfUnsupported'))
@@ -235,7 +194,6 @@ async function previewAll(): Promise<void> {
   error.value = false
   canDiagnose.value = false
   try {
-    await primeImageAccess(platform.value as DetectedPlatform) // 预览页后续导出会内联图 → 先申请图床权限
     const conv = await extractActive()
     await chrome.storage.local.set({ previewPayload: { conversation: conv, format: format.value } })
     await chrome.tabs.create({ url: chrome.runtime.getURL('src/preview/index.html') })
@@ -296,7 +254,6 @@ async function exportGoogleDocs(): Promise<void> {
   error.value = false
   canDiagnose.value = false
   try {
-    await primeImageAccess(platform.value as DetectedPlatform) // docx 现内嵌图 → 先申请图床权限
     const conv = await extractActive()
     const res = await sendToBackground({ type: 'EXPORT_GDOCS', conversation: conv })
     if (res.type !== 'GDOCS_UPLOADED') throw new Error(res.type === 'ERROR' ? res.message : t('popup.exportFailed'))
@@ -349,20 +306,12 @@ async function startSelection(): Promise<void> {
     status.value = t('common.noActiveTab')
     return
   }
-  // 长尾平台：先确保已授权页面 host（核心平台直接通过）。拒绝 → 报引导、不进入选择模式。
-  const granted = await ensurePlatformHostAccess(platform.value as DetectedPlatform)
-  platformGranted.value = granted
-  if (!granted) {
-    error.value = true
-    status.value = t('common.platformNotGranted', { platform: platformLabel(platform.value as DetectedPlatform) })
-    return
-  }
+  // 抽取/注入只需 activeTab（核心 + 长尾都走这条），无需 optional 权限。图片嵌入权限由横幅独立申请。
   if (!(await ensureContentScript(tab.id))) {
     error.value = true
     status.value = t('common.scriptNotReady')
     return
   }
-  await primeImageAccess(detectPlatform(tab.url ?? '')) // 选中导出后续走 SW 内联图 → 先弹预说明再申请
   const res = await sendToTab(tab.id, { type: 'SET_SELECTION_MODE', on: true })
   if (res.type === 'SELECTION_MODE' && res.active) {
     window.close() // 关闭弹窗，用户在页面右下角浮动面板勾选并导出
@@ -446,16 +395,24 @@ onMounted(async () => {
       </div>
     </div>
 
-    <!-- 长尾平台首次使用引导：未授权该平台页面 host → 解释 + 一键启用（核心 3 平台不显示）。 -->
-    <div v-if="needsPlatformGrant" class="mt-2 rounded-lg border border-amber-600/50 bg-amber-600/10 p-3 text-xs">
+    <!-- 「启用图片嵌入」可选引导：当前平台图片资源未授权时显示（不阻断导出；授权弹框会关 popup，重开即生效）。 -->
+    <div v-if="needsMediaGrant" class="mt-2 rounded-lg border border-amber-600/50 bg-amber-600/10 p-3 text-xs">
       <p class="text-amber-300 leading-relaxed">{{ t('common.platformGrantNotice', { platform: currentPlatformLabel }) }}</p>
-      <button
-        class="mt-2 w-full rounded-md bg-amber-600 hover:bg-amber-500 transition py-1.5 text-xs font-medium text-white disabled:opacity-40"
-        :disabled="busy"
-        @click="grantPlatform"
-      >
-        {{ t('common.platformGrantBtn', { platform: currentPlatformLabel }) }}
-      </button>
+      <div class="mt-2 flex gap-2">
+        <button
+          class="flex-1 rounded-md bg-amber-600 hover:bg-amber-500 transition py-1.5 text-xs font-medium text-white disabled:opacity-40"
+          :disabled="busy"
+          @click="openMediaPrime"
+        >
+          {{ t('common.platformGrantBtn', { platform: currentPlatformLabel }) }}
+        </button>
+        <button
+          class="rounded-md border border-neutral-600 text-neutral-300 hover:bg-neutral-700 transition py-1.5 px-3 text-xs"
+          @click="mediaDismissed = true"
+        >
+          {{ t('common.platformGrantSkip') }}
+        </button>
+      </div>
     </div>
 
     <p v-if="status" class="mt-2 text-xs" :class="error ? 'text-red-400' : 'text-amber-400'">

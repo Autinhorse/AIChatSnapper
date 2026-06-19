@@ -6,13 +6,23 @@ import { ONDEMAND_PLATFORM_MATCHES } from './platform-hosts'
 import type { DetectedPlatform } from './messages'
 
 /**
- * 长尾平台首次使用前申请其【页面 host】权限（optional）。**必须在用户手势内调用**。
- * - 核心 3 平台（不在 ONDEMAND 表）/ 未识别 → 直接 true（开箱即用，无需申请）。
- * - 已授权 → true。未授权 → 弹 Chrome 权限框（仅列该平台 1–N 个域）；拒绝/失败 → false（上层提示无法在该站使用）。
+ * 「媒体访问」origins = 该平台的【图片资源 host】并集：
+ *  • 长尾平台的页面 host（optional）——使 SW 能取该站同源签名图；同时这就是用户期望的「按需站点访问」；
+ *  • 该平台跨域图床 CDN（IMAGE_HOSTS）。
+ * 核心 3 平台页面 host 安装时已有，故只含其图床。
+ *
+ * ⚠ 设计要点：图片嵌入是 best-effort 增强，**抽取/导出本身只靠 activeTab、不需要这些 optional 权限**。
+ *   因此这些权限【绝不在导出流程中途申请】（chrome.permissions.request 会关闭 popup → 正在进行的导出丢失）。
+ *   改由 popup 一个【独立的引导横幅】显式申请：授权一次（弹框会关 popup→重开即可），之后导出自动带图。
  */
-export async function ensurePlatformHostAccess(platform: DetectedPlatform): Promise<boolean> {
-  const origins = ONDEMAND_PLATFORM_MATCHES[platform]
-  if (!origins?.length) return true // 核心平台或未识别 → 无需按需申请
+function mediaOrigins(platform: DetectedPlatform): string[] {
+  return Array.from(new Set([...(ONDEMAND_PLATFORM_MATCHES[platform] ?? []), ...(IMAGE_HOSTS[platform] ?? [])]))
+}
+
+/** 申请当前平台的媒体访问（图床 + 长尾页面 host）。**必须在用户手势内、独立于导出流程调用**。无可申请项→true。 */
+export async function ensureMediaAccess(platform: DetectedPlatform): Promise<boolean> {
+  const origins = mediaOrigins(platform)
+  if (!origins.length) return true
   try {
     if (await chrome.permissions.contains({ origins })) return true
     return await chrome.permissions.request({ origins })
@@ -21,15 +31,20 @@ export async function ensurePlatformHostAccess(platform: DetectedPlatform): Prom
   }
 }
 
-/** 该长尾平台是否已授权页面 host（popup 据此决定是否显示「启用」引导）。核心平台/未识别恒 true。 */
-export async function hasPlatformHostAccess(platform: DetectedPlatform): Promise<boolean> {
-  const origins = ONDEMAND_PLATFORM_MATCHES[platform]
-  if (!origins?.length) return true
+/** 当前平台媒体访问是否已全部授权（popup 据此决定是否显示「启用图片」引导）。无可申请项→true。 */
+export async function hasMediaAccess(platform: DetectedPlatform): Promise<boolean> {
+  const origins = mediaOrigins(platform)
+  if (!origins.length) return true
   try {
     return await chrome.permissions.contains({ origins })
   } catch {
     return false
   }
+}
+
+/** 媒体访问的人类可读域名列表（引导横幅展示用）。 */
+export function mediaHostLabels(platform: DetectedPlatform): string[] {
+  return mediaOrigins(platform).map((o) => o.replace(/^https?:\/\//, '').replace(/\/\*$/, ''))
 }
 
 /**
