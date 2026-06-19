@@ -70,6 +70,11 @@ export default defineManifest({
   //  • 跨域图床 CDN（首次导出带图对话时按平台申请该平台图床）。
   // 随支持平台增长不再加重安装权限；用户授权一次记住，拒绝则退占位/提示、不污染安装弹窗。
   optional_host_permissions: [...ALL_ONDEMAND_PLATFORM_MATCHES, ...ALL_IMAGE_HOSTS],
+  // ⚠ 长尾平台经 executeScript 注入的 content script 是个 @crxjs loader，运行时 import 它的分包 chunk；
+  //   这些 chunk 须对【被注入页 origin】可访问，否则 import 被拦、content script 起不来（PING 不应答 →
+  //   报 scriptNotReady）。@crxjs 默认只把 WAR 匹配到 content_scripts.matches（核心 3）→ 长尾注入必失败。
+  //   故显式放宽 assets/* 到 <all_urls>。WAR **不增加 host 权限/安装提示**，仅允许页面按 URL 读扩展资源。
+  web_accessible_resources: [{ resources: ['assets/*'], matches: ['<all_urls>'] }],
   // Google Docs 一键上传（M15，已恢复）：client_id 绑扩展 ID 的 Chrome 扩展型 OAuth 客户端，最小 drive.file 范围。
   oauth2: {
     client_id: GOOGLE_OAUTH_CLIENT_ID,
