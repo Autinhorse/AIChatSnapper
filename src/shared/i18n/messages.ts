@@ -10,6 +10,9 @@ const en = {
     platformUnknown: 'Unknown platform',
     noActiveTab: 'No active tab',
     scriptNotReady: 'Page script not ready (restricted page or just-updated extension) — reload the page and retry',
+    platformGrantNotice: 'First time on {platform} — enable access to this site to export from it.',
+    platformGrantBtn: 'Enable on {platform}',
+    platformNotGranted: 'Access to {platform} not granted — can’t export from this site.',
     arabicPdfUnsupported: 'Arabic conversations aren’t supported for PDF yet — please use Word or Markdown.',
   },
   popup: {
@@ -137,6 +140,9 @@ const zh: MessageSchema = {
     platformUnknown: '未识别平台',
     noActiveTab: '无活动标签页',
     scriptNotReady: '页面脚本未就绪（可能是受限页面或刚更新扩展），请刷新页面后重试',
+    platformGrantNotice: '首次在 {platform} 上使用——需授权访问该网站才能导出。',
+    platformGrantBtn: '在 {platform} 上启用',
+    platformNotGranted: '未授权访问 {platform}，无法从该网站导出。',
     arabicPdfUnsupported: '阿拉伯语对话暂不支持 PDF 导出，请改用 Word 或 Markdown。',
   },
   popup: {
@@ -262,6 +268,9 @@ const ar: MessageSchema = {
     platformUnknown: 'منصة غير معروفة',
     noActiveTab: 'لا توجد علامة تبويب نشطة',
     scriptNotReady: 'برنامج الصفحة غير جاهز (صفحة مقيّدة أو امتداد محدَّث حديثًا) — أعد تحميل الصفحة وحاول مجددًا',
+    platformGrantNotice: 'أول مرة على {platform} — فعّل الوصول إلى هذا الموقع للتصدير منه.',
+    platformGrantBtn: 'تفعيل على {platform}',
+    platformNotGranted: 'لم يُمنح الوصول إلى {platform} — لا يمكن التصدير من هذا الموقع.',
     arabicPdfUnsupported: 'تصدير المحادثات العربية إلى PDF غير مدعوم بعد — يرجى استخدام Word أو Markdown.',
   },
   popup: {
@@ -387,6 +396,9 @@ const ja: MessageSchema = {
     platformUnknown: '不明なプラットフォーム',
     noActiveTab: 'アクティブなタブがありません',
     scriptNotReady: 'ページスクリプトが未準備です（制限ページ、または更新直後）。ページを再読み込みして再試行してください',
+    platformGrantNotice: '{platform} で初めて使用します — このサイトへのアクセスを許可するとエクスポートできます。',
+    platformGrantBtn: '{platform} で有効化',
+    platformNotGranted: '{platform} へのアクセスが許可されていないため、このサイトからエクスポートできません。',
     arabicPdfUnsupported: 'アラビア語の会話はまだ PDF に対応していません。Word または Markdown をご利用ください。',
   },
   popup: {
@@ -512,6 +524,9 @@ const ko: MessageSchema = {
     platformUnknown: '알 수 없는 플랫폼',
     noActiveTab: '활성 탭이 없습니다',
     scriptNotReady: '페이지 스크립트가 준비되지 않았습니다(제한된 페이지 또는 방금 업데이트됨). 페이지를 새로고침한 뒤 다시 시도하세요',
+    platformGrantNotice: '{platform}에서 처음 사용합니다 — 이 사이트 접근을 허용하면 내보낼 수 있습니다.',
+    platformGrantBtn: '{platform}에서 사용 설정',
+    platformNotGranted: '{platform} 접근이 허용되지 않아 이 사이트에서 내보낼 수 없습니다.',
     arabicPdfUnsupported: '아랍어 대화는 아직 PDF를 지원하지 않습니다. Word 또는 Markdown을 사용하세요.',
   },
   popup: {
@@ -637,6 +652,9 @@ const es: MessageSchema = {
     platformUnknown: 'Plataforma desconocida',
     noActiveTab: 'No hay pestaña activa',
     scriptNotReady: 'El script de la página no está listo (página restringida o extensión recién actualizada). Recarga la página e inténtalo de nuevo',
+    platformGrantNotice: 'Primera vez en {platform}: habilita el acceso a este sitio para exportar.',
+    platformGrantBtn: 'Habilitar en {platform}',
+    platformNotGranted: 'Acceso a {platform} no concedido: no se puede exportar desde este sitio.',
     arabicPdfUnsupported: 'Las conversaciones en árabe aún no se admiten en PDF: usa Word o Markdown.',
   },
   popup: {
@@ -762,6 +780,9 @@ const fr: MessageSchema = {
     platformUnknown: 'Plateforme inconnue',
     noActiveTab: 'Aucun onglet actif',
     scriptNotReady: 'Le script de la page n’est pas prêt (page restreinte ou extension mise à jour). Rechargez la page et réessayez',
+    platformGrantNotice: 'Première utilisation sur {platform} — autorisez l’accès à ce site pour exporter.',
+    platformGrantBtn: 'Activer sur {platform}',
+    platformNotGranted: 'Accès à {platform} non accordé — impossible d’exporter depuis ce site.',
     arabicPdfUnsupported: 'Les conversations en arabe ne sont pas encore prises en charge en PDF — utilisez Word ou Markdown.',
   },
   popup: {
@@ -887,6 +908,9 @@ const de: MessageSchema = {
     platformUnknown: 'Unbekannte Plattform',
     noActiveTab: 'Kein aktiver Tab',
     scriptNotReady: 'Seiten-Skript nicht bereit (eingeschränkte Seite oder gerade aktualisierte Erweiterung). Seite neu laden und erneut versuchen',
+    platformGrantNotice: 'Erstmals auf {platform} — Zugriff auf diese Seite erlauben, um zu exportieren.',
+    platformGrantBtn: 'Auf {platform} aktivieren',
+    platformNotGranted: 'Zugriff auf {platform} nicht erteilt – Export von dieser Seite nicht möglich.',
     arabicPdfUnsupported: 'Arabische Unterhaltungen werden für PDF noch nicht unterstützt – bitte Word oder Markdown verwenden.',
   },
   popup: {
@@ -1012,6 +1036,9 @@ const pt: MessageSchema = {
     platformUnknown: 'Plataforma desconhecida',
     noActiveTab: 'Nenhuma aba ativa',
     scriptNotReady: 'Script da página não está pronto (página restrita ou extensão recém-atualizada). Recarregue a página e tente novamente',
+    platformGrantNotice: 'Primeira vez no {platform} — permita o acesso a este site para exportar.',
+    platformGrantBtn: 'Ativar no {platform}',
+    platformNotGranted: 'Acesso ao {platform} não concedido — não é possível exportar deste site.',
     arabicPdfUnsupported: 'Conversas em árabe ainda não têm suporte em PDF — use Word ou Markdown.',
   },
   popup: {
@@ -1137,6 +1164,9 @@ const ru: MessageSchema = {
     platformUnknown: 'Неизвестная платформа',
     noActiveTab: 'Нет активной вкладки',
     scriptNotReady: 'Скрипт страницы не готов (ограниченная страница или только что обновлённое расширение). Перезагрузите страницу и повторите',
+    platformGrantNotice: 'Первый раз на {platform} — разрешите доступ к этому сайту для экспорта.',
+    platformGrantBtn: 'Включить на {platform}',
+    platformNotGranted: 'Доступ к {platform} не предоставлен — экспорт с этого сайта невозможен.',
     arabicPdfUnsupported: 'Экспорт арабских диалогов в PDF пока не поддерживается — используйте Word или Markdown.',
   },
   popup: {

@@ -1,6 +1,7 @@
 import { defineManifest } from '@crxjs/vite-plugin'
 import pkg from '../package.json'
 import { ALL_IMAGE_HOSTS } from './shared/image-hosts'
+import { CORE_PLATFORM_MATCHES, ALL_ONDEMAND_PLATFORM_MATCHES } from './shared/platform-hosts'
 
 // Google Docs 一键上传（M15）—— 已恢复（上架拿到稳定扩展 ID bnneoiofmanhbcemneehlejkmpfgoeem 后）。
 // OAuth 客户端：Google Cloud Console「Chrome 扩展」型、绑该扩展 ID、scope 最小 drive.file（仅本应用创建的文件）。
@@ -48,27 +49,12 @@ export default defineManifest({
     service_worker: 'src/background/index.ts',
     type: 'module',
   },
+  // 静态注入【仅核心 3 平台】（ChatGPT / Claude / Gemini）——开箱即用、页面加载即注入。
+  // 长尾 7 平台不在此（避免安装弹窗列一长串含豆包/Kimi 的中文站吓退海外用户）；它们由 popup 按需申请
+  // host 权限后 chrome.scripting.executeScript 注入。来源：shared/platform-hosts.ts。
   content_scripts: [
     {
-      // 三大平台统一适配（ChatGPT / Claude / Gemini）
-      matches: [
-        'https://chatgpt.com/*',
-        'https://chat.openai.com/*',
-        'https://claude.ai/*',
-        'https://gemini.google.com/*',
-        'https://chat.deepseek.com/*',
-        'https://grok.com/*',
-        'https://www.perplexity.ai/*',
-        'https://www.doubao.com/*',
-        'https://www.kimi.com/*',
-        'https://kimi.moonshot.cn/*',
-        'https://chat.mistral.ai/*',
-        'https://www.qianwen.com/*',
-        'https://qianwen.com/*',
-        'https://www.tongyi.com/*',
-        'https://tongyi.com/*',
-        'https://chat.qwen.ai/*',
-      ],
+      matches: CORE_PLATFORM_MATCHES,
       js: ['src/content/index.ts'],
       run_at: 'document_idle',
     },
@@ -76,30 +62,14 @@ export default defineManifest({
   // activeTab + scripting：按需注入抽取；downloads：导出落盘；storage：设置/状态持久化；offscreen：离屏渲染 PDF/Word；
   // identity：Google Docs 一键 OAuth（M15，已恢复）。
   permissions: ['activeTab', 'scripting', 'downloads', 'storage', 'offscreen', 'identity'],
-  // 安装时必需的 host：Notion API（M14）SW 直连 + 各平台页面源
-  // （content_scripts 注入范围；很多对话图是与页面同源的 backend-api 签名图，SW 取需对应 host 权限 + cookie）。
-  // Google Drive API host（M15 Google Docs 上传，已恢复）。
-  host_permissions: [
-    'https://api.notion.com/*',
-    'https://www.googleapis.com/*',
-    'https://chatgpt.com/*',
-    'https://chat.openai.com/*',
-    'https://claude.ai/*',
-    'https://gemini.google.com/*',
-    'https://chat.deepseek.com/*',
-    'https://grok.com/*',
-    'https://www.perplexity.ai/*',
-    'https://www.doubao.com/*',
-    'https://www.kimi.com/*',
-    'https://kimi.moonshot.cn/*',
-    'https://chat.mistral.ai/*',
-    'https://www.qianwen.com/*',
-    'https://www.tongyi.com/*',
-    'https://chat.qwen.ai/*',
-  ],
-  // 跨域图床 CDN：改为【按需申请】（安装时不要，首次导出带图对话时按当前平台只申请该平台的图床）。
-  // 随支持平台增长不再加重安装权限；用户授权一次记住，拒绝则图退占位、不阻断导出。映射见 shared/image-hosts.ts。
-  optional_host_permissions: ALL_IMAGE_HOSTS,
+  // 安装时必需的 host：Notion API（M14）SW 直连 + Google Drive API（M15）+ 核心 3 平台页面源
+  // （同源 backend-api 签名图 SW 取需对应 host 权限 + cookie）。长尾平台页面源改【按需申请】（见 optional）。
+  host_permissions: ['https://api.notion.com/*', 'https://www.googleapis.com/*', ...CORE_PLATFORM_MATCHES],
+  // 按需申请的 host（安装时不要，用到才申请）：
+  //  • 长尾 7 平台页面源（首次在该平台导出时申请，授权后注入 content script 抓取）；
+  //  • 跨域图床 CDN（首次导出带图对话时按平台申请该平台图床）。
+  // 随支持平台增长不再加重安装权限；用户授权一次记住，拒绝则退占位/提示、不污染安装弹窗。
+  optional_host_permissions: [...ALL_ONDEMAND_PLATFORM_MATCHES, ...ALL_IMAGE_HOSTS],
   // Google Docs 一键上传（M15，已恢复）：client_id 绑扩展 ID 的 Chrome 扩展型 OAuth 客户端，最小 drive.file 范围。
   oauth2: {
     client_id: GOOGLE_OAUTH_CLIENT_ID,

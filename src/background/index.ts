@@ -178,6 +178,14 @@ async function handle(msg: BackgroundRequest, sender?: chrome.runtime.MessageSen
         return { type: 'ERROR', message: res.type === 'ERROR' ? res.message : 'Word 渲染失败' }
       }
       const url = await uploadDocxAsGoogleDoc(msg.conversation.title, res.b64)
+      // ⚠ 首次导出需 interactive OAuth → 会弹 Google 同意窗 → popup 失焦被关 → 等结果的 await 断、结果丢，
+      //   用户以为「没反应」需再点一次。对策：SW 这里【主动打开生成的 Google 文档】，即便 popup 已关也有
+      //   明确反馈（看到文档打开 = 成功）。token 缓存后续导出 popup 存活，内联也会显示链接（双保险，不冲突）。
+      try {
+        await chrome.tabs.create({ url })
+      } catch {
+        /* 打开标签失败（极少）→ 不影响：popup 若存活仍显示链接 */
+      }
       return { type: 'GDOCS_UPLOADED', url }
     }
     default:

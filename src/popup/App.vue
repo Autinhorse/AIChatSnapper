@@ -9,8 +9,9 @@ import { loadSettings, saveSettings, sanitizeFilename } from '@/shared/settings'
 import { conversationHasArabic } from '@/shared/cjk'
 import { buildObsidianUri, obsidianUriFits } from '@/shared/obsidian'
 import { buildFeedbackUrl } from '@/shared/feedback'
-import { ensureImageHostAccess } from '@/shared/permissions'
+import { ensureImageHostAccess, ensurePlatformHostAccess, hasPlatformHostAccess } from '@/shared/permissions'
 import { IMAGE_HOSTS } from '@/shared/image-hosts'
+import { isOnDemandPlatform } from '@/shared/platform-hosts'
 
 const { t, locale } = useI18n()
 
@@ -22,6 +23,8 @@ const error = ref(false)
 const busy = ref(false)
 // 抽取失败时允许用户上报匿名诊断信息（帮助定位平台改版导致的选择器失效）。
 const canDiagnose = ref(false)
+// 长尾平台页面 host 是否已授权（核心 3 平台恒 true）。未授权 → 显示「启用」引导、导出前先申请。
+const platformGranted = ref(true)
 
 function platformLabel(p: DetectedPlatform): string {
   return p === 'unknown'
@@ -56,6 +59,22 @@ function openSettings(): void {
 // 多平台统一适配。
 const SUPPORTED: DetectedPlatform[] = ['chatgpt', 'claude', 'gemini', 'deepseek', 'grok', 'perplexity', 'doubao', 'kimi', 'mistral', 'qwen']
 const canExport = computed(() => SUPPORTED.includes(platform.value as DetectedPlatform))
+// 当前是【已支持的长尾平台】但页面 host 未授权 → 显示「启用」引导（核心 3 平台 platformGranted 恒 true）。
+const needsPlatformGrant = computed(() => canExport.value && isOnDemandPlatform(platform.value) && !platformGranted.value)
+const currentPlatformLabel = computed(() => platformLabel((platform.value || 'unknown') as DetectedPlatform))
+
+// 「启用 <平台>」：在用户点击手势内申请该平台页面 host 权限；成功则放开导出。
+async function grantPlatform(): Promise<void> {
+  if (busy.value) return
+  status.value = ''
+  error.value = false
+  const ok = await ensurePlatformHostAccess(platform.value as DetectedPlatform)
+  platformGranted.value = ok
+  if (!ok) {
+    error.value = true
+    status.value = t('common.platformNotGranted', { platform: platformLabel(platform.value as DetectedPlatform) })
+  }
+}
 
 async function activeTab(): Promise<chrome.tabs.Tab | undefined> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
@@ -104,6 +123,8 @@ async function probe(): Promise<void> {
   // 是否已注入（能否抽取）留到导出时按需处理（ensureContentScript）。
   platform.value = detectPlatform(tab.url ?? '')
   pageTitle.value = tab.title ?? ''
+  // 长尾平台：查页面 host 是否已授权（决定是否显示「启用」引导）；核心平台恒 true。
+  platformGranted.value = await hasPlatformHostAccess(platform.value)
   if (platform.value === 'unknown') status.value = t('popup.notSupportedPage')
 }
 
@@ -163,6 +184,10 @@ function skipImagePrime(): void {
 async function extractActive(): Promise<Conversation> {
   const tab = await activeTab()
   if (!tab?.id) throw new Error(t('common.noActiveTab'))
+  // 长尾平台：先确保已授权该平台页面 host（核心平台直接通过）。未授权 → 在此用户手势内申请；拒绝则报引导。
+  const granted = await ensurePlatformHostAccess(platform.value as DetectedPlatform)
+  platformGranted.value = granted
+  if (!granted) throw new Error(t('common.platformNotGranted', { platform: platformLabel(platform.value as DetectedPlatform) }))
   if (!(await ensureContentScript(tab.id))) {
     throw new Error(t('common.scriptNotReady'))
   }
@@ -324,6 +349,14 @@ async function startSelection(): Promise<void> {
     status.value = t('common.noActiveTab')
     return
   }
+  // 长尾平台：先确保已授权页面 host（核心平台直接通过）。拒绝 → 报引导、不进入选择模式。
+  const granted = await ensurePlatformHostAccess(platform.value as DetectedPlatform)
+  platformGranted.value = granted
+  if (!granted) {
+    error.value = true
+    status.value = t('common.platformNotGranted', { platform: platformLabel(platform.value as DetectedPlatform) })
+    return
+  }
   if (!(await ensureContentScript(tab.id))) {
     error.value = true
     status.value = t('common.scriptNotReady')
@@ -411,6 +444,18 @@ onMounted(async () => {
       <div v-if="pageTitle" class="mt-1 text-xs text-neutral-500 truncate" :title="pageTitle">
         {{ pageTitle }}
       </div>
+    </div>
+
+    <!-- 长尾平台首次使用引导：未授权该平台页面 host → 解释 + 一键启用（核心 3 平台不显示）。 -->
+    <div v-if="needsPlatformGrant" class="mt-2 rounded-lg border border-amber-600/50 bg-amber-600/10 p-3 text-xs">
+      <p class="text-amber-300 leading-relaxed">{{ t('common.platformGrantNotice', { platform: currentPlatformLabel }) }}</p>
+      <button
+        class="mt-2 w-full rounded-md bg-amber-600 hover:bg-amber-500 transition py-1.5 text-xs font-medium text-white disabled:opacity-40"
+        :disabled="busy"
+        @click="grantPlatform"
+      >
+        {{ t('common.platformGrantBtn', { platform: currentPlatformLabel }) }}
+      </button>
     </div>
 
     <p v-if="status" class="mt-2 text-xs" :class="error ? 'text-red-400' : 'text-amber-400'">
