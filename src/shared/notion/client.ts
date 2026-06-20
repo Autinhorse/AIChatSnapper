@@ -25,7 +25,15 @@ interface NotionError {
   code?: string
 }
 
+// Notion token 全是可见 ASCII（ntn_…/secret_…）。粘贴时常混入隐形非 ASCII 字符（零宽空格、不间断空格、
+// 全角字符等），直接塞进 Authorization header 会让 fetch 抛「String contains non ISO-8859-1 code point」。
+// 故拼 header 前剥掉所有非可见-ASCII 字符（0x21–0x7E 之外）：既防崩，也使真正无效的 token 正常走 401。
+function sanitizeToken(token: string): string {
+  return token.replace(/[^\x21-\x7E]/g, '')
+}
+
 async function notionFetch<T>(token: string, path: string, method: string, body?: unknown): Promise<T> {
+  const safeToken = sanitizeToken(token)
   for (let attempt = 0; attempt < 4; attempt++) {
     await throttle()
     let res: Response
@@ -33,7 +41,7 @@ async function notionFetch<T>(token: string, path: string, method: string, body?
       res = await fetch(`${API}${path}`, {
         method,
         headers: {
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${safeToken}`,
           'Notion-Version': NOTION_VERSION,
           'Content-Type': 'application/json',
         },
