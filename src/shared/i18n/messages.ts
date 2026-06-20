@@ -107,6 +107,7 @@ const en = {
     exporting: 'Writing to Notion…',
     exported: 'Saved to Notion',
     notConfigured: 'Set your Notion token and parent page in settings first',
+    setupPrompt: 'To export to Notion, set up your connection here: paste your integration token, then test and pick a parent page.',
   },
   gdocs: {
     exportTo: 'Export to Google Docs',
@@ -237,6 +238,7 @@ const zh: MessageSchema = {
     exporting: '正在写入 Notion…',
     exported: '已写入 Notion',
     notConfigured: '请先在设置中配置 Notion Token 与父页面',
+    setupPrompt: '要导出到 Notion，请在这里完成连接：粘贴你的集成 Token，然后测试并选择一个父页面。',
   },
   gdocs: {
     exportTo: '导出到 Google Docs',
@@ -365,6 +367,7 @@ const ar: MessageSchema = {
     exporting: 'جارٍ الكتابة إلى Notion…',
     exported: 'تم الحفظ في Notion',
     notConfigured: 'يرجى ضبط رمز Notion والصفحة الأم في الإعدادات أولاً',
+    setupPrompt: 'للتصدير إلى Notion، أكمل الاتصال هنا: الصق رمز التكامل، ثم اختبره واختر صفحة أمًّا.',
   },
   gdocs: {
     exportTo: 'تصدير إلى Google Docs',
@@ -493,6 +496,7 @@ const ja: MessageSchema = {
     exporting: 'Notion に書き込み中…',
     exported: 'Notion に保存しました',
     notConfigured: '先に設定で Notion トークンと親ページを設定してください',
+    setupPrompt: 'Notion へエクスポートするには、ここで接続を設定してください：統合トークンを貼り付け、テストして親ページを選びます。',
   },
   gdocs: {
     exportTo: 'Google Docs に書き出す',
@@ -621,6 +625,7 @@ const ko: MessageSchema = {
     exporting: 'Notion에 기록 중…',
     exported: 'Notion에 저장됨',
     notConfigured: '먼저 설정에서 Notion 토큰과 상위 페이지를 지정하세요',
+    setupPrompt: 'Notion으로 내보내려면 여기서 연결을 설정하세요: 통합 토큰을 붙여넣고 테스트한 뒤 상위 페이지를 선택합니다.',
   },
   gdocs: {
     exportTo: 'Google Docs로 내보내기',
@@ -749,6 +754,7 @@ const es: MessageSchema = {
     exporting: 'Escribiendo en Notion…',
     exported: 'Guardado en Notion',
     notConfigured: 'Configura primero tu token de Notion y la página principal en los ajustes',
+    setupPrompt: 'Para exportar a Notion, configura aquí tu conexión: pega tu token de integración, pruébalo y elige una página principal.',
   },
   gdocs: {
     exportTo: 'Exportar a Google Docs',
@@ -877,6 +883,7 @@ const fr: MessageSchema = {
     exporting: 'Écriture dans Notion…',
     exported: 'Enregistré dans Notion',
     notConfigured: 'Configurez d’abord votre jeton Notion et la page parente dans les paramètres',
+    setupPrompt: 'Pour exporter vers Notion, configurez la connexion ici : collez votre jeton d’intégration, testez‑le puis choisissez une page parente.',
   },
   gdocs: {
     exportTo: 'Exporter vers Google Docs',
@@ -1005,6 +1012,7 @@ const de: MessageSchema = {
     exporting: 'Schreibe nach Notion…',
     exported: 'In Notion gespeichert',
     notConfigured: 'Lege zuerst Notion-Token und Elternseite in den Einstellungen fest',
+    setupPrompt: 'Um nach Notion zu exportieren, richte hier die Verbindung ein: Integrationstoken einfügen, testen und eine Elternseite wählen.',
   },
   gdocs: {
     exportTo: 'Nach Google Docs exportieren',
@@ -1133,6 +1141,7 @@ const pt: MessageSchema = {
     exporting: 'Gravando no Notion…',
     exported: 'Salvo no Notion',
     notConfigured: 'Defina primeiro seu token do Notion e a página principal nas configurações',
+    setupPrompt: 'Para exportar para o Notion, configure a conexão aqui: cole seu token de integração, teste e escolha uma página principal.',
   },
   gdocs: {
     exportTo: 'Exportar para o Google Docs',
@@ -1261,6 +1270,7 @@ const ru: MessageSchema = {
     exporting: 'Запись в Notion…',
     exported: 'Сохранено в Notion',
     notConfigured: 'Сначала задайте токен Notion и родительскую страницу в настройках',
+    setupPrompt: 'Чтобы экспортировать в Notion, настройте подключение здесь: вставьте токен интеграции, проверьте его и выберите родительскую страницу.',
   },
   gdocs: {
     exportTo: 'Экспорт в Google Docs',

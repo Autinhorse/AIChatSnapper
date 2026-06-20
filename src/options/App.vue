@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Conversation } from '@/shared/conversation'
 import type { ExportFormat } from '@/shared/serializers'
@@ -38,6 +38,8 @@ const pdfTheme = ref<PdfTheme>('light')
 const pdfToc = ref(false)
 const pdfHeaderMeta = ref(true)
 // Notion（M14）
+const notionSection = ref<HTMLElement | null>(null) // 跳转高亮用：滚动锚点
+const highlightNotion = ref(false) // 从 popup 未配置跳来时高亮红框 + 顶部提示
 const notionToken = ref('')
 const notionParentId = ref('')
 const notionParentTitle = ref('')
@@ -105,6 +107,16 @@ onMounted(async () => {
   notionParentTitle.value = s.notion.parentTitle
   obsidianVault.value = s.obsidianVault
   loaded.value = true
+
+  // 从 popup「导出到 Notion」但未配置时跳来：?focus=notion → 滚动到 Notion 区块 + 高亮红框 + 顶部提示，
+  // 否则用户停在页顶不知所措。等 DOM 渲染后再滚（loaded 切 true 后 section 才出现）。
+  if (new URLSearchParams(location.search).get('focus') === 'notion') {
+    highlightNotion.value = true
+    await nextTick()
+    notionSection.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    // 几秒后淡出红框（提示已达成，不长期干扰）。
+    setTimeout(() => (highlightNotion.value = false), 6000)
+  }
 })
 
 async function testNotion(): Promise<void> {
@@ -365,8 +377,15 @@ function resetDefaults(): void {
         </label>
       </section>
 
-      <section class="bg-white rounded-xl border border-neutral-200 p-5 mb-4">
+      <section
+        ref="notionSection"
+        class="bg-white rounded-xl border p-5 mb-4 transition-all duration-300"
+        :class="highlightNotion ? 'border-red-500 ring-2 ring-red-400 ring-offset-2' : 'border-neutral-200'"
+      >
         <h2 class="text-sm font-semibold mb-1">{{ t('notion.title') }}</h2>
+        <p v-if="highlightNotion" class="mb-3 rounded-md bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">
+          {{ t('notion.setupPrompt') }}
+        </p>
         <p class="text-xs text-neutral-500 mb-3">{{ t('notion.tokenHint') }}</p>
         <label class="block">
           <span class="text-xs text-neutral-600">{{ t('notion.tokenLabel') }}</span>

@@ -52,8 +52,14 @@ async function setFormat(f: ExportFormat): Promise<void> {
   format.value = f
   await saveSettings({ lastFormat: f })
 }
-function openSettings(): void {
-  chrome.runtime.openOptionsPage()
+function openSettings(focus?: string): void {
+  // 无 focus → 标准打开设置页。带 focus（如 'notion'）→ chrome.runtime.openOptionsPage 不支持传 query，
+  // 故用 tabs.create 打开带 ?focus= 的设置页 URL，让设置页滚动到对应区块并高亮（引导未配置的用户）。
+  if (focus) {
+    chrome.tabs.create({ url: chrome.runtime.getURL(`src/options/index.html?focus=${focus}`) })
+  } else {
+    chrome.runtime.openOptionsPage()
+  }
 }
 
 // 多平台统一适配。
@@ -271,10 +277,10 @@ async function exportGoogleDocs(): Promise<void> {
 async function exportNotion(): Promise<void> {
   if (busy.value) return
   if (!notionConfigured.value) {
-    // 未配置 → 不报错，直接跳设置页引导填 Token + 父页面（按钮始终显示，可发现性更好）。
+    // 未配置 → 不报错，跳设置页并聚焦 Notion 区块（滚动+高亮+提示），引导填 Token + 父页面。
     error.value = false
     status.value = t('notion.notConfigured')
-    openSettings()
+    openSettings('notion')
     return
   }
   busy.value = true
@@ -492,7 +498,7 @@ onMounted(async () => {
       <button class="text-neutral-400 hover:text-neutral-200 transition disabled:opacity-40" :disabled="busy" @click="probe">
         {{ t('common.redetect') }}
       </button>
-      <button class="text-neutral-400 hover:text-neutral-200 transition" @click="openSettings">{{ t('common.settings') }}</button>
+      <button class="text-neutral-400 hover:text-neutral-200 transition" @click="openSettings()">{{ t('common.settings') }}</button>
     </div>
     <div class="mt-2 pt-2 border-t border-neutral-800 flex items-center justify-center gap-3 text-xs text-neutral-500">
       <button class="hover:text-neutral-300 transition" @click="suggestFeature">{{ t('feedback.suggest') }}</button>
