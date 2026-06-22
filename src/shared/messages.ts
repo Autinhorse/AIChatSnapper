@@ -29,6 +29,8 @@ export type BackgroundRequest =
       format: ExportFormat
       /** 预览页（M11）覆盖文件名主干；省略则用设置模板 buildNameBase 生成。 */
       filenameBase?: string
+      /** 跳过落历史（1.5）。合并导出的产物本身就来自历史，再落库会堆出可被再合并的「合并对话」噪音 → 置 true。 */
+      skipHistory?: boolean
     }
   // ── Notion 集成（M14）。token 从设置读，不随消息传。 ──
   | { type: 'NOTION_TEST'; token: string }

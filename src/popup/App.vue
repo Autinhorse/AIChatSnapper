@@ -62,6 +62,11 @@ function openSettings(focus?: string): void {
   }
 }
 
+// 导出历史 / 跨平台合并（1.5）：独立全屏页，列出历史、多选合并导出。任意页都可开（不依赖当前平台）。
+function openHistory(): void {
+  void chrome.tabs.create({ url: chrome.runtime.getURL('src/history/index.html') })
+}
+
 // 多平台统一适配。
 const SUPPORTED: DetectedPlatform[] = ['chatgpt', 'claude', 'gemini', 'deepseek', 'grok', 'perplexity', 'doubao', 'kimi', 'mistral', 'qwen']
 const canExport = computed(() => SUPPORTED.includes(platform.value as DetectedPlatform))
@@ -493,6 +498,12 @@ onMounted(async () => {
       @click="exportGoogleDocs"
     >
       {{ t('gdocs.exportTo') }}<span class="font-normal text-neutral-400"> · Word → Doc</span>
+    </button>
+    <button
+      class="mt-2 w-full rounded-lg border border-neutral-600 text-neutral-200 hover:bg-neutral-800 transition py-2 text-sm font-medium"
+      @click="openHistory"
+    >
+      {{ t('history.openButton') }}
     </button>
     <div class="mt-2 flex items-center justify-between text-xs">
       <button class="text-neutral-400 hover:text-neutral-200 transition disabled:opacity-40" :disabled="busy" @click="probe">

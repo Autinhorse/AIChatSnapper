@@ -9,6 +9,7 @@ import { resolveExportLocale } from '@/shared/export-i18n'
 import type { LocaleCode } from '@/shared/i18n'
 import { exportToNotion, notionSearch, notionTest } from '@/shared/notion/client'
 import { isGoogleConfigured, uploadDocxAsGoogleDoc } from '@/shared/gdocs/client'
+import { recordExport } from '@/shared/history'
 import { inlineImages } from './inline-images'
 
 const OFFSCREEN_URL = 'src/offscreen/index.html'
@@ -146,10 +147,18 @@ async function handle(msg: BackgroundRequest, sender?: chrome.runtime.MessageSen
       const nb = buildNameBase(msg.conversation, settings)
       const subdir = nb.subdir
       const base = msg.filenameBase ? sanitizeFilename(msg.filenameBase, nb.base) : nb.base
-      if (msg.format === 'pdf') return doExportPdf(msg.conversation, subdir, base, settings.pdf, locale)
-      if (msg.format === 'docx') return doExportDocx(msg.conversation, subdir, base, locale)
-      if (msg.format === 'image') return doExportImage(msg.conversation, subdir, base, settings.pdf.theme, locale)
-      return doExportText(msg.conversation, msg.format, subdir, base, locale)
+      const result =
+        msg.format === 'pdf'
+          ? await doExportPdf(msg.conversation, subdir, base, settings.pdf, locale)
+          : msg.format === 'docx'
+            ? await doExportDocx(msg.conversation, subdir, base, locale)
+            : msg.format === 'image'
+              ? await doExportImage(msg.conversation, subdir, base, settings.pdf.theme, locale)
+              : await doExportText(msg.conversation, msg.format, subdir, base, locale)
+      // 成功导出 → 落历史（1.5 合并地基；图片已内联 → 自包含）。失败吞掉，不阻断已完成的导出。
+      // 合并导出（skipHistory）不回灌，避免「合并对话」再次成为可合并候选。
+      if (result.type === 'EXPORTED' && !msg.skipHistory) await recordExport(msg.conversation, msg.format)
+      return result
     }
     case 'NOTION_TEST':
       return { type: 'NOTION_OK', name: await notionTest(msg.token) }
@@ -163,6 +172,7 @@ async function handle(msg: BackgroundRequest, sender?: chrome.runtime.MessageSen
       }
       const locale = resolveExportLocale(settings.locale, chrome.i18n?.getUILanguage?.())
       const url = await exportToNotion(notion.token, notion.parentPageId, msg.conversation, locale)
+      await recordExport(msg.conversation, 'notion')
       return { type: 'NOTION_EXPORTED', url }
     }
     case 'EXPORT_GDOCS': {
@@ -178,6 +188,7 @@ async function handle(msg: BackgroundRequest, sender?: chrome.runtime.MessageSen
         return { type: 'ERROR', message: res.type === 'ERROR' ? res.message : 'Word 渲染失败' }
       }
       const url = await uploadDocxAsGoogleDoc(msg.conversation.title, res.b64)
+      await recordExport(msg.conversation, 'gdocs')
       // ⚠ 首次导出需 interactive OAuth → 会弹 Google 同意窗 → popup 失焦被关 → 等结果的 await 断、结果丢，
       //   用户以为「没反应」需再点一次。对策：SW 这里【主动打开生成的 Google 文档】，即便 popup 已关也有
       //   明确反馈（看到文档打开 = 成功）。token 缓存后续导出 popup 存活，内联也会显示链接（双保险，不冲突）。
