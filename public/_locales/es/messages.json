@@ -1,7 +1,7 @@
 {
   "extName": {
-    "message": "AI Chat Snapper",
-    "description": "Extension name shown in Chrome (brand, not translated)."
+    "message": "AI Chat Snapper – Exporta conversaciones de IA a PDF",
+    "description": "Extension name + tagline shown in Chrome and the Web Store. Brand 'AI Chat Snapper' stays English; only the tagline is localized."
   },
   "extDescription": {
     "message": "Exporta chats de IA de 10 plataformas a PDF, Word, Markdown e imagen, 100% local. O a Notion, Google Docs y Obsidian.",

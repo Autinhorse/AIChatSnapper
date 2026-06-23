@@ -1,7 +1,7 @@
 {
   "extName": {
-    "message": "AI Chat Snapper",
-    "description": "Extension name shown in Chrome (brand, not translated)."
+    "message": "AI Chat Snapper – KI-Unterhaltungen als PDF exportieren",
+    "description": "Extension name + tagline shown in Chrome and the Web Store. Brand 'AI Chat Snapper' stays English; only the tagline is localized."
   },
   "extDescription": {
     "message": "Exportiere KI-Chats von 10 Plattformen als PDF, Word, Markdown & Bild – lokal. Oder zu Notion, Google Docs & Obsidian.",

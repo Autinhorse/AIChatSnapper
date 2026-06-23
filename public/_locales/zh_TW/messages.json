@@ -1,7 +1,7 @@
 {
   "extName": {
-    "message": "AI Chat Snapper",
-    "description": "Extension name shown in Chrome (brand, not translated)."
+    "message": "AI Chat Snapper – 匯出 AI 對話為 PDF",
+    "description": "Extension name + tagline shown in Chrome and the Web Store. Brand 'AI Chat Snapper' stays English; only the tagline is localized."
   },
   "extDescription": {
     "message": "將 10 大 AI 平台對話匯出為 PDF、Word、Markdown、圖片——100% 本機完成。也可傳送到 Notion、Google Docs、Obsidian。",

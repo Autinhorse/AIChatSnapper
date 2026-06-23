@@ -8,10 +8,11 @@ import { CORE_PLATFORM_MATCHES, ALL_ONDEMAND_PLATFORM_MATCHES } from './shared/p
 // 配套已恢复：popup SHOW_GDOCS=true + 'identity' 权限 + 'https://www.googleapis.com/*' host + oauth2 块（文件尾）+ store-listing Google 文案。
 const GOOGLE_OAUTH_CLIENT_ID = '54996787903-adke323u4mcdbp8jcvjb51gd8rjjghik.apps.googleusercontent.com'
 
-// 用户可见名 = AI Chat Snapper；内部标识保留旧名（见 CLAUDE.md 顶部）。
+// 用户可见名 = AI Chat Snapper + 本地化副标题（走 __MSG_extName__，文案在 public/_locales/<lang>/extName）。
+// 品牌词「AI Chat Snapper」各语言保持英文，仅副标题翻译（ASO：name 字段搜索权重最高）。内部标识保留旧名（见 CLAUDE.md 顶部）。
 export default defineManifest({
   manifest_version: 3,
-  name: 'AI Chat Snapper',
+  name: '__MSG_extName__',
   // 商店签名公钥：把【本地解压加载】的扩展 ID 钉死成商店正式 ID（bnneoiofmanhbcemneehlejkmpfgoeem），
   // 否则本地 ID 按文件夹路径随机生成（如 lbgdg…）→ 与 OAuth 客户端登记的扩展 ID 不符 → getAuthToken 报 'bad client id'。
   // 此 key 即商店分配的同一把（从已装商店版 manifest.json 抠出），随包上传不冲突。详见 docs/pitfalls/07-联网集成.md。
