@@ -1,7 +1,7 @@
 # Privacy Policy — AI Chat Snapper
 
 **Effective date:** 2026-06-01
-**Last updated:** 2026-06-20
+**Last updated:** 2026-06-23
 
 This Privacy Policy explains how the **AI Chat Snapper** browser extension ("the Extension", "we", "us") handles information. AI Chat Snapper lets you export your AI chat conversations (from ChatGPT, Claude, Gemini, DeepSeek, Grok, Perplexity, Doubao, Kimi, Mistral, and Qwen) to PDF, Word (.docx), Markdown, plain text, JSON, and image formats, and — only when you choose to — send them to your own Notion workspace, Google Drive / Google Docs, or local Obsidian vault.
 
@@ -15,6 +15,7 @@ This Privacy Policy explains how the **AI Chat Snapper** browser extension ("the
 - **Privacy‑first and offline‑first.** All core export rendering (PDF, Word, Markdown, TXT, JSON, image) happens **locally on your device**. Your conversation content is **never sent to our servers** — in fact, we operate **no servers** that receive your content.
 - **We do not** collect, sell, rent, or share your personal data. We run **no analytics, no advertising, and no tracking**.
 - **Optional destinations** (Notion, Google Drive/Docs, Obsidian) only run when **you initiate them**. Notion and Google exports send data **directly from your browser to your own account** — never through us; Obsidian export is **entirely local**.
+- **Export history is kept locally** so you can re‑export and merge past conversations across platforms. It is stored **only on your device**, **never uploaded**, and you can delete any entry or clear all of it at any time.
 - Settings and any access tokens you enter are stored **locally on your device** via the browser's extension storage.
 
 ---
@@ -23,7 +24,7 @@ This Privacy Policy explains how the **AI Chat Snapper** browser extension ("the
 
 The Extension accesses the following, **only while you actively use it**:
 
-- **Conversation content on supported AI sites.** When you click "export", the Extension reads the conversation currently shown on the active tab — on the supported AI platforms only: `chatgpt.com`, `chat.openai.com`, `claude.ai`, `gemini.google.com`, `chat.deepseek.com`, `grok.com`, `www.perplexity.ai`, `www.doubao.com`, `www.kimi.com`, `kimi.moonshot.cn`, `chat.mistral.ai`, `www.qianwen.com`, `qianwen.com`, `www.tongyi.com`, `tongyi.com`, and `chat.qwen.ai` — in order to convert it into your chosen format. This content is processed in memory on your device for the duration of the export and is not retained by us. **Site access is requested narrowly:** only the three core platforms (`chatgpt.com`/`chat.openai.com`, `claude.ai`, `gemini.google.com`) are requested at install; access to each of the other platforms is requested **on demand**, only the first time you export from that site.
+- **Conversation content on supported AI sites.** When you click "export", the Extension reads the conversation currently shown on the active tab — on the supported AI platforms only: `chatgpt.com`, `chat.openai.com`, `claude.ai`, `gemini.google.com`, `chat.deepseek.com`, `grok.com`, `www.perplexity.ai`, `www.doubao.com`, `www.kimi.com`, `kimi.moonshot.cn`, `chat.mistral.ai`, `www.qianwen.com`, `qianwen.com`, `www.tongyi.com`, `tongyi.com`, and `chat.qwen.ai` — in order to convert it into your chosen format. This content is processed on your device and is **never sent to us**. A copy of each exported conversation is also saved to your **local export history** (see Section 6) so you can re‑export it or merge it with conversations from other platforms; this history lives only on your device and you can delete or clear it at any time. **Site access is requested narrowly:** only the three core platforms (`chatgpt.com`/`chat.openai.com`, `claude.ai`, `gemini.google.com`) are requested at install; access to each of the other platforms is requested **on demand**, only the first time you export from that site.
 - **Your settings.** Your chosen format, filename template, PDF options, interface language, and (if you configure them) your Notion integration token and chosen Notion parent page. These are stored locally (see Section 6).
 - **The page title and URL of the active tab**, used to detect the platform and to fill in export metadata (e.g., the document title).
 
@@ -82,6 +83,8 @@ When a conversation contains CJK (Chinese/Japanese/Korean) text, the Extension d
 
 Your settings and, if you configure them, your Notion integration token are stored using the browser's extension storage (`chrome.storage.local`) **on your device**. This data is not transmitted to us. You can clear it at any time by removing the Extension or via your browser's extension data controls. Treat any access tokens you enter like passwords.
 
+**Export history.** To support re‑exporting and **cross‑platform merge export**, the Extension keeps a local history of your exported conversations in the browser's **IndexedDB** storage, on your device. Each entry contains the **full conversation content** captured at export time (including any images embedded into the export). This history is stored **only on your device, is never uploaded to us or anyone else**, and is capped at the most recent 200 conversations (older entries are automatically removed). You are in control: from the Extension's history page you can **delete any individual entry** or **clear the entire history** at once, and uninstalling the Extension removes all of it.
+
 ---
 
 ## 7. Diagnostics (opt‑in, anonymized)
@@ -105,6 +108,7 @@ If an export fails (for example because a site changed its layout), the Extensio
 Because we do not receive your content, **we have nothing to retain or delete on our side.** Data created by your use of the Extension lives only:
 
 - as the export files **you** saved locally, and
+- as your **local export history** (in the browser's IndexedDB on your device), which you can delete entry‑by‑entry or clear entirely from the history page, and which is removed when you uninstall the Extension, and
 - in **your own** Notion / Google Drive accounts (managed and deletable by you), and
 - as local settings/token on your device (removable by uninstalling the Extension).
 

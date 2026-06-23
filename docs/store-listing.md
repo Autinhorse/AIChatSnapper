@@ -6,7 +6,7 @@ Copy for the Chrome Web Store submission. English is the canonical version for r
 
 ## Single purpose (required by the dashboard)
 
-> AI Chat Snapper exports your AI chat conversations from 10 major AI chat platforms into portable, high‑fidelity documents (PDF, Word, Markdown, plain text, JSON, image) and, optionally, into your own Notion, Google Docs, or Obsidian.
+> AI Chat Snapper exports your AI chat conversations from 10 major AI chat platforms into portable, high‑fidelity documents (PDF, Word, Markdown, plain text, JSON, image) — optionally merging conversations across platforms into a single document — and, optionally, into your own Notion, Google Docs, or Obsidian.
 
 ---
 
@@ -39,6 +39,7 @@ AI Chat Snapper turns your AI chats into clean, professional documents in one cl
 **Built for real use:**
 
 - ✅ **10 platforms** — works across all the major AI chat platforms, so one tool replaces ten (see the screenshots for the full lineup).
+- ✅ **Cross‑platform merge export** — combine conversations from different platforms (ChatGPT, Claude, Gemini and more) into one document, straight from your local export history. All merging happens on your device.
 - ✅ **Selective export** — tick the messages you want (Shift‑click for ranges).
 - ✅ **Export preview & edit** — fix the title, add a preface, change the timestamp and filename before exporting.
 - ✅ **Custom filenames** — templates with `{title}`, `{date}`, `{time}`, `{platform}`.
@@ -96,6 +97,7 @@ AI Chat Snapper 一键把你的 AI 对话变成干净专业的文档。和那些
 **为真实使用打磨：**
 
 - ✅ **10 平台统一**——覆盖所有主流 AI 对话平台，一个工具搞定（完整支持列表见截图）。
+- ✅ **跨平台合并导出**——把不同平台（ChatGPT、Claude、Gemini 等）的对话合并成一份文档，直接取自你本地的导出历史。合并全程在你设备上完成。
 - ✅ **选择性导出**——勾选你要的消息（Shift 点击选范围）。
 - ✅ **导出预览与编辑**——导出前改标题、加前言、改时间戳和文件名。
 - ✅ **自定义文件名**——模板支持 `{title}` `{date}` `{time}` `{platform}`。
@@ -148,7 +150,7 @@ This extension does **not** execute remote code. All logic is bundled. (CJK font
 
 ### Data usage disclosures
 
-- **Does the extension collect or transmit user data to the developer?** No. Conversation content is processed on‑device and is never sent to the developer. The developer operates no servers that receive user content.
+- **Does the extension collect or transmit user data to the developer?** No. Conversation content is processed on‑device and is never sent to the developer. The developer operates no servers that receive user content. A local export history (full conversations) is stored **on the user's device only** in the browser's IndexedDB to enable re‑export and cross‑platform merge; it is never transmitted, and the user can delete or clear it at any time.
 - **Personally identifiable information / authentication information:** Notion tokens and Google OAuth tokens are stored/used **on the user's device only**, to enable the optional integrations the user initiates; they are not sent to the developer.
 - **Optional third‑party transfers initiated by the user:** When the user chooses to export to Notion or Google Docs, the content is sent **directly from the browser to that service under the user's own account** (governed by Notion's / Google's privacy policies), not through the developer. Obsidian export is fully local.
 - **Sold or shared with third parties:** No.

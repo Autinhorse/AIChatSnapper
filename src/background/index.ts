@@ -156,8 +156,9 @@ async function handle(msg: BackgroundRequest, sender?: chrome.runtime.MessageSen
               ? await doExportImage(msg.conversation, subdir, base, settings.pdf.theme, locale)
               : await doExportText(msg.conversation, msg.format, subdir, base, locale)
       // 成功导出 → 落历史（1.5 合并地基；图片已内联 → 自包含）。失败吞掉，不阻断已完成的导出。
-      // 合并导出（skipHistory）不回灌，避免「合并对话」再次成为可合并候选。
-      if (result.type === 'EXPORTED' && !msg.skipHistory) await recordExport(msg.conversation, msg.format)
+      // 合并产物也落库，但标记 isMerged（历史页打徽标 + 禁止再被合并，避免嵌套包壳）。
+      if (result.type === 'EXPORTED' && !msg.skipHistory)
+        await recordExport(msg.conversation, msg.format, { isMerged: msg.recordAsMerged })
       return result
     }
     case 'NOTION_TEST':

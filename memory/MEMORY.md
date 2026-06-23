@@ -27,7 +27,8 @@
 - [通义千问适配器](qwen-adapter.md) — 第 10 平台（阿里）、question/answer 混合选择器、哈希类属性子串匹配、data-role 是诱饵不可用、站点名标题回退
 - [Obsidian 导出](obsidian-integration.md) — obsidian://new URI 本地建笔记、零 OAuth/联网/插件、长对话降级 .md、CJK 编码膨胀、其它云目标留后
 - [用户反馈](feedback-feature.md) — 提建议/报告问题导向官网表单、扩展零传输不破隐私承诺、诊断走剪贴板（红线：不走 URL/POST）
-- [进度快照 2026-06-03](session-2026-06-progress.md) — 当前 V0.17.18、10 平台、本轮修了一批导出质量+图片嵌入，距 1.0 待办清单（明天接手先看这条）
+- [进度快照 2026-06-03](session-2026-06-progress.md) — 历史快照：V0.17.18、10 平台、导出质量+图片嵌入修复、距 1.0 待办
+- [进度快照 2026-06-23](session-2026-06-23-progress.md) — 最新：1.0.18 已上架后做 1.5 跨平台合并导出第1–5步全落地+push；明天接手先看这条
 - [每次改动 bump patch 版本号](bump-patch-every-change.md) — 用户偏好：每次代码改动都把 patch 位 +1，便于看出扩展已更新
 - [1.0 首发上架准备](release-1.0-prep.md) — V1.0.0 首次提交 Chrome Web Store；Google Docs 暂下线（按钮隐藏+manifest去identity/oauth2/googleapis+商店材料去Google）的原因与恢复步骤；ZIP 须正斜杠打包
 - [商店关键词堆砌拒审教训](store-keyword-spam-rejection.md) — 描述/Summary 罗列 10 平台品牌名被判 Keyword Spam 拒审；正解：文本泛指「10 大 AI 平台」、品牌名只放截图、Summary 改 _locales 再 build（commit a2b9843 / v1.0.1）

@@ -121,25 +121,33 @@ async function clearAll(): Promise<void> {
   await reload()
 }
 
-// 选中的对话，按导出时间升序 → 合并文档按时间顺序分章（档案式阅读）。
-function selectedConversations(): Conversation[] {
-  return entries.value
-    .filter((e) => selectedIds.value.includes(e.id))
-    .sort((a, b) => a.ts - b.ts)
-    .map((e) => e.conversation)
+// 选中的历史条目，按导出时间升序 → 合并文档按时间顺序分章（档案式阅读）。
+function selectedEntries(): ConversationHistoryEntry[] {
+  return entries.value.filter((e) => selectedIds.value.includes(e.id)).sort((a, b) => a.ts - b.ts)
 }
 
 async function exportSelected(): Promise<void> {
   if (busy.value || selectedCount.value === 0) return
-  const convs = selectedConversations()
-  const single = convs.length === 1
+  const sel = selectedEntries()
+  const single = sel.length === 1
+
+  // 合并文档自身已带章标题/TOC → 不能再被当普通对话二次合并（会双重包壳、章号错乱）。
+  if (!single && sel.some((e) => e.isMerged)) {
+    error.value = true
+    status.value = t('history.cannotRemerge')
+    return
+  }
+
   const conv: Conversation = single
-    ? convs[0]
-    : buildMergedConversation(convs, {
-        title: mergeTitle.value.trim() || t('history.mergedTitleDefault'),
-        capturedAt: new Date().toISOString(),
-        locale: locale.value as LocaleCode,
-      })
+    ? sel[0].conversation
+    : buildMergedConversation(
+        sel.map((e) => e.conversation),
+        {
+          title: mergeTitle.value.trim() || t('history.mergedTitleDefault'),
+          capturedAt: new Date().toISOString(),
+          locale: locale.value as LocaleCode,
+        },
+      )
 
   // 阿语 PDF 暂不支持（pdfmake 无法整形）→ 友好拦截。
   if (format.value === 'pdf' && conversationHasArabic(conv)) {
@@ -151,15 +159,16 @@ async function exportSelected(): Promise<void> {
   busy.value = true
   error.value = false
   status.value = t('history.exporting')
-  // 合并产物不回灌历史（skipHistory）；单条重导出走正常落库（刷新该条到最新）。
-  const res = await sendToBackground({ type: 'EXPORT', conversation: conv, format: format.value, skipHistory: !single })
+  // 合并产物落历史并标记 isMerged；单条重导出沿用该条原有 isMerged（保住徽标 + 再合并拦截）。
+  const recordAsMerged = single ? !!sel[0].isMerged : true
+  const res = await sendToBackground({ type: 'EXPORT', conversation: conv, format: format.value, recordAsMerged })
   busy.value = false
   if (res.type === 'EXPORTED') {
     error.value = false
     status.value = single
       ? t('history.exportedOne', { file: res.filename })
-      : t('history.exportedMerged', { n: convs.length, file: res.filename })
-    if (single) await reload() // 重导刷新了 ts → 重新拉列表反映新顺序
+      : t('history.exportedMerged', { n: sel.length, file: res.filename })
+    await reload() // 单条重导刷新 ts、合并产生新条目 → 都需重拉列表
   } else {
     error.value = true
     status.value = res.type === 'ERROR' ? res.message : t('popup.exportFailed')
@@ -254,6 +263,13 @@ onUnmounted(() => document.removeEventListener('visibilitychange', onVisible))
               · {{ fmtTime(e.ts) }}
             </p>
           </button>
+          <span
+            v-if="e.isMerged"
+            class="shrink-0 rounded-md border border-orange-200 bg-orange-50 px-2 py-0.5 text-[11px] font-medium text-orange-600"
+            :title="t('history.mergedHint')"
+          >
+            {{ t('history.mergedBadge') }}
+          </span>
           <span
             class="shrink-0 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[11px] font-medium text-neutral-500"
             :title="t('history.lastTarget')"

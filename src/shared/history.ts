@@ -30,6 +30,11 @@ export interface ConversationHistoryEntry {
   messageCount: number
   /** 最近一次导出的目标格式（显示提示）。 */
   lastTarget: ExportTarget
+  /**
+   * 本条是否为「跨平台合并导出」的产物。合并文档自身已带章标题/TOC/system 分隔，
+   * 不能再被当作普通对话二次合并（会双重包壳、章号错乱）→ 历史页据此打徽标并禁止其参与多选合并。
+   */
+  isMerged?: boolean
   /** 完整对话模型（合并时重新序列化的数据源）。 */
   conversation: Conversation
 }
@@ -104,8 +109,15 @@ async function prune(db: IDBDatabase): Promise<void> {
 /**
  * 记录一次成功导出。同一对话（同 url）重复导出 → 复用 id、刷新到最新快照 + 时间，避免历史里堆重复合并候选。
  * 由 Service Worker 在导出成功后调用；失败仅告警、不抛。
+ *
+ * `opts.isMerged`：本次为合并产物时置 true（来自历史页多选合并）。合并文档 url 为空 → 去重键退化为
+ * `${platform}:${title}`，故【同名】合并会相互 upsert 覆盖；想并存多份合并文档请在合并时给不同标题。
  */
-export async function recordExport(conv: Conversation, target: ExportTarget): Promise<void> {
+export async function recordExport(
+  conv: Conversation,
+  target: ExportTarget,
+  opts: { isMerged?: boolean } = {},
+): Promise<void> {
   let db: IDBDatabase | undefined
   try {
     db = await openDb()
@@ -121,6 +133,7 @@ export async function recordExport(conv: Conversation, target: ExportTarget): Pr
       model: conv.model,
       messageCount: conv.messages.length,
       lastTarget: target,
+      isMerged: opts.isMerged || undefined, // 仅 true 时落字段，普通对话不写
       conversation: conv,
     }
     await putEntry(db, entry)

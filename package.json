@@ -1,7 +1,7 @@
 {
   "name": "AIChat-snapper",
   "private": true,
-  "version": "1.0.18",
+  "version": "1.0.19",
   "type": "module",
   "description": "Export AI chats from 10 platforms to PDF, Word, Markdown & image — 100% locally. Or to Notion, Google Docs & Obsidian.",
   "scripts": {
