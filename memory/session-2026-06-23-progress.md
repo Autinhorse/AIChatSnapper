@@ -24,6 +24,8 @@ metadata:
 - 可选：导出时顺带生成小缩略图存历史条目（复用 M13 图片卡片管线；代价是每次多渲一次 + 存储变大，待用户拍板）。
 - 分隔消息 `role:'system'` 在 MD/TXT 渲出「系统」标签（轻微观感），如要更干净需 Serializer 支持「无角色标签的结构块」。
 
+**1.0.20：历史改「流水账」不去重（2026-06-24）。** 用户报 bug：同对话导成 PDF/PNG/TXT 互相覆盖、只剩最后一条。根因 = 去重键 `url||platform:title` 不看格式/内容。用户在 3 选项里拍板【完整流水账，不去重】：`recordExport` 每次都新建独立 id 条目，不再 upsert/复用；`history.ts` DB 升 v2、删 `key` 唯一索引（onupgradeneeded 保留旧数据仅删索引）、移除 `sourceKey/getByKey` 与 `ConversationHistoryEntry.key` 字段。**副作用（用户已知并接受）**：条目增长快、易触 MAX_ENTRIES=200 淘汰；合并候选列表可能出现同内容多行。**附带解决**：上版「同名合并 upsert 覆盖」限制随之消失（合并现在每次也独立留底）。230 测试全过 + build(1.0.20) 通过。**未 commit/push/打包**（等用户发话）。
+
 **1.0.19：合并产物也落历史了（2026-06-23）。** 原设计合并走 `skipHistory:true` 不回灌；按用户要求改为【合并产物也存历史，但标记 `isMerged`】。改动：`history.ts` 加 `isMerged` 字段 + `recordExport(conv, target, {isMerged})`；`messages.ts` EXPORT 加 `recordAsMerged`；SW 落库透传；`history/App.vue` 合并不再 skipHistory、`recordAsMerged=true`，单条重导出沿用源条目 isMerged，列表加「合并」徽标，**多选里含已合并条目时拦截**（`cannotRemerge`，防嵌套包壳/章号错乱），i18n 10 语补 `mergedBadge/mergedHint/cannotRemerge`。已知边界：合并文档 url 为空 → 去重键退化 `platform:title`，**同名合并会 upsert 互相覆盖**（想并存多份给不同标题）。230 测试全过 + build 通过。
 
 **上架材料已为 1.5 更新（合规要点，2026-06-23）：** 1.5 首次把【对话全文】留存本地（IndexedDB 历史，上限 200，含内联图）→ 与旧隐私政策「processed in memory… not retained」措辞冲突，已改 `docs/privacy-policy.md`（§1 摘要 / §2 访问 / §6 本地存储新增「Export history」段 / §9 保留删除 / Last updated→06-23）。`docs/store-listing.md` 加了「跨平台合并导出」功能条（中英）+ Single purpose 补 merge + 数据披露注明本地历史不外传。**权限/manifest 不用改**（IndexedDB 免权限、合并无新 host），后台数据披露仍全「No」。真要上 1.5 时记得把 privacy-policy 内容同步到官网 `/aichatsnapper/privacy`。

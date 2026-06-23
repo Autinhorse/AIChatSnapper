@@ -6,6 +6,9 @@
 //  • 用 IndexedDB 而非 chrome.storage.local：后者 ~10MB 会被长对话/内联图撑爆。
 //  • 自包含：存的是导出时刻的对话（图片已内联为 data URL），故 CDN 签名 URL 过期/平台标签关闭后仍可重导。
 //  • 隐私：纯本地，不破「零上传我方」承诺；但因默认留对话全文，UI（第 2 步）必须提供单条删除 + 一键清空。
+//  • 流水账模型（v2，2026-06-24）：【每次导出都独立存一条，绝不去重/覆盖】。同对话导成 PDF/PNG/TXT
+//    是三条；同内容同格式多次、选择性导出（同名同类型但内容不同）也各自留底，互不吞掉。
+//    代价：条目增长快、易触 MAX_ENTRIES 淘汰；合并候选列表可能出现同内容多行（用户自负勾选）。
 //
 // 失败一律吞掉（仅 console.warn）——历史是增强功能，绝不能因落库失败而中断用户的导出主流程。
 
@@ -16,11 +19,9 @@ import type { ExportFormat } from './serializers'
 export type ExportTarget = ExportFormat | 'notion' | 'gdocs'
 
 export interface ConversationHistoryEntry {
-  /** 稳定唯一 ID（同一对话重复导出时复用，见 upsert）。 */
+  /** 每次导出生成的唯一 ID（流水账：不复用、不 upsert）。 */
   id: string
-  /** 去重键：优先 url，缺失则退 `${platform}:${title}`。同键视为同一对话 → 刷新而非新增。 */
-  key: string
-  /** 最近一次导出时刻（毫秒）。列表按此倒序。 */
+  /** 本次导出时刻（毫秒）。列表按此倒序。 */
   ts: number
   platform: Platform
   title: string
@@ -28,7 +29,7 @@ export interface ConversationHistoryEntry {
   model?: string
   /** 消息数（列表展示用，免解析整段 conversation）。 */
   messageCount: number
-  /** 最近一次导出的目标格式（显示提示）。 */
+  /** 本次导出的目标格式（显示提示徽标）。 */
   lastTarget: ExportTarget
   /**
    * 本条是否为「跨平台合并导出」的产物。合并文档自身已带章标题/TOC/system 分隔，
@@ -41,8 +42,9 @@ export interface ConversationHistoryEntry {
 
 const DB_NAME = 'aichatsnapper-history'
 const STORE = 'conversations'
-const DB_VERSION = 1
-/** 历史条目上限（按【唯一对话】计，因 upsert 去重）。超出按 ts 淘汰最旧，防 IndexedDB 无限膨胀。 */
+// v2：流水账（不去重）。相比 v1 去掉了 `key` 唯一索引（否则同对话再导会撞唯一约束）。
+const DB_VERSION = 2
+/** 历史条目上限（按【每次导出】计）。流水账下增长更快 → 超出按 ts 淘汰最旧，防 IndexedDB 无限膨胀。 */
 const MAX_ENTRIES = 200
 
 function openDb(): Promise<IDBDatabase> {
@@ -50,11 +52,16 @@ function openDb(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB_NAME, DB_VERSION)
     req.onupgradeneeded = () => {
       const db = req.result
+      const tx = req.transaction // 升级事务：拿已存在的 store 改索引
+      let store: IDBObjectStore
       if (!db.objectStoreNames.contains(STORE)) {
-        const store = db.createObjectStore(STORE, { keyPath: 'id' })
+        store = db.createObjectStore(STORE, { keyPath: 'id' })
         store.createIndex('ts', 'ts') // 时间排序 + 淘汰
-        store.createIndex('key', 'key', { unique: true }) // 去重 upsert
+      } else {
+        store = tx!.objectStore(STORE)
       }
+      // v1→v2：流水账不再按 key 去重 → 删唯一索引（旧条目数据保留，仅当普通历史项）。
+      if (store.indexNames.contains('key')) store.deleteIndex('key')
     }
     req.onsuccess = () => resolve(req.result)
     req.onerror = () => reject(req.error)
@@ -76,18 +83,8 @@ function txDone(tx: IDBTransaction): Promise<void> {
   })
 }
 
-/** 去重键：同一对话（同 url）多次导出只保留一条，刷新到最新快照。 */
-function sourceKey(conv: Conversation): string {
-  return conv.url || `${conv.platform}:${conv.title}`
-}
-
 // IndexedDB 事务在「无挂起请求的微任务间隙」会自动提交，跨 await 续用同一 tx 易触发
 // TransactionInactiveError。故每个读/写各开独立事务（数据量小，竞态可忽略）。
-
-async function getByKey(db: IDBDatabase, key: string): Promise<ConversationHistoryEntry | undefined> {
-  const tx = db.transaction(STORE, 'readonly')
-  return reqToPromise(tx.objectStore(STORE).index('key').get(key)) as Promise<ConversationHistoryEntry | undefined>
-}
 
 async function putEntry(db: IDBDatabase, entry: ConversationHistoryEntry): Promise<void> {
   const tx = db.transaction(STORE, 'readwrite')
@@ -107,11 +104,11 @@ async function prune(db: IDBDatabase): Promise<void> {
 }
 
 /**
- * 记录一次成功导出。同一对话（同 url）重复导出 → 复用 id、刷新到最新快照 + 时间，避免历史里堆重复合并候选。
+ * 记录一次成功导出。【流水账：每次都新建独立条目，绝不复用 id、不去重、不覆盖】——
+ * 同对话的不同格式、同格式多次、选择性导出（同名同类型但内容不同）一律各自留底。
  * 由 Service Worker 在导出成功后调用；失败仅告警、不抛。
  *
- * `opts.isMerged`：本次为合并产物时置 true（来自历史页多选合并）。合并文档 url 为空 → 去重键退化为
- * `${platform}:${title}`，故【同名】合并会相互 upsert 覆盖；想并存多份合并文档请在合并时给不同标题。
+ * `opts.isMerged`：本次为合并产物时置 true（来自历史页多选合并）。
  */
 export async function recordExport(
   conv: Conversation,
@@ -121,11 +118,8 @@ export async function recordExport(
   let db: IDBDatabase | undefined
   try {
     db = await openDb()
-    const key = sourceKey(conv)
-    const existing = await getByKey(db, key)
     const entry: ConversationHistoryEntry = {
-      id: existing?.id ?? crypto.randomUUID(),
-      key,
+      id: crypto.randomUUID(),
       ts: Date.now(),
       platform: conv.platform,
       title: conv.title,
