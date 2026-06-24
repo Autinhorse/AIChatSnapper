@@ -4,7 +4,7 @@
     "description": "Extension name + tagline shown in Chrome and the Web Store. Brand 'AI Chat Snapper' stays English; only the tagline is localized."
   },
   "extDescription": {
-    "message": "Exporta chats de IA de 10 plataformas a PDF, Word, Markdown e imagen, 100% local. O a Notion, Google Docs y Obsidian.",
+    "message": "Exporta chats de IA de 10 plataformas a PDF, Word, Markdown e imagen, 100% local. O a Obsidian, Notion o Google Docs.",
     "description": "Extension description shown in chrome://extensions and the Web Store."
   }
 }

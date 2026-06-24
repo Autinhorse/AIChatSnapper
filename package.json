@@ -1,9 +1,9 @@
 {
   "name": "AIChat-snapper",
   "private": true,
-  "version": "1.0.21",
+  "version": "1.1.0",
   "type": "module",
-  "description": "Export AI chats from 10 platforms to PDF, Word, Markdown & image — 100% locally. Or to Notion, Google Docs & Obsidian.",
+  "description": "Export AI chats from 10 platforms to PDF, Word, Markdown & image — 100% locally. Or to Obsidian, Notion or Google Docs.",
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",

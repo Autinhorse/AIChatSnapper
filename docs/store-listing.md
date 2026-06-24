@@ -8,7 +8,7 @@ Copy for the Chrome Web Store submission. English is the canonical version for r
 
 ## Single purpose (required by the dashboard)
 
-> AI Chat Snapper exports your AI chat conversations from 10 major AI chat platforms into portable, high‑fidelity documents (PDF, Word, Markdown, plain text, JSON, image) — optionally merging conversations across platforms into a single document — and, optionally, into your own Notion, Google Docs, or Obsidian.
+> AI Chat Snapper exports your AI chat conversations from 10 major AI chat platforms into portable, high‑fidelity documents (PDF, Word, Markdown, plain text, JSON, image) saved locally on your own device — optionally merging conversations across platforms into a single document — and, optionally, into your own Obsidian vault, or to Notion or Google Docs.
 
 ---
 
@@ -20,7 +20,7 @@ Copy for the Chrome Web Store submission. English is the canonical version for r
 
 Current Summary (en):
 
-> Export AI chats from 10 platforms to PDF, Word, Markdown & image — 100% locally. Or to Notion, Google Docs & Obsidian.
+> Export AI chats from 10 platforms to PDF, Word, Markdown & image — 100% locally. Or to Obsidian, Notion or Google Docs.
 
 ### Detailed description
 
@@ -52,9 +52,10 @@ AI Chat Snapper turns your AI chats into clean, professional documents in one cl
 
 **Send it where you work (optional, you stay in control):**
 
+- 💾 **Your own device** — save the export straight to your computer as a file. Fully offline; nothing ever leaves your machine.
+- 🗂 **Obsidian** — send the conversation straight into your local vault as a Markdown note (no account, no upload).
 - 📒 **Notion** — map your conversation to native Notion blocks (headings, code, tables, equations) using your own integration token.
 - 📄 **Google Docs** — one‑click upload to your own Google Drive, converted to a Google Doc, using the minimal `drive.file` permission.
-- 🗂 **Obsidian** — send the conversation straight into your local vault as a Markdown note (no account, no upload).
 
 **Privacy‑first by design:**
 
@@ -78,7 +79,7 @@ Productivity
 
 当前 Summary（zh_CN）：
 
-> 将 10 大 AI 平台对话导出为 PDF、Word、Markdown、图片——100% 本地完成。也可发送到 Notion、Google Docs、Obsidian。
+> 将 10 大 AI 平台对话导出为 PDF、Word、Markdown、图片——100% 本地完成。也可发送到 Obsidian，或 Notion、Google Docs。
 
 ### 详细描述
 
@@ -110,9 +111,10 @@ AI Chat Snapper 一键把你的 AI 对话变成干净专业的文档。和那些
 
 **送到你工作的地方（可选，由你掌控）：**
 
+- 💾 **你自己的设备**——把导出文件直接存到本机，完全离线，任何内容都不离开你的电脑。
+- 🗂 **Obsidian**——把对话作为 Markdown 笔记直接写入你本地的库（无账号、无上传）。
 - 📒 **Notion**——用你自己的集成 Token，把对话映射成 Notion 原生块（标题、代码、表格、公式）。
 - 📄 **Google Docs**——一键上传到你自己的 Google Drive 并转为 Google 文档，仅用最小权限 `drive.file`。
-- 🗂 **Obsidian**——把对话作为 Markdown 笔记直接写入你本地的库（无账号、无上传）。
 
 **隐私优先，从设计起：**
 
@@ -132,7 +134,7 @@ AI Chat Snapper 一键把你的 AI 对话变成干净专业的文档。和那些
 
 ### Summary（自動・manifest `extDescription`）
 
-> 10 種類の AI チャットを PDF・Word・Markdown・画像へ100%ローカルで書き出し。Notion・Google Docs・Obsidian にも。
+> 10 種類の AI チャットを PDF・Word・Markdown・画像へ100%ローカルで書き出し。Obsidian、または Notion・Google Docs にも。
 
 ### 詳細な説明
 
@@ -164,9 +166,10 @@ AI Chat Snapper は、AI チャットをワンクリックで清潔でプロフ�
 
 **作業先へ送信（任意、主導権はあなた）：**
 
+- 💾 **ご自身のデバイス**——書き出したファイルをそのまま本体に保存。完全オフラインで、内容が端末の外に出ることはありません。
+- 🗂 **Obsidian**——会話を Markdown ノートとしてローカルの保管庫へ直接送信（アカウント不要、アップロードなし）。
 - 📒 **Notion**——ご自身の連携トークンで、会話を Notion ネイティブブロック（見出し、コード、表、数式）にマッピング。
 - 📄 **Google Docs**——最小権限 `drive.file` で、ご自身の Google ドライブへワンクリックアップロードし、Google ドキュメントに変換。
-- 🗂 **Obsidian**——会話を Markdown ノートとしてローカルの保管庫へ直接送信（アカウント不要、アップロードなし）。
 
 **設計からプライバシー優先：**
 
@@ -186,7 +189,7 @@ Productivity（仕事効率化）
 
 ### Summary（자동・manifest `extDescription`）
 
-> 10개 AI 플랫폼 대화를 PDF, Word, Markdown, 이미지로 100% 로컬 내보내기. Notion, Google Docs, Obsidian으로도.
+> 10개 AI 플랫폼 대화를 PDF, Word, Markdown, 이미지로 100% 로컬 내보내기. Obsidian, 또는 Notion, Google Docs으로도.
 
 ### 상세 설명
 
@@ -218,9 +221,10 @@ AI Chat Snapper는 AI 채팅을 클릭 한 번으로 깔끔하고 전문적인 �
 
 **작업하는 곳으로 보내기(선택, 주도권은 사용자에게):**
 
+- 💾 **내 기기** — 내보낸 파일을 곧바로 내 컴퓨터에 저장. 완전 오프라인이며 아무것도 기기 밖으로 나가지 않습니다.
+- 🗂 **Obsidian** — 대화를 Markdown 노트로 로컬 보관함에 바로 전송(계정 불필요, 업로드 없음).
 - 📒 **Notion** — 본인의 통합 토큰으로 대화를 Notion 네이티브 블록(제목, 코드, 표, 수식)으로 매핑.
 - 📄 **Google Docs** — 최소 권한 `drive.file`로 본인의 Google 드라이브에 클릭 한 번 업로드하고 Google 문서로 변환.
-- 🗂 **Obsidian** — 대화를 Markdown 노트로 로컬 보관함에 바로 전송(계정 불필요, 업로드 없음).
 
 **설계부터 프라이버시 우선:**
 
@@ -240,7 +244,7 @@ Productivity(생산성)
 
 ### Summary (automático・manifest `extDescription`)
 
-> Exporta chats de IA de 10 plataformas a PDF, Word, Markdown e imagen, 100% local. O a Notion, Google Docs y Obsidian.
+> Exporta chats de IA de 10 plataformas a PDF, Word, Markdown e imagen, 100% local. O a Obsidian, Notion o Google Docs.
 
 ### Descripción detallada
 
@@ -272,9 +276,10 @@ AI Chat Snapper convierte tus chats de IA en documentos limpios y profesionales 
 
 **Envíalo a donde trabajas (opcional, tú tienes el control):**
 
+- 💾 **Tu propio dispositivo**: guarda la exportación directamente en tu equipo como un archivo. Totalmente sin conexión; nada sale de tu máquina.
+- 🗂 **Obsidian**: envía la conversación directamente a tu bóveda local como una nota Markdown (sin cuenta, sin subida).
 - 📒 **Notion**: asigna tu conversación a bloques nativos de Notion (encabezados, código, tablas, ecuaciones) con tu propio token de integración.
 - 📄 **Google Docs**: súbelo con un clic a tu propio Google Drive, convertido en un documento de Google, usando el permiso mínimo `drive.file`.
-- 🗂 **Obsidian**: envía la conversación directamente a tu bóveda local como una nota Markdown (sin cuenta, sin subida).
 
 **Privacidad por diseño:**
 
@@ -294,7 +299,7 @@ Productividad
 
 ### Summary (automatique・manifest `extDescription`)
 
-> Exportez vos chats IA de 10 plateformes en PDF, Word, Markdown et image, 100% local. Ou Notion, Google Docs et Obsidian.
+> Exportez vos chats IA de 10 plateformes en PDF, Word, Markdown et image, 100% local. Ou Obsidian, Notion ou Google Docs.
 
 ### Description détaillée
 
@@ -326,9 +331,10 @@ AI Chat Snapper transforme vos chats IA en documents propres et professionnels e
 
 **Envoyez-le là où vous travaillez (facultatif, vous gardez le contrôle) :**
 
+- 💾 **Votre propre appareil** — enregistrez l'export directement sur votre ordinateur sous forme de fichier. Entièrement hors ligne ; rien ne quitte votre machine.
+- 🗂 **Obsidian** — envoyez la conversation directement dans votre coffre local sous forme de note Markdown (sans compte, sans envoi).
 - 📒 **Notion** — mappez votre conversation vers des blocs natifs Notion (titres, code, tableaux, équations) avec votre propre jeton d'intégration.
 - 📄 **Google Docs** — envoi en un clic vers votre propre Google Drive, converti en document Google, avec la permission minimale `drive.file`.
-- 🗂 **Obsidian** — envoyez la conversation directement dans votre coffre local sous forme de note Markdown (sans compte, sans envoi).
 
 **Confidentialité dès la conception :**
 
@@ -348,7 +354,7 @@ Productivité
 
 ### Summary (automatisch・manifest `extDescription`)
 
-> Exportiere KI-Chats von 10 Plattformen als PDF, Word, Markdown & Bild – lokal. Oder zu Notion, Google Docs & Obsidian.
+> Exportiere KI-Chats von 10 Plattformen als PDF, Word, Markdown & Bild – lokal. Oder zu Obsidian, Notion oder Google Docs.
 
 ### Ausführliche Beschreibung
 
@@ -380,9 +386,10 @@ AI Chat Snapper verwandelt deine KI-Chats mit einem Klick in saubere, profession
 
 **Schick es dorthin, wo du arbeitest (optional, du behältst die Kontrolle):**
 
+- 💾 **Dein eigenes Gerät** – speichere den Export direkt als Datei auf deinem Computer. Vollständig offline; nichts verlässt deine Maschine.
+- 🗂 **Obsidian** – sende die Unterhaltung direkt als Markdown-Notiz in deinen lokalen Vault (kein Konto, kein Upload).
 - 📒 **Notion** – ordne deine Unterhaltung mit deinem eigenen Integrations-Token nativen Notion-Blöcken zu (Überschriften, Code, Tabellen, Formeln).
 - 📄 **Google Docs** – mit einem Klick in dein eigenes Google Drive hochladen, in ein Google-Dokument umgewandelt, mit der minimalen Berechtigung `drive.file`.
-- 🗂 **Obsidian** – sende die Unterhaltung direkt als Markdown-Notiz in deinen lokalen Vault (kein Konto, kein Upload).
 
 **Datenschutz von Grund auf:**
 
@@ -402,7 +409,7 @@ Produktivität
 
 ### Summary (automático・manifest `extDescription`)
 
-> Exporte chats de IA de 10 plataformas para PDF, Word, Markdown e imagem — local. Ou para Notion, Google Docs e Obsidian.
+> Exporte chats de IA de 10 plataformas para PDF, Word, Markdown e imagem — local. Ou para Obsidian, Notion ou Google Docs.
 
 ### Descrição detalhada
 
@@ -434,9 +441,10 @@ O AI Chat Snapper transforma seus chats de IA em documentos limpos e profissiona
 
 **Envie para onde você trabalha (opcional, você no controle):**
 
+- 💾 **Seu próprio dispositivo** — salve a exportação direto no seu computador como um arquivo. Totalmente offline; nada sai da sua máquina.
+- 🗂 **Obsidian** — envie a conversa direto para o seu cofre local como uma nota Markdown (sem conta, sem upload).
 - 📒 **Notion** — mapeie sua conversa para blocos nativos do Notion (títulos, código, tabelas, equações) usando seu próprio token de integração.
 - 📄 **Google Docs** — envie com um clique para o seu próprio Google Drive, convertido em um Documento Google, usando a permissão mínima `drive.file`.
-- 🗂 **Obsidian** — envie a conversa direto para o seu cofre local como uma nota Markdown (sem conta, sem upload).
 
 **Privacidade por princípio:**
 
@@ -456,7 +464,7 @@ Produtividade
 
 ### Summary (автоматически・manifest `extDescription`)
 
-> Экспорт ИИ-чатов с 10 платформ в PDF, Word, Markdown и изображение — локально. Или в Notion, Google Docs и Obsidian.
+> Экспорт ИИ-чатов с 10 платформ в PDF, Word, Markdown и изображение — локально. Или в Obsidian, Notion или Google Docs.
 
 ### Подробное описание
 
@@ -488,9 +496,10 @@ AI Chat Snapper превращает ваши ИИ-чаты в чистые пр
 
 **Отправьте туда, где вы работаете (по желанию, всё под вашим контролем):**
 
+- 💾 **Ваше собственное устройство** — сохраняйте экспорт прямо на компьютер в виде файла. Полностью офлайн; ничто не покидает вашу машину.
+- 🗂 **Obsidian** — отправьте диалог прямо в локальное хранилище как заметку Markdown (без аккаунта, без загрузки).
 - 📒 **Notion** — сопоставьте диалог с нативными блоками Notion (заголовки, код, таблицы, формулы), используя свой токен интеграции.
 - 📄 **Google Docs** — загрузка одним кликом в ваш собственный Google Диск с преобразованием в Google Документ, с минимальным разрешением `drive.file`.
-- 🗂 **Obsidian** — отправьте диалог прямо в локальное хранилище как заметку Markdown (без аккаунта, без загрузки).
 
 **Приватность по умолчанию:**
 
@@ -510,7 +519,7 @@ AI Chat Snapper превращает ваши ИИ-чаты в чистые пр
 
 ### Summary (تلقائي・manifest `extDescription`)
 
-> صدِّر محادثات الذكاء الاصطناعي من 10 منصّات إلى PDF وWord وMarkdown وصورة محليًا. أو إلى Notion وGoogle Docs وObsidian.
+> صدِّر محادثات الذكاء الاصطناعي من 10 منصّات إلى PDF وWord وMarkdown وصورة محليًا. إلى Obsidian، أو إلى Notion أو Google Docs.
 
 ### الوصف التفصيلي
 
@@ -542,9 +551,10 @@ AI Chat Snapper превращает ваши ИИ-чаты в чистые пр
 
 **أرسِلها إلى حيث تعمل (اختياري، وتبقى أنت المتحكّم):**
 
+- 💾 **جهازك الخاص** — احفظ التصدير مباشرةً على حاسوبك كملف. دون اتصال بالكامل، ولا يغادر أي شيء جهازك.
+- 🗂 **Obsidian** — أرسِل المحادثة مباشرةً إلى مكتبتك المحلية كملاحظة Markdown (بلا حساب، وبلا رفع).
 - 📒 **Notion** — اربط محادثتك بكتل Notion الأصلية (العناوين، والشيفرة، والجداول، والمعادلات) باستخدام رمز التكامل الخاص بك.
 - 📄 **Google Docs** — ارفعها بنقرة واحدة إلى Google Drive الخاص بك لتُحوَّل إلى مستند Google، بأقل صلاحية `drive.file`.
-- 🗂 **Obsidian** — أرسِل المحادثة مباشرةً إلى مكتبتك المحلية كملاحظة Markdown (بلا حساب، وبلا رفع).
 
 **الخصوصية أولًا بحكم التصميم:**
 
@@ -564,7 +574,7 @@ AI Chat Snapper превращает ваши ИИ-чаты в чистые пр
 
 ### 簡短描述 / Summary（自動・manifest `extDescription`）
 
-> 將 10 大 AI 平台對話匯出為 PDF、Word、Markdown、圖片——100% 本機完成。也可傳送到 Notion、Google Docs、Obsidian。
+> 將 10 大 AI 平台對話匯出為 PDF、Word、Markdown、圖片——100% 本機完成。也可傳送到 Obsidian，或 Notion、Google Docs。
 
 ### 詳細說明
 
@@ -596,9 +606,10 @@ AI Chat Snapper 一鍵把你的 AI 對話變成乾淨專業的文件。和那些
 
 **送到你工作的地方（可選，由你掌控）：**
 
+- 💾 **你自己的裝置**——把匯出檔案直接存到本機，完全離線，任何內容都不離開你的電腦。
+- 🗂 **Obsidian**——把對話作為 Markdown 筆記直接寫入你本機的儲存庫（無帳號、無上傳）。
 - 📒 **Notion**——用你自己的整合 Token，把對話對應成 Notion 原生區塊（標題、程式碼、表格、公式）。
 - 📄 **Google Docs**——一鍵上傳到你自己的 Google 雲端硬碟並轉為 Google 文件，僅用最小權限 `drive.file`。
-- 🗂 **Obsidian**——把對話作為 Markdown 筆記直接寫入你本機的儲存庫（無帳號、無上傳）。
 
 **隱私優先，從設計起：**
 
